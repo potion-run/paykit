@@ -172,7 +172,6 @@ same database after a subscribe.
 | [`examples/postgres`](../postgres) | The model on Postgres through Cloudflare Hyperdrive. |
 | [`examples/polar`](../polar) | `PolarBilling` provisions a product; the Worker sells it. |
 | [`examples/auth`](../auth) | Better Auth on D1 and the provider-neutral session resolver. |
-| [`examples/admin`](../admin) | The Foldkit console over `BillingAdminApi`. |
 | [`examples/tanstack`](../tanstack) | A TanStack Start UI on the Effect Atom client. |
 
 ## Destroying this stack

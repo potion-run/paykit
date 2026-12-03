@@ -19,7 +19,6 @@
     "./Admin": "./src/Admin.ts",
     "./Atom": "./src/Atom.ts",
     "./Billing": "./src/Billing/index.ts",
-    "./Foldkit": "./src/Foldkit.ts",
     "./Read": "./src/Read.ts",
     "./Surfaces": "./src/Surfaces.ts",
     "./Webhooks": "./src/Webhooks.ts",
@@ -52,11 +51,6 @@
         "types": "./lib/Billing/index.d.ts",
         "bun": "./src/Billing/index.ts",
         "default": "./lib/Billing/index.js"
-      },
-      "./Foldkit": {
-        "types": "./lib/Foldkit.d.ts",
-        "bun": "./src/Foldkit.ts",
-        "default": "./lib/Foldkit.js"
       },
       "./Read": {
         "types": "./lib/Read.d.ts",
@@ -127,7 +121,6 @@
     "@types/node": "catalog:",
     "alchemy": "catalog:",
     "effect": "catalog:",
-    "foldkit": "catalog:",
     "mysql2": "catalog:",
     "typescript": "catalog:"
   },
@@ -136,7 +129,6 @@
     "@effect/sql-mysql2": "catalog:",
     "alchemy": "catalog:",
     "effect": "catalog:",
-    "foldkit": "catalog:",
     "mysql2": "catalog:"
   },
   "peerDependenciesMeta": {
@@ -144,9 +136,6 @@
       "optional": true
     },
     "@effect/sql-mysql2": {
-      "optional": true
-    },
-    "foldkit": {
       "optional": true
     },
     "mysql2": {

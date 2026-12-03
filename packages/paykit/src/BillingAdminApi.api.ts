@@ -7,8 +7,9 @@ import { PaykitModel } from "./Paykit.model.ts";
  * operator session acts for any account) and `Admin` guards the ones with a
  * wider blast radius, so a tenant session cannot reach them at all.
  *
- * `Foldkit.make(BillingAdminApi)` derives the console; do not hand-write
- * command plumbing around it.
+ * A console is an `@alchemy.run/domain` Api client over this declaration, so
+ * it derives its reads, its commands and their failures from here and
+ * hand-writes no command plumbing of its own.
  */
 export class BillingAdminApi extends Domain.Api("BillingAdminApi", {
   model: PaykitModel,

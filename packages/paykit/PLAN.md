@@ -101,7 +101,7 @@ export groups, the peers and the build output.
 - `@alchemy.run/sql` is a dependency: the SQL store's migrations are Alchemy's migration
   registry (`@alchemy.run/sql/Migrations`), not a parallel implementation.
 - `@alchemy.run/domain` is a dependency: the model is the product.
-- `@alchemy.run/cloudflare`, `@potion.run/paykit-stripe`, `@potion.run/paykit-polar` and `foldkit`
+- `@alchemy.run/cloudflare`, `@potion.run/paykit-stripe` and `@potion.run/paykit-polar`
   are optional peers plus dev dependencies, so a user who never imports `Polar` from
   `@potion.run/paykit-polar` never installs it.
 - Versions come from the workspace catalog in `pnpm-workspace.yaml`; a package that needs a
@@ -523,7 +523,7 @@ export class BillingAdminApi extends Domain.Api("BillingAdminApi", {
 | HTTP | `yield* BillingApi` | a Worker's `fetch`: commands and reads over Effect RPC, live reads over WebSockets |
 | MCP | `DomainAi.toMcp(BillingApi)` | one tool per command and per non-stream read, through the Api's own middleware |
 | CLI | `DomainCli.toCli(BillingAdminApi)` | one subcommand per served entry |
-| Console | `Foldkit.make(BillingAdminApi)` | commands, failures and live snapshots |
+| Console | any `Domain.Api` client of `BillingAdminApi` | commands, failures and live snapshots |
 
 `@potion.run/paykit/Surfaces` exports `BillingMcp`, `BillingAdminMcp`, `BillingToolkit`,
 `BillingAdminToolkit` and `BillingCli`. It is a separate entry point so an app that serves only
@@ -672,7 +672,7 @@ test kit so a billing library can be time-travelled, and properties generated an
 | M2 | Usage | `Track`, allowances, overage modes, reservations, period rollover by `schedule`, replay property | properties 2, 3, 5, 8 pass against generated sequences |
 | M3 | Catalog and two providers | `BillingStack`, `tier`/`feature` resources, webhook endpoint, `PaymentsStripe`, `PaymentsPolar`, conformance suite | the same story passes on `Memory`, `Manual`, `Stripe` and `Polar`, and `packages/paykit/src/Subscription/` is untouched |
 | M4 | Money paths | purchase path, payment events, grace, dunning, proration, cancel/resume, credits | property 1, 4 and 7 pass; a failed charge recovers without a second charge |
-| M5 | Surfaces | `BillingApi`, `BillingAdminApi`, auth guards, `Surfaces` (MCP + CLI), `Preview`, `Verify`, `List`, foldkit console in `examples/` | an operator can answer "why is this account on pro" from the UI alone; an MCP client calling `BillingApi_TrackUsage_send` with an account header commits a real command and one without is refused |
+| M5 | Surfaces | `BillingApi`, `BillingAdminApi`, auth guards, `Surfaces` (MCP + CLI), `Preview`, `Verify`, `List` | an operator can answer "why is this account on pro" from the admin Api alone; an MCP client calling `BillingApi_TrackUsage_send` with an account header commits a real command and one without is refused |
 | M6 | Release | docs, `alchemy dev` quickstart on `Memory`, versioning policy, `0.1.0` | a stranger bills in ten minutes with no provider key |
 
 Roughly nine weeks of focused work. M4 is where the estimate goes wrong; proration and
@@ -741,7 +741,6 @@ potion/                          # pnpm workspace root (private)
       test/
   examples/
     billing/                     # a Worker that bills with MemoryStore + Manual, no provider key
-    admin/                       # foldkit console
 ```
 
 Model files use `<Noun>.<kind>.ts` from the domain conventions (`.aggregate`, `.command`,

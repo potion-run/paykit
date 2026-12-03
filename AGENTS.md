@@ -10,7 +10,6 @@ decisions, and each package has a README for its surface.
 | `packages/paykit` | `@potion.run/paykit` | the model, the tenant and admin Apis, the stores, the ports |
 | `packages/paykit-stripe` | `@potion.run/paykit-stripe` | Stripe as a processor: prices, meters, webhook |
 | `packages/paykit-polar` | `@potion.run/paykit-polar` | Polar as a merchant of record: products, webhook |
-| `packages/paykit-admin` | `@potion.run/paykit-admin` | the Foldkit ops console over `BillingAdminApi` |
 
 Every `examples/*` deployment is an advertised usage and runs under `pnpm test`, so an API change
 that breaks one breaks a gate. `billing` is the full Worker on D1, `saas` the vertical (entity,
@@ -219,24 +218,24 @@ blocking allowance is refused in the same transaction that would have recorded i
 `dedupeKey`. `decide` moves a standing only where `STANDING_PHASE_TRANSITIONS` names the edge
 (`test/standing/Phase.test.ts` walks the table).
 
-## The console
+## The operator surface
 
-`paykit-admin` is a client of `BillingAdminApi`, not a second billing model: `BillingState` and
-`Entitlements` are the truth, `AccountEvents` the history, and the Model holds routes, filters,
-drafts, command ids, query ids and pending outcomes.
+`paykit-admin` is gone: there is no console package. `BillingAdminApi` is the
+operator contract, and a console is a client of it, not a second billing model.
+`BillingState` and `Entitlements` are the truth, `AccountEvents` the history.
 
-- The URL is the navigation state (`reflectRoute` / `routeOf`), so a selection the URL cannot
-  reproduce is dropped. A seeded snapshot is the first frame of a live read, not a second source.
-- Every write is a `BillingAdmin` command whose `commandId` comes from `next(model.commandIds)`; a
-  retry of `Unknown` reuses it. A read is applied only while its `requestId` is the one being
-  waited for.
-- Keep the typed failure (`Rejected`, `Denied`, `Unknown`) so an operator sees the evidence behind
-  a refusal; a transport failure keeps the RPC reason tag as well as the message.
-- A preview is a question and records nothing. A tier change is a quote, then an apply.
-- Credits are counts (`formatCredits`), money is integer minor units (`formatMoney`), and both are
-  formatted at the view edge.
-- Compose `@foldkit/ui` and the local `src/ui` kit; a new button, field or table imports the kit,
-  and colour comes from the `--pk-*` tokens.
+- Two things answer a console. `BillingAdminApi` serves the guarded reads — the
+  `Entitlements` and `BillingState` views and the `AccountEvents` stream — and
+  `AdminReads` (`packages/paykit/src/Admin/Reads.ts`) serves the cross-account
+  ones: `list`, `preview`, `verify`, `holds`, `providerRefs`, `overview`,
+  `catalog`. A screen that wants a number neither answers asks for a new read
+  there, not for a fold of its own.
+- Every write is a `BillingAdmin` command carrying a `commandId` the caller
+  chose, so a retry of an unknown outcome reuses it.
+- A preview is a question and records nothing. A tier change is a quote, then an
+  apply.
+- Keep the typed failure (`Rejected`, `Denied`, `Unknown`) so an operator sees
+  the evidence behind a refusal.
 
 ## Providers are ports
 
@@ -287,13 +286,22 @@ and bounded `Effect.repeat` + `Schedule` polling.
 
 - **One catalog.** A package declares `catalog:`, never a version; `pnpm-workspace.yaml` is the only
   place a version is written.
+- **One instance per peer-satisfied package.** `@alchemy.run/domain`, `alchemy` and effect name their
+  own members in their declarations, so two copies in the workspace are two distinct types and the
+  port shows up as `cannot be named without a reference to` or a `Provider<any>` mismatch. Hence
+  `dedupePeerDependents` and an exact `vite` pin in `pnpm-workspace.yaml`: bumping `vite` alone splits
+  the graph. When a version bump produces that class of error, look at
+  `readlink packages/*/node_modules/alchemy` before the code.
 - **anti-slop** (`tools/oxlint/anti-slop`) vendors the generic and Effect Oxlint plugins from
   `dmmulroy/anti-slop`; rule policy is `oxlint.config.ts`, provenance and the update procedure are
   `tools/oxlint/anti-slop/UPSTREAM.md`.
 - **effect-tsgo** (`pnpm prepare:patch`, run by `prepare`) patches `oxlint` and `oxlint-tsgolint` in
   `node_modules` so the `effecttsgo/*` rules run type-aware. An install that skips `prepare` fails
   `pnpm lint` with `Unknown plugin: 'effecttsgo'`, and `@effect/tsgo` bumps together with `oxlint`,
-  `oxlint-tsgolint` and `tsrs`.
+  `oxlint-tsgolint` and `tsrs`. `oxlint` is pinned exactly for that reason: a caret range floats it
+  past the release's supported table and `prepare:patch` refuses the install. The chain is on
+  `0.67.1` until `0.74.4` can run `effecttsgo/abort-controller-in-effect`; `docs/NEXT.md` records the
+  finding.
 - **Manifest gates** (`pnpm exports:check`, `pnpm validate:publish-packages`) read every
   `package.json` through Effect's `FileSystem`/`Path`: the export map matches `src/`, packages share
   one version, an internal dependency is `workspace:*`.
@@ -301,7 +309,7 @@ and bounded `Effect.repeat` + `Schedule` polling.
 
 ## Source-first
 
-Effect, Alchemy and Foldkit are read from source before their APIs are guessed. `pnpm
+Effect and Alchemy are read from source before their APIs are guessed. `pnpm
 vendor:agent-sources` shallow-clones them under `.agent_sources/github.com/<owner>/<repo>/` at the
 refs the catalog pins, with `.agent-source.json` beside each clone; `--refresh` on
 `scripts/vendor-agent-sources.sh` re-clones at the current pins. Read the installed
@@ -311,7 +319,6 @@ refs the catalog pins, with `.agent-source.json` beside each clone; `--refresh` 
 | --- | --- |
 | `.agent_sources/github.com/Effect-TS/effect/` | Effect v4 Schema, Context.Service, Config, platform, SQL, tests |
 | `.agent_sources/github.com/alchemy-run/alchemy/` | resources, Cloudflare and Stripe providers, Stack API |
-| `.agent_sources/github.com/foldkit/foldkit/` | Foldkit UI, effects and subscriptions |
 
 The mirrors are reference material, gitignored and excluded from typecheck, lint and format.
 

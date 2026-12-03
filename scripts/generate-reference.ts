@@ -37,7 +37,7 @@ import {
 
 const DOCS_ROOT = "website/docs/reference";
 const REPOSITORY = "https://github.com/potion-run/paykit/blob/main";
-const PACKAGE_ORDER = ["paykit", "paykit-polar", "paykit-stripe", "paykit-admin"];
+const PACKAGE_ORDER = ["paykit", "paykit-polar", "paykit-stripe"];
 
 const KIND_LABEL: Record<ReferenceKind, string> = {
   binding: "Binding",

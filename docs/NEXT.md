@@ -40,8 +40,8 @@ balance reads, the four commands and `Paykit.TransferBalance` are the surface. C
 ([ADR 0041](./adr/0041-a-custom-plan-is-a-catalog-opt-in.md)): a plan may declare `custom: true`, and
 a bespoke allowance set travels on the plan command and into the event.
 
-`@potion.run/paykit` is at `0.1.0`. Four packages publish together (`paykit`, `paykit-polar`,
-`paykit-stripe`, `paykit-admin`) on one version line: `release.yml` is a manual run off `main` that
+`@potion.run/paykit` is at `0.1.0`. Three packages publish together (`paykit`, `paykit-polar`,
+`paykit-stripe`) on one version line: `release.yml` is a manual run off `main` that
 defaults to a dry run, so nothing publishes on a push and the `chore(release)` commit, its
 `CHANGELOG.md` entry and the `v<version>` tag are the record of what shipped. The gates are green: `format:check`, `exports:check`, `validate:publish-packages`, `lint`,
 `typecheck`, `test` (every project; the vendor live cases skip without a key), `spec`, `build`.
@@ -58,6 +58,60 @@ standing and there is no automatic migration.
 
 `BillingStack` records D1 and Durable Object ledgers as their own store kinds, so the deploy
 state names the store the Worker actually uses rather than defaulting to `MemoryStore`.
+
+## Dependencies: what is held, and why
+
+The catalog is at `alchemy` / `@alchemy.run/*` `2.0.0-beta.85` and `effect` `^4.1.2`, and that is
+deliberate rather than stale. `2.0.0-beta.88` is the newest Alchemy release and it is not a bump: it
+is a port, and three of its changes need a decision this repo has not taken.
+
+- **`Command` no longer carries a `target`.** The instance id moves into the command's `input` and
+  `Domain.Aggregate` gains a `keyOf` that derives it, so `client.send(target, command)` becomes
+  `client.send(command)`. For paykit that means every command payload gains an `account` field and a
+  call site can name an account the binding did not — the invariant `docs/` and the bindings are built
+  around ("the account is the bind, so a request cannot name another"). Moving it needs an ADR, not a
+  find-and-replace.
+- **`Domain.Platform` now requires `keys`**, a `KeyStore` whose Vault signs receipts. Choosing what a
+  deployment signs, and where it keeps the key, is a security decision per host: `SqlPlatform`'s
+  `Platform.of` here has no answer for it yet, and neither do the three SQL stores.
+- **`Domain.Api` drops `aggregates` and adds `queries`.** Reading an aggregate through an Api is no
+  longer a surface; `BillingAdminApi`'s whole-aggregate read would have to become a `Query`, and the
+  tenant's `[]` goes away with it.
+
+`2.0.0-beta.86`-`87` are the smaller half of the same port, and they are the mechanical part if the
+decision above goes ahead: `Aggregate.Client.state` is `get`, `View.Host.query` is `get`, a View's
+`validate` moves off the declaration onto its `toLayer`, `Client.AlreadyExecuted` is gone from
+`schedule` (a re-arm replaces instead of refusing), `@alchemy.run/cloudflare/Domain` is
+`@alchemy.run/domain/Cloudflare`, and `@distilled.cloud/*` `1.0.0-rc.21`+ wraps every request body in
+`{ body }`, carries `idempotencyKey` on the request instead of `withRequestOptions`, drops
+`Protocol` out of the provided layers, and makes `Credentials` an `Effect<Config>` with no failure
+channel.
+
+Two facts make the attempt cheaper next time:
+
+- **`effect` cannot stay at 4.1 if Alchemy moves.** `2.0.0-beta.88` peers `~4.2.0`; `2.0.0-beta.87`
+  peers `^4.1.4`; `@distilled.cloud/*` `1.0.0-rc.23` still declares `~4.1.7`. So the version that
+  satisfies Alchemy and the vendor SDKs today is exactly one: `effect` `4.1.7` with Alchemy
+  `2.0.0-beta.87`, and `4.2.x` once `@distilled.cloud` catches up.
+- **A type split, not a type error.** `@alchemy.run/domain` and `alchemy` name their own members in
+  their declarations, so two physical copies in the workspace are two distinct types and the port
+  reports `cannot be named without a reference to 'Internals'` and `Provider<any>` mismatches. The
+  workspace now sets `dedupePeerDependents` and pins `vite` to one exact version for that reason; with
+  one instance the beta.87 port's 56 portability errors disappear, and the two that remain are
+  `Paykit.world`'s success type leaking `Internals`, which only Alchemy can fix by exporting it.
+
+Tooling moved and one item did not. `oxfmt` is `0.81.0`, and `quint` `0.35.0`, `blume` `2.2.7`,
+`better-auth` `1.7.29`, `mysql2` `3.26.1`, `pg` `8.23.1` and the type packages are current, all green.
+`quint` `0.35.0` deprecates `run --witnesses` in favour of declaring observations in the spec. The
+gate keeps `--witnesses`, because `--observation` stops at the first trace that reaches *any* of the
+names it is given and the gate needs every major action reached; that migration belongs in
+`specs/paykit/*.qnt`, not in `scripts/spec.ts`.
+`@effect/tsgo` stays at `0.67.1` and `oxlint` is now pinned exactly at `1.91.0` (it was `^1.91.0`,
+which floated to `1.96.0` on a fresh resolution and made `pnpm prepare:patch` refuse): `0.74.4`
+supports Oxlint `1.93`-`1.96`, `oxlint-tsgolint` `7.0.2006`/`7.0.2009` and `tsrs` `7.1.0-beta.tsrs8`,
+and on that exact chain `pnpm lint` fails with `unknown rule:
+effecttsgo/abort-controller-in-effect` even though the rule is in the release's own preset and in the
+patched `tsgolint` binary. It needs an upstream answer before the chain moves.
 
 The billing database is a port now. `Paykit.Database` gives a target one `DatabaseService` with a
 per-execution `runtime` connection and, when the target can migrate, a separate deploy-time
@@ -339,28 +393,21 @@ the source of truth for this slice; `plans.qnt`, `balances.qnt`, `entities.qnt` 
   before the reset, and `WithdrawTierChange` takes the next one back.
   `actionsFor` offers the schedule for tiers `ChangeTier` refuses and the withdrawal only while one is
   pending; `Preview` decides both; `BillingState` carries `pendingTier` so a page can say "on pro,
-  moving to small at the period end"; the console sends both, building the scheduled payload from the
-  catalog it already holds because a scheduled change carries no proration and so needs no quote.
-- **Console screens**: `paykit-admin` now leads with the customer's name and email, its plan and
-  one operator-facing status, then the period's usage, limits and alerts; the list carries the
-  identity and searches name, email or account id, and holds, provider IDs, raw events, `Preview`
-  and verification sit in a disclosure. The overview shows estimated MRR at list price and a
-  server-wide attention list. **Refund** now has its decision ([ADR
+  moving to small at the period end".
+- **Refund** has its decision ([ADR
   0019](./adr/0019-a-refund-names-the-charge-it-reverses.md), [brief](./briefs/refund.md)) and its
   model: `Refund` records `RefundRecorded`, the ceiling is what the log recorded as charged per
   currency, and the `Paykit.Refund` binding takes the money through `Payments.refund` before the
-  command. The screen landed with the model: `AdminConsoleRpcs` carries a `Refund` op whose handler
-  runs the in-process binding, `AdminRefundClient` is the browser half, and the console offers the
-  action whenever a currency still has money to send back — even for a terminal standing, because a
-  refund is money, not a move on the standing. The Api layer still cannot move money; the Worker that
-  serves `AdminConsoleServer` must be the one provided `Paykit.Refund`. A refund the provider later
+  command. `AdminConsoleRpcs` carries a `Refund` op whose handler runs the in-process binding, and a
+  console offers the action whenever a currency still has money to send back — even for a terminal
+  standing, because a refund is money, not a move on the standing. The Api layer still cannot move
+  money; the Worker that serves `AdminConsoleServer` must be the one provided `Paykit.Refund`. A refund the provider later
   reverses is its own fact ([ADR 0030](./adr/0030-a-reversed-refund-is-a-second-fact.md)):
   `ReverseRefund` writes `RefundReversed`, capped by the refund it names rather than by the currency,
-  and `refunded` moves down so the headroom comes back. It is on the operator Api with the screen
-  behind it: `BillingState` carries `refunds`, the console's refunds panel shows what each one
-  returned, and a row with money left opens a pre-filled reversal. `Refund` also takes
+  and `refunded` moves down so the headroom comes back. It is on the operator Api: `BillingState` carries `refunds`, so a
+  console shows what each one returned, and a row with money left opens a pre-filled reversal. `Refund` also takes
   `revokeCredits` ([ADR 0032](./adr/0032-a-refund-may-revoke-credits-in-one-call.md)): the money and
-  the pool move in one command, capped by the refund it names, and the console sends it. The next
+  the pool move in one command, capped by the refund it names. The next
   money decision is a `RefundFailed` fact for a provider that accepts the request and fails the refund
   later ([ADR 0019](./adr/0019-a-refund-names-the-charge-it-reverses.md) names it).
 - **Banded and package prices** are no longer local-only: [ADR
@@ -410,15 +457,16 @@ paging on consecutive failures, which reads `topUpAttempts` and `topUpFailure` f
 `appendTimeline` in `Timeline.ts` fold the account's `AccountEvents` into one entry per billing fact
 (usage, hold, settle, release, credit moves, payments, tiers, periods), each stamped with the period
 it happened in, plus a per-period and per-feature rollup of units, credits and money. It is a fold,
-not a table: `lastSeq` makes a redelivery a no-op, the raw stream stays the audit trail, and the
+not a table: `lastSeq` makes a redelivery a no-op, the raw stream stays the audit trail, and a
 console renders it from the feed it already watches. What is left is a server-side paged timeline
 for an account bigger than a browser should hold, and a per-dimension breakdown (the dimension is
 on the hold, not on `UsageRecorded`).
 
 One thing the model is one step away from, and why it belongs in a library rather than in a hosted
-service. A console is not one of them: what a library owes is the read model a console renders, and
-`Preview`, `List`, `BillingRead`, `AccountEvents` and the timeline are that. The screens themselves
-are the example's job.
+service. A console is not one of them, and since [ADR
+0052](./adr/0052-there-is-no-console-package.md) this repo ships none: what a library owes is the
+read model a console renders, and `Preview`, `List`, `BillingRead`, `AccountEvents` and the timeline
+are that. The screens are the deployment's.
 
 **Setup payment — landed.** [ADR
 0046](./adr/0046-adding-a-payment-method-is-a-port-operation.md) adds `Payments.setupPayment` and the

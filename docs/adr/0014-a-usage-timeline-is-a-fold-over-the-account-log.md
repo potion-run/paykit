@@ -4,6 +4,7 @@
 - **Date:** 2026-11-05
 - **Follows:** [0006](./0006-postpaid-usage-is-a-unit-price-in-the-catalog.md), [0008](./0008-a-report-names-the-price-each-unit-was-recorded-at.md), [0013](./0013-an-auto-top-up-is-a-purchase-on-a-crossing.md)
 - **Supersedes:** none
+- **Amended by:** [0052](./0052-there-is-no-console-package.md) — the console panel it describes is the deployment's, not this repo's
 
 ## Context
 

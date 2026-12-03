@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-08
 - **Follows:** [0019](./0019-a-refund-names-the-charge-it-reverses.md), [0003](./0003-the-deploy-provisions-the-vendor.md)
+- **Amended by:** [0052](./0052-there-is-no-console-package.md) — the screen it describes is the deployment's, not this repo's
 
 ## Context
 

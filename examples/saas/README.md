@@ -189,19 +189,18 @@ do not change.
   provider is one line in `billing.config.ts`, and the model call is the one line
   between the checks and the writes.
 - **Tax, a portal and dunning** stay the provider's; the library records the
-  facts and `examples/admin` is the console over them.
+  facts an operator console reads back through `BillingAdminApi`.
 
 ## Variants on the same model
 
 | Example | The axis it changes |
 | --- | --- |
 | [`examples/memory`](../memory) | The smallest deployment: `MemoryStore`, `Manual`, no database or key. |
-| [`examples/billing`](../billing) | The same model on D1 with the console and MCP. |
+| [`examples/billing`](../billing) | The same model on D1 with MCP and the admin Api. |
 | [`examples/stripe`](../stripe) | `StripeBilling` provisions prices and meters; the Worker resolves the lookup keys. |
 | [`examples/polar`](../polar) | `PolarBilling` provisions a product; the Worker sells it. |
 | [`examples/postgres`](../postgres) | The model on Postgres through Cloudflare Hyperdrive. |
 | [`examples/mysql`](../mysql) | The model on MySQL. |
 | [`examples/drizzle`](../drizzle) | The `pg` pool a Drizzle instance already opened. |
 | [`examples/auth`](../auth) | Better Auth on D1 and the provider-neutral session resolver. |
-| [`examples/admin`](../admin) | The Foldkit console over `BillingAdminApi`. |
 | [`examples/tanstack`](../tanstack) | A TanStack Start UI on the Effect Atom client. |

@@ -76,7 +76,7 @@ documented billing surface, not a second implementation.
 
 | Reference | Owner | Why |
 | --- | --- | --- |
-| A hosted dashboard | deployment | paykit serves the read models (`BillingState`, `Entitlements`, `List`, `Balance`); `paykit-admin` is an optional console package |
+| A hosted dashboard | deployment | paykit serves the read models (`BillingState`, `Entitlements`, `List`, `Balance`) and the operator reads on `AdminReads`; the screens are the deployment's ([ADR 0052](./adr/0052-there-is-no-console-package.md)) |
 | A billing page | deployment | `Atom` and the read models are the client surface; the screens are the example's job |
 | Webhooks | paykit | shipped — the endpoint is a resource (`Stripe.WebhookEndpoint`, `Polar.WebhookEndpoint`) whose minted secret the deploy hands the Worker, and the decoders verify deliveries; the route is the deployment's |
 | Chat or email notifications | deployment | `Outbound` signs and delivers the stream; a receiver formats the message |

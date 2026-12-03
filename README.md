@@ -9,7 +9,6 @@ one read. The provider owns the money plane; it never decides an entitlement.
 | [`@potion.run/paykit`](./packages/paykit) | billing and entitlement: catalog, model, store, providers |
 | [`@potion.run/paykit-polar`](./packages/paykit-polar) | Polar as a paykit provider, in one call |
 | [`@potion.run/paykit-stripe`](./packages/paykit-stripe) | Stripe as a paykit provider, in one call |
-| [`@potion.run/paykit-admin`](./packages/paykit-admin) | a Foldkit ops console over `BillingAdminApi` |
 
 [`website/`](./website) is the docs site, live at
 [https://paykit.32stack.com](https://paykit.32stack.com): a private Blume app, deployed as a
@@ -67,8 +66,8 @@ pnpm --filter @potion.run/example-saas test
 ```
 
 [`examples/billing`](./examples/billing) is the full Worker: D1 for the event log and the read
-models, the API (`/api`), the console (`/admin`), MCP (`/mcp`), the two money routes, and a typed
-`Tenant` API over the catalog declarations. `/checkout?tier=pro` asks the provider for a path to pay,
+models, the API (`/api`), the operator API (`/admin`), MCP (`/mcp`), the two money routes, and a
+typed `Tenant` API over the catalog declarations. `/checkout?tier=pro` asks the provider for a path to pay,
 and `/webhooks/*` verifies and applies a delivery with that provider's own decoder. Swap `Manual()`
 for `Polar({ ..., webhookSecret })` in
 [`billing.config.ts`](./examples/billing/src/billing.config.ts) and the same two routes carry the

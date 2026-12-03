@@ -8,6 +8,13 @@ packages:
   - examples/*
   - website
 
+# One instance per peer-satisfied package. `@alchemy.run/domain` and `alchemy`
+# types name their own members, so two physical copies in the workspace are two
+# distinct types: a layer built in one project stops being assignable in
+# another, and the type checker reports it as `cannot be named without a
+# reference to ...` or as a `Provider<any>` mismatch.
+dedupePeerDependents: true
+
 # Postinstall scripts from dependencies. `workerd` ships the emulated
 # Cloudflare runtime the stores and tests run against; Blume's Astro build needs
 # esbuild's platform check; `@scarf/scarf` is a transitive telemetry hook Blume
@@ -39,46 +46,42 @@ catalog:
   "@effect/sql-pg": "^4.1.0"
   # The Effect LSP's Oxlint integration. Pinned exactly: `effect-tsgo patch`
   # rewrites the installed `oxlint` and `oxlint-tsgolint` binaries, and a release
-  # only supports the tool versions its README table names.
+  # only supports the tool versions its README table names. The chain stays on
+  # 0.67.1: 0.74.4 fails `pnpm lint` with `unknown rule:
+  # effecttsgo/abort-controller-in-effect` on this toolchain (see docs/NEXT.md).
   "@effect/tsgo": "0.67.1"
-  # Foldkit's UI components and DevTools overlay ship on the framework's
-  # version line; keep them in step with `foldkit`.
-  "@foldkit/devtools": "^0.170.0"
-  "@foldkit/ui": "^0.170.0"
-  "@foldkit/vite-plugin": "^0.29.0"
   # The Quint CLI checks the models under `specs/`. It is a dev-only tool: the
   # specs are not published, so nothing in `packages/*` depends on it.
-  "@informalsystems/quint": "0.33.1"
+  "@informalsystems/quint": "0.35.0"
   "@tanstack/react-router": "^1.170.46"
-  "@tanstack/react-start": "^1.169.4"
-  "@types/bun": "1.4.4"
-  "@types/node": "26.6.6"
-  "@types/react": "^19.3.0"
+  "@tanstack/react-start": "^1.170.0"
+  "@types/bun": "1.4.5"
+  "@types/node": "26.6.11"
+  "@types/react": "^19.3.3"
   "@types/react-dom": "^19.3.0"
-  "@vitejs/plugin-react": "^6.1.2"
+  "@vitejs/plugin-react": "^6.3.1"
   alchemy: "2.0.0-beta.85"
-  blume: "^2.2.6"
-  better-auth: "^1.7.5"
+  blume: "^2.2.7"
+  better-auth: "^1.7.29"
   changelogen: "^0.6.2"
   effect: "^4.1.2"
-  foldkit: "^0.170.0"
   husky: "^9.1.7"
   # The host package for the vendored anti-slop Oxlint plugins. Pinned exactly
   # to the installed `oxlint`: the two are one API, so they move together.
   "@oxlint/plugins": "1.91.0"
-  "@types/pg": "^8.20.0"
-  oxfmt: "^0.76.0"
-  mysql2: "^3.24.2"
+  "@types/pg": "^8.23.1"
+  oxfmt: "^0.81.0"
+  mysql2: "^3.26.1"
   drizzle-orm: "1.0.0-rc.5"
-  pg: "^8.22.0"
-  oxlint: "^1.91.0"
+  pg: "^8.23.1"
+  oxlint: "1.91.0"
   oxlint-tsgolint: "7.0.2005"
   react: "^19.3.1"
   react-dom: "^19.3.1"
   scheduler: "^0.28.0"
   tsrs: "0.21.0-ts7.1.0-beta"
   typescript: "^7.0.2"
-  vite: "^8.3.1"
+  vite: "8.4.1"
 
 # Packages published inside pnpm's release-age window, recorded by pnpm.
 # Managed by pnpm — do not hand-edit.
@@ -128,7 +131,6 @@ minimumReleaseAgeExclude:
   - "@tsrs/linux-x64-gnu@0.21.0-ts7.1.0-beta"
   - "@tsrs/linux-x64-musl@0.21.0-ts7.1.0-beta"
   - "@tsrs/win32-x64@0.21.0-ts7.1.0-beta"
-  - oxfmt@0.76.0
   - oxlint@1.91.0
   - tsrs@0.21.0-ts7.1.0-beta
   - "@effect/tsgo-darwin-arm64@0.67.1"
@@ -139,7 +141,8 @@ minimumReleaseAgeExclude:
   - "@effect/tsgo-win32-arm64@0.67.1"
   - "@effect/tsgo-win32-x64@0.67.1"
   - "@effect/tsgo@0.67.1"
-  - blume@2.2.6
+  - blume@2.2.7
+  - mysql2@3.26.1
 
 permissions:
   "@alchemy.run/domain":

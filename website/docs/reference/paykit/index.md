@@ -15,7 +15,6 @@ Billing and entitlement for Alchemy.
 | `@potion.run/paykit/Admin` | [`src/Admin.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Admin.ts) |
 | `@potion.run/paykit/Atom` | [`src/Atom.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Atom.ts) |
 | `@potion.run/paykit/Billing` | [`src/Billing/index.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Billing/index.ts) |
-| `@potion.run/paykit/Foldkit` | [`src/Foldkit.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Foldkit.ts) |
 | `@potion.run/paykit/Read` | [`src/Read.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Read.ts) |
 | `@potion.run/paykit/Surfaces` | [`src/Surfaces.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Surfaces.ts) |
 | `@potion.run/paykit/Webhooks` | [`src/Webhooks.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Webhooks.ts) |

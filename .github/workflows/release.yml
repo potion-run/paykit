@@ -84,7 +84,7 @@ jobs:
           set -euo pipefail
           node scripts/release/release-notes.ts "v${{ steps.version.outputs.version }}"
 
-      # The bump rewrites four manifests at once, so the lockstep version, the
+      # The bump rewrites every manifest at once, so the lockstep version, the
       # export maps and the publish metadata are checked on the tree that is
       # about to be packed — not on the one `check.yml` saw before the bump.
       - name: Check the manifests
@@ -99,13 +99,12 @@ jobs:
           node scripts/smoke-artifact.mjs packages/paykit/lib/index.js Paykit ChargeProration
           node scripts/smoke-artifact.mjs packages/paykit-polar/lib/index.js Polar distilledPolarClient
           node scripts/smoke-artifact.mjs packages/paykit-stripe/lib/index.js Stripe distilledStripeClient
-          node scripts/smoke-artifact.mjs packages/paykit-admin/lib/index.js Console Flags decodeSnapshotFlags
 
       - name: Pack every published package
         run: |
           set -euo pipefail
           mkdir -p release-packages
-          for package in paykit paykit-polar paykit-stripe paykit-admin; do
+          for package in paykit paykit-polar paykit-stripe; do
             pnpm --filter "@potion.run/$package" pack --pack-destination "$GITHUB_WORKSPACE/release-packages"
           done
 
