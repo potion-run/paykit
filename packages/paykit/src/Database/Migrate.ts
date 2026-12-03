@@ -1,8 +1,9 @@
+import { retryLogin } from "@alchemy.run/sql/Migrations";
 import { Action, Stack, type Input } from "alchemy";
 import { CurrentRuntimeContext, sanitizeKey } from "alchemy/RuntimeContext";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { migrationFingerprint, schemaFingerprint, sync } from "../Migrations/index.ts";
+import { migrationFingerprint, probeTarget, schemaFingerprint, sync } from "../Migrations/index.ts";
 import { BILLING_TABLES, DEFAULT_SCHEMA } from "../Store/Tables.ts";
 import { Database, type DatabaseService } from "./Database.ts";
 
@@ -105,6 +106,14 @@ const register = Effect.fn("Paykit.registerMigrations")(function* (
         Effect.scoped(
           Effect.gen(function* () {
             const sql = yield* acquire;
+
+            // This Action runs against a database the same deploy may have just
+            // created, and a Postgres behind a fresh Hyperdrive can take
+            // seconds to accept a login. Only the probe is retried — Alchemy's
+            // `retryLogin` wraps idempotent work, and a migration batch is not
+            // that — so `sync` below sees one connection and applies once.
+            yield* retryLogin(probeTarget(sql));
+
             const result = yield* sync(sql, { schema, table });
 
             return {

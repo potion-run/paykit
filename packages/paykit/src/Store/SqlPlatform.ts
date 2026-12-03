@@ -1,4 +1,10 @@
-import { consumerOf, type Plan } from "@alchemy.run/domain/Backfill";
+import {
+  consumerOf,
+  PlanChanged,
+  planChanged,
+  samePlan,
+  type Plan,
+} from "@alchemy.run/domain/Backfill";
 import {
   type AggregateKit,
   type Delivery,
@@ -47,18 +53,6 @@ const generationOf = (target: string): number => {
 
   return match === null ? 0 : Number(match[1]);
 };
-
-/** A stable description of what a consumer reads, so a changed plan is caught. */
-const planSignature = (plan: Plan): string =>
-  JSON.stringify({
-    sources: [...(plan.sources ?? [])].sort(),
-    singleSource: plan.singleSource,
-    generations: Object.fromEntries(
-      Object.entries(plan.generations ?? {}).sort(([left], [right]) =>
-        left < right ? -1 : left > right ? 1 : 0,
-      ),
-    ),
-  });
 
 /**
  * Host a model on SQL: every aggregate, view, policy, projection and stream
@@ -518,7 +512,6 @@ export const SqlPlatform = (
           const plan = plansOfTarget(target);
 
           if (plan === undefined) continue;
-          const signature = planSignature(plan);
 
           const recorded = yield* sql.get<{ plan: string }>(
             `SELECT plan FROM ${backfillTable} WHERE consumer = ?`,
@@ -526,10 +519,17 @@ export const SqlPlatform = (
           );
 
           if (recorded !== undefined) {
-            if (recorded.plan === signature) continue;
+            // SAFETY: the column holds the plan this platform wrote, and
+            // `samePlan` compares the three fields it has always named.
+            const started = JSON.parse(recorded.plan) as Plan;
 
+            if (samePlan(started, plan)) continue;
+
+            // A consumer that reads other sources at the same version is a
+            // build the deploy must not continue: only a new generation reads
+            // them, so the plan it was started with is the evidence.
             return yield* Effect.die(
-              `consumer ${target} now reads ${JSON.stringify(plan.sources ?? [])}, but its recorded plan is different; bump the consumer's version so it is rebuilt`,
+              new PlanChanged({ message: planChanged(target, started, plan) }),
             );
           }
 
@@ -541,7 +541,7 @@ export const SqlPlatform = (
               ["consumer", "generation", "plan", "completed_at"],
               ["consumer"],
             ),
-            [target, generationOf(target), signature, options.now()],
+            [target, generationOf(target), JSON.stringify(plan), options.now()],
           );
         }
         // Self-filling views are not in `backfill`; there is nothing to record:

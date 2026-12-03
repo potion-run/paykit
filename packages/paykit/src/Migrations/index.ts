@@ -376,6 +376,15 @@ const tryExec = (
         catch: (cause) => statementFailure(migration, { message: describeCause(cause) }),
       });
 
+/**
+ * One `SELECT 1` on the target, as a `MigrationError`. A deploy wraps this in
+ * Alchemy's `retryLogin` before it migrates a database it just created;
+ * `migrate` itself never retries, because a lost reply has to surface rather
+ * than resend a batch.
+ */
+export const probeTarget = (sql: SqlExecutor): Effect.Effect<void, MigrationError> =>
+  tryExec(sql, "SELECT 1");
+
 const tryRun = (
   sql: SqlExecutor,
   statement: string,
@@ -589,6 +598,7 @@ export const migrate = Effect.fn("Paykit.migrate")(function* (
 ) {
   const scope = yield* normalizeScope(input, sql.dialect);
   const records = yield* readMigrationFiles(scope);
+
   const before = new Set(yield* readAppliedNames(sql, scope));
   const executor = migrationExecutor(sql, scope);
   const pending = records.find((record) => !before.has(record.name))?.name;

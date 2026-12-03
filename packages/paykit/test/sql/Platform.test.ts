@@ -1,5 +1,6 @@
 import { Database } from "bun:sqlite";
 import * as Domain from "@alchemy.run/domain";
+import type { Plan as BackfillPlan } from "@alchemy.run/domain/Backfill";
 import { describe, expect, it } from "@alchemy.run/test";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
@@ -522,6 +523,58 @@ describe("the SQL platform", () => {
 
       expect(third.map((entry) => entry.version)).toEqual([2]);
       expect(third.map((entry) => (entry.state as { readonly count: number }).count)).toEqual([2]);
+    }),
+  );
+  /**
+   * A consumer that reads other sources at the same version is a build the
+   * deploy must not continue: only a new generation reads them, so the plan the
+   * backfill was started with is the evidence. Alchemy's `Backfill.PlanChanged`
+   * carries it as a tagged failure rather than a bare string.
+   */
+  it.live("refuses a target whose plan changed under the same version", () =>
+    Effect.gen(function* () {
+      const world = yield* worldOver(sqliteExecutor(new Database(":memory:")));
+      const target = "view:BillingState";
+
+      // Building the model is the first deploy: it records the plan
+      // `BillingState` reads — `Subscription`, and nothing else.
+      yield* Effect.scoped(Layer.build(hosted(world.platform)));
+
+      const host = yield* world.platform.model({
+        modelName: "Paykit",
+        id: {},
+        sagas: [],
+        legacyData: false,
+      });
+
+      const start = host.start;
+
+      if (start === undefined) throw new Error("the SQL platform starts runs");
+
+      // The recorded plan again is the same build.
+      yield* start([target], () => ({ sources: ["Subscription"], singleSource: true }), [target]);
+
+      // Same target and version, a source generation the run was not started
+      // with: only a new generation would read it.
+      const asked: BackfillPlan = {
+        sources: ["Subscription"],
+        singleSource: true,
+        generations: { Subscription: 99 },
+      };
+
+      const exit = yield* Effect.exit(start([target], () => asked, [target]));
+
+      expect(Exit.isFailure(exit)).toBe(true);
+
+      const defect = Exit.isFailure(exit) ? Cause.squash(exit.cause) : undefined;
+
+      expect((defect as { readonly _tag?: string } | undefined)?._tag).toBe("BackfillPlanChanged");
+      expect(String((defect as { readonly message?: string } | undefined)?.message)).toContain(
+        "now reads Subscription",
+      );
+      expect(String((defect as { readonly message?: string } | undefined)?.message)).toContain(
+        "started reading Subscription",
+      );
     }),
   );
 });
