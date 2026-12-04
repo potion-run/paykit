@@ -1,4 +1,4 @@
-import type { MoneyProvider } from "@potion.run/paykit";
+import type { BillingVendor } from "@potion.run/paykit";
 import * as Output from "alchemy/Output";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -68,7 +68,7 @@ export interface PolarBillingWebhook {
 }
 
 /** The provider `PolarBilling` returns, with the products and endpoint it created. */
-export interface PolarBillingProvider extends MoneyProvider<"merchant_of_record"> {
+export interface PolarBillingProvider extends BillingVendor<"merchant_of_record"> {
   /** The product ids, meters and seat prices the deploy created, for a console or a test. */
   readonly sold: SoldPrices;
   /**

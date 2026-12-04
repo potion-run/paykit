@@ -122,7 +122,7 @@ restored state reconciles to the same object, and a vendor id is only a cache. A
 the stack, stage and logical id, never from a UUID, `Date.now()` or a random suffix. A Polar product
 name is capped at 64 characters and `encodeVendorPart` expands non-alphanumerics (`_` becomes
 `_5f_`), so the stage and tier fit that budget together;
-`patches/@distilled.cloud__polar@1.0.0-rc.18.patch` is a type-only correction for `seat_tiers` to
+`patches/@distilled.cloud__polar@1.0.0-rc.20.patch` is a type-only correction for `seat_tiers` to
 remove when a catalog bump lands an SDK that names the current field, with the seat case in
 `test/Prices.live.test.ts` as the check.
 
@@ -245,6 +245,13 @@ and `Polar` pass one conformance suite parameterized by declared capabilities (`
 docs, is the definition of the port; if the port only fits Stripe it is not a port. `Manual` is the
 reference.
 
+- **Presence is the capability.** A provider is `defineMoneyProvider({ name, kind, operations, tiers })`:
+  the operations it implements are the capabilities it declares, and an absent one is
+  `ProviderCapabilityMissing` naming provider and op. The layer, the `PaymentsProvider` name and the
+  price maps the deploy compares are built once, so a provider file is the calls it makes and
+  nothing else. `BillingVendor` is what a `*Billing` returns: the provider plus the endpoint whose
+  secret the Worker installs ([ADR
+  0053](./docs/adr/0053-a-provider-is-the-operations-it-implements.md)).
 - The model never imports a provider. Vendor ids live in `refs`, keyed by provider, and the catalog
   carries none: the tier → vendor mapping is provider config, with `CatalogPriceMismatch` as the
   deploy-time backstop.
@@ -265,18 +272,19 @@ reference.
   leaves the catalog leaves a financial record. **Money outlives the stack**: the ledger is
   application data, so a delete path cancels, refunds and deletes no provider state — a `destroy`
   that cancels a live subscription is a support incident.
-A new provider lands as: the vendor package or Alchemy bindings, the `Payments<V>.ts` adapter
-delegating to them, the webhook translation, the provider config, and a conformance run green
-beside `Manual`'s plus a story that signs a webhook and reads the answer back out of `check()`. Done
-when `Manual` and the new provider pass the same cases and no `Subscription/*` file changed.
+A new provider lands as: a vendor package with the port mapping (`Payments.ts`) declared on
+`defineMoneyProvider`, the webhook translation, and the provider config; `paymentsConformance` green
+in the package's own tests beside `Manual`'s, plus a story that signs a webhook and reads the answer
+back out of `check()`. The core names no vendor. Done when `Manual` and the new provider pass the
+same cases and no `Subscription/*` file changed.
 
 ## Tests are the spec
 
 `test/stories` covers every command's happy path and every rejection; `test/properties` the eight
 properties in [the correctness bar](./packages/paykit/PLAN.md#correctness-bar) plus money as a fold
-of the log, read/write agreement and delivery dedupe; `test/conformance` every `Payments`
-implementation; `test/surfaces` the derived MCP tool list and CLI; `test/Api.test.ts` each guard's
-refusals.
+of the log, read/write agreement and delivery dedupe; `test/conformance` the core providers against
+`paymentsConformance`, and each vendor package its own mapping against the same cases;
+`test/surfaces` the derived MCP tool list and CLI; `test/Api.test.ts` each guard's refusals.
 
 A bug found in the wild lands as the smallest story that reproduces it, with the event log that
 produced it pasted beside it. `TestClock` everywhere, deterministic ids derived from the test name,

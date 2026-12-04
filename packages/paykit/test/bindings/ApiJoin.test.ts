@@ -167,7 +167,7 @@ it.live("a client with no catalog starts a trial and schedules a change through 
     }).pipe(Effect.provide(Client));
 
     const subscription = Context.get(context, Subscription);
-    const state = yield* subscription.state(account);
+    const state = yield* subscription.get(account);
 
     if (state._tag !== "Subscribed") return yield* Effect.die(new Error("expected a standing"));
 
@@ -215,7 +215,7 @@ it.live("the handler mounts the join without building a second model", () =>
     // The handler requires the model; it never builds one. This read is the
     // same aggregate the command wrote through the mounted route.
     const subscription = yield* Subscription;
-    const state = yield* subscription.state(account);
+    const state = yield* subscription.get(account);
 
     expect(state._tag).toBe("Subscribed");
 

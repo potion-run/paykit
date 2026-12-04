@@ -40,11 +40,29 @@ balance reads, the four commands and `Paykit.TransferBalance` are the surface. C
 ([ADR 0041](./adr/0041-a-custom-plan-is-a-catalog-opt-in.md)): a plan may declare `custom: true`, and
 a bespoke allowance set travels on the plan command and into the event.
 
-`@potion.run/paykit` is at `0.1.0`. Three packages publish together (`paykit`, `paykit-polar`,
+`@potion.run/paykit` is at `0.1.1`. Three packages publish together (`paykit`, `paykit-polar`,
 `paykit-stripe`) on one version line: `release.yml` is a manual run off `main` that
 defaults to a dry run, so nothing publishes on a push and the `chore(release)` commit, its
 `CHANGELOG.md` entry and the `v<version>` tag are the record of what shipped. The gates are green: `format:check`, `exports:check`, `validate:publish-packages`, `lint`,
 `typecheck`, `test` (every project; the vendor live cases skip without a key), `spec`, `build`.
+
+Every provider is now built by `defineMoneyProvider` in `packages/paykit/src/Payments.ts`, the
+equivalent of Alchemy's `makeHarness` ([ADR
+0053](./adr/0053-a-provider-is-the-operations-it-implements.md)): the operations a provider
+implements are the capabilities it declares, an absent one is `ProviderCapabilityMissing` naming
+provider and op, and the layer, `PaymentsProvider` name and price maps the deploy compares are
+derived once. `PaymentsManual`, `PaymentsStripe` and `PaymentsPolar` are now the calls they make and
+nothing else, and a third provider is one declaration rather than a copy of four. `BillingVendor`
+names what a `*Billing` returns, so `StripeBilling` and `PolarBilling` implement one contract.
+
+The other half landed with it: `PaymentsStripe.ts` and `PaymentsPolar.ts` moved into
+`paykit-stripe` and `paykit-polar`, so `@potion.run/paykit` names no vendor. The blocker was the
+conformance suite — it ran every implementation from one test file, and a test cannot import across
+packages. The unblock was to make the suite a value: `paymentsConformance(provider)` returns one
+named case per promise, each an `Effect` that fails with `ConformanceFailed`, with no test-framework
+dependency. Core runs it over `Memory`, `Manual` and a builder fixture; each vendor package runs
+the same cases over its own mapping. `BillingVendor` gained the same treatment from the other side:
+`StripeBilling` and `PolarBilling` implement one contract.
 
 A plan now states its generation ([ADR
 0047](./adr/0047-a-plan-is-versioned-and-a-move-is-its-migration.md)). `Plan.version` is the catalog
@@ -61,9 +79,14 @@ state names the store the Worker actually uses rather than defaulting to `Memory
 
 ## Dependencies: what is held, and why
 
-The catalog is at `alchemy` / `@alchemy.run/*` `2.0.0-beta.85` and `effect` `^4.1.2`, and that is
-deliberate rather than stale. `2.0.0-beta.88` is the newest Alchemy release and it is not a bump: it
-is a port, and three of its changes need a decision this repo has not taken.
+The catalog is at `alchemy` / `@alchemy.run/*` `2.0.0-beta.87`, `effect` `4.1.7` and
+`@distilled.cloud/*` `1.0.0-rc.20`. That is the one combination every peer accepts: beta.87 peers
+`effect ^4.1.4`, and rc.20 is the distilled release alchemy's own packages pin, so the vendor SDK is
+one copy in the workspace.
+
+`2.0.0-beta.88` is the newest Alchemy release and it is not a bump yet: it peers `effect ~4.2.0`,
+while the newest distilled release (`1.0.0-rc.23`) still declares `~4.1.7`, so no single `effect`
+version satisfies both. It also carries three changes that need a decision this repo has not taken.
 
 - **`Command` no longer carries a `target`.** The instance id moves into the command's `input` and
   `Domain.Aggregate` gains a `keyOf` that derives it, so `client.send(target, command)` becomes
@@ -74,31 +97,42 @@ is a port, and three of its changes need a decision this repo has not taken.
 - **`Domain.Platform` now requires `keys`**, a `KeyStore` whose Vault signs receipts. Choosing what a
   deployment signs, and where it keeps the key, is a security decision per host: `SqlPlatform`'s
   `Platform.of` here has no answer for it yet, and neither do the three SQL stores.
-- **`Domain.Api` drops `aggregates` and adds `queries`.** Reading an aggregate through an Api is no
-  longer a surface; `BillingAdminApi`'s whole-aggregate read would have to become a `Query`, and the
-  tenant's `[]` goes away with it.
+- **`Domain.Api` drops `aggregates` and adds `queries`.** That change is already in beta.87: the
+  admin Api's whole-aggregate read is gone (nothing used it; `BillingState` and `Entitlements` are
+  the guarded reads), and a future `Query` is the shape a cross-account read would take.
 
-`2.0.0-beta.86`-`87` are the smaller half of the same port, and they are the mechanical part if the
-decision above goes ahead: `Aggregate.Client.state` is `get`, `View.Host.query` is `get`, a View's
-`validate` moves off the declaration onto its `toLayer`, `Client.AlreadyExecuted` is gone from
-`schedule` (a re-arm replaces instead of refusing), `@alchemy.run/cloudflare/Domain` is
-`@alchemy.run/domain/Cloudflare`, and `@distilled.cloud/*` `1.0.0-rc.21`+ wraps every request body in
-`{ body }`, carries `idempotencyKey` on the request instead of `withRequestOptions`, drops
-`Protocol` out of the provided layers, and makes `Credentials` an `Effect<Config>` with no failure
-channel.
+### What the beta.87 port changed
 
-Two facts make the attempt cheaper next time:
+`Aggregate.Client.state` is `get`, `View.Host.query` is `get`, a View's `validate` moved off the
+declaration onto its `toLayer` (`EntitlementsLive` and `BillingStateLive`, merged into
+`PaykitHandlers`), `schedule` takes a `name` and re-arms instead of refusing (`AlreadyExecuted` left
+every policy path), `@alchemy.run/cloudflare/Domain` is `@alchemy.run/domain/Cloudflare`, and
+`Model.layer` requires `SecureRandom`, which `Paykit.world` provides from Web Crypto. The store
+schedules under the kernel's name, upserting the row and resetting its delivery, so an arming moves
+its deadline without a second cancel.
 
-- **`effect` cannot stay at 4.1 if Alchemy moves.** `2.0.0-beta.88` peers `~4.2.0`; `2.0.0-beta.87`
-  peers `^4.1.4`; `@distilled.cloud/*` `1.0.0-rc.23` still declares `~4.1.7`. So the version that
-  satisfies Alchemy and the vendor SDKs today is exactly one: `effect` `4.1.7` with Alchemy
-  `2.0.0-beta.87`, and `4.2.x` once `@distilled.cloud` catches up.
+A surface now exposes nothing by default: `toToolkit`/`toMcp` take an explicit `expose` list, so
+`Surfaces.ts` names every tenant and admin call and a command added to an Api no longer reaches an
+agent by accident. A view is eventual, so a read that must see a write states `atLeast` (the MCP test
+passes the command's receipt).
+
+Distilled rc.20 keeps `PolarProtocol`/`StripeProtocol` as layers, `withRequestOptions` for a Stripe
+idempotency key and an `Effect<Config, ConfigError>` `Credentials`; its checkout and order request
+types wrap the body, which is the whole delta the vendor clients carry. The workspace stays on
+**one** distilled version: rc.23 duplicates the copies alchemy's packages pin, and
+`effecttsgo/duplicate-package` refuses two sets of Effect types.
+
+Two facts make the next attempt cheaper:
+
+- **`effect` 4.1.7 is the floor and the ceiling today.** `2.0.0-beta.87` peers `^4.1.4`, distilled
+  rc.20 peers `~4.1.7`, and `2.0.0-beta.88` wants `~4.2.0`. The port to `.88` waits on a distilled
+  release that accepts 4.2, not on this repo.
 - **A type split, not a type error.** `@alchemy.run/domain` and `alchemy` name their own members in
   their declarations, so two physical copies in the workspace are two distinct types and the port
   reports `cannot be named without a reference to 'Internals'` and `Provider<any>` mismatches. The
-  workspace now sets `dedupePeerDependents` and pins `vite` to one exact version for that reason; with
-  one instance the beta.87 port's 56 portability errors disappear, and the two that remain are
-  `Paykit.world`'s success type leaking `Internals`, which only Alchemy can fix by exporting it.
+  workspace sets `dedupePeerDependents` and pins `vite` to one exact version for that reason; with one
+  instance the port's 56 portability errors disappear, and the two that remain are `Paykit.world`'s
+  success type leaking `Internals`, which only Alchemy can fix by exporting it.
 
 Tooling moved and one item did not. `oxfmt` is `0.81.0`, and `quint` `0.35.0`, `blume` `2.2.7`,
 `better-auth` `1.7.29`, `mysql2` `3.26.1`, `pg` `8.23.1` and the type packages are current, all green.

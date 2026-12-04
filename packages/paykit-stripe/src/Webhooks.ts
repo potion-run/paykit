@@ -1,6 +1,5 @@
 import * as Stripe from "@distilled.cloud/stripe";
 import {
-  type StripeTier,
   type WebhookError,
   type WebhookEvent,
   type WebhookRequest,
@@ -12,6 +11,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
+import type { StripeTier } from "./Payments.ts";
 
 /** The only errors the webhook translation may return. */
 export type StripeWebhookError = WebhookError;

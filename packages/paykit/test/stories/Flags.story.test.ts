@@ -187,7 +187,7 @@ it.live("check() allows a granted flag, refuses an ungranted one, and the read m
       { commandId: "flags-basic" },
     );
 
-    yield* entitlements.query(readAccount, { atLeast: basicReceipt });
+    yield* entitlements.get(readAccount, { atLeast: basicReceipt });
     yield* BillingRead.caughtUp(basicReceipt);
     const ungranted = yield* inProcess({ featureId: "sso" });
     expect(ungranted.allowed).toBe(false);
@@ -214,7 +214,7 @@ it.live("check() allows a granted flag, refuses an ungranted one, and the read m
       { commandId: "flags-enterprise" },
     );
 
-    yield* entitlements.query(readAccount, { atLeast: receipt });
+    yield* entitlements.get(readAccount, { atLeast: receipt });
     yield* BillingRead.caughtUp(receipt);
 
     const granted = yield* inProcess({
@@ -233,7 +233,7 @@ it.live("check() allows a granted flag, refuses an ungranted one, and the read m
       yield* waitForProjection(
         yield* BillingReadStore,
         readAccount.id,
-        Option.getOrNull(yield* entitlements.query(readAccount)),
+        Option.getOrNull(yield* entitlements.get(readAccount)),
       );
 
       return yield* checkBinding(readAccount.id);
@@ -247,7 +247,7 @@ it.live("check() allows a granted flag, refuses an ungranted one, and the read m
     const row = yield* waitForProjection(
       store,
       readAccount.id,
-      Option.getOrNull(yield* entitlements.query(readAccount, { atLeast: receipt })),
+      Option.getOrNull(yield* entitlements.get(readAccount, { atLeast: receipt })),
     );
 
     expect(row?.features.sso?.allowed).toBe(true);

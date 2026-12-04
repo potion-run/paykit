@@ -92,7 +92,7 @@ describe("a bespoke add-on balance", () => {
 
       const view = () =>
         Effect.gen(function* () {
-          const state = Option.getOrNull(yield* entitlements.query(ref));
+          const state = Option.getOrNull(yield* entitlements.get(ref));
 
           return state?.features.messages ?? null;
         });

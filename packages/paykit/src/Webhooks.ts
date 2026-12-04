@@ -212,7 +212,7 @@ export const webhookOperation = Effect.fn("Paykit.Webhook")(function* () {
   const apply = (event: WebhookEvent) =>
     Effect.gen(function* () {
       const ref = Subscription.ref(event.account);
-      const state = yield* subscription.state(ref);
+      const state = yield* subscription.get(ref);
       // A one-off tier is a pack, not a standing: a payment for it adds
       // never-expiring credits to the pool the account already holds. It does
       // not activate, change the tier or create a second subscription.

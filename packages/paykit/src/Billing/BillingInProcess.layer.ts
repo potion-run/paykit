@@ -164,9 +164,7 @@ const BillingCore = Layer.mergeAll(
             ),
           );
 
-          const view = yield* bound(toTrackUsageError)(
-            entitlements.query(ref, { atLeast: receipt }),
-          );
+          const view = yield* bound(toTrackUsageError)(entitlements.get(ref, { atLeast: receipt }));
 
           return usageOutcome(Option.getOrNull(view), account, request);
         });
@@ -212,7 +210,7 @@ const BillingCore = Layer.mergeAll(
           );
 
           const view = yield* bound(toSetQuantityError)(
-            entitlements.query(ref, { atLeast: receipt }),
+            entitlements.get(ref, { atLeast: receipt }),
           );
 
           const known = Option.getOrNull(view);
@@ -220,7 +218,7 @@ const BillingCore = Layer.mergeAll(
           // new total. `immediate` makes it invoice the difference; `none`
           // leaves the next period to bill it. The local proration is still the
           // record; an invoice the vendor opens is recorded on it.
-          const state = yield* subscription.state(ref);
+          const state = yield* subscription.get(ref);
 
           if (state._tag === "Subscribed" && router !== null) {
             const chosen = resolveProvider(router, state.refs);
@@ -327,7 +325,7 @@ const BillingCore = Layer.mergeAll(
           );
 
           const view = yield* bound(toGrantBalanceError)(
-            entitlements.query(ref, { atLeast: receipt }),
+            entitlements.get(ref, { atLeast: receipt }),
           );
 
           const state = Option.getOrNull(view);
@@ -377,7 +375,7 @@ const BillingCore = Layer.mergeAll(
             ),
           );
 
-          const view = yield* bound(toSetUsageError)(entitlements.query(ref, { atLeast: receipt }));
+          const view = yield* bound(toSetUsageError)(entitlements.get(ref, { atLeast: receipt }));
 
           const state = Option.getOrNull(view);
 
@@ -428,7 +426,7 @@ const BillingCore = Layer.mergeAll(
           );
 
           const view = yield* bound(toSetBillingControlsError)(
-            billing.query(ref, { atLeast: receipt }),
+            billing.get(ref, { atLeast: receipt }),
           );
 
           const state = Option.getOrNull(view);
@@ -470,9 +468,7 @@ const BillingCore = Layer.mergeAll(
             ),
           );
 
-          const view = yield* bound(toCreateCustomerError)(
-            billing.query(ref, { atLeast: receipt }),
-          );
+          const view = yield* bound(toCreateCustomerError)(billing.get(ref, { atLeast: receipt }));
 
           const state = Option.getOrNull(view);
           const customer = state?.customer;
@@ -495,7 +491,7 @@ const BillingCore = Layer.mergeAll(
       return {
         view: (account: string) =>
           bound(toCustomersError)(
-            Effect.map(billing.query(Subscription.ref(account)), Option.getOrNull),
+            Effect.map(billing.get(Subscription.ref(account)), Option.getOrNull),
           ),
       };
     }),
@@ -512,8 +508,8 @@ const BillingCore = Layer.mergeAll(
           bound(toBalancesReadError)(
             Effect.map(
               atLeast === undefined
-                ? entitlements.query(Subscription.ref(account))
-                : entitlements.query(Subscription.ref(account), { atLeast }),
+                ? entitlements.get(Subscription.ref(account))
+                : entitlements.get(Subscription.ref(account), { atLeast }),
               Option.getOrNull,
             ),
           ),
@@ -530,8 +526,8 @@ const BillingCore = Layer.mergeAll(
           bound(toEntitiesError)(
             Effect.map(
               atLeast === undefined
-                ? billing.query(Subscription.ref(account))
-                : billing.query(Subscription.ref(account), { atLeast }),
+                ? billing.get(Subscription.ref(account))
+                : billing.get(Subscription.ref(account), { atLeast }),
               Option.getOrNull,
             ),
           ),
@@ -632,7 +628,7 @@ const BillingCore = Layer.mergeAll(
           const requiredBalance = request.requiredBalance ?? 1;
           const input = { account, ...request, requiredBalance };
 
-          const before = yield* bound(toCheckError)(entitlements.query(ref));
+          const before = yield* bound(toCheckError)(entitlements.get(ref));
           const scoped = Option.getOrNull(before);
 
           if (
@@ -677,7 +673,7 @@ const BillingCore = Layer.mergeAll(
             ),
           );
 
-          const after = yield* bound(toCheckError)(entitlements.query(ref, { atLeast: receipt }));
+          const after = yield* bound(toCheckError)(entitlements.get(ref, { atLeast: receipt }));
 
           return {
             ...evaluateCheck(Option.getOrNull(after), input),
@@ -717,7 +713,7 @@ const BillingCore = Layer.mergeAll(
             ),
           );
 
-          const view = yield* bound(toHoldError)(entitlements.query(ref, { atLeast: receipt }));
+          const view = yield* bound(toHoldError)(entitlements.get(ref, { atLeast: receipt }));
           const remaining = Option.getOrNull(view)?.features[request.feature]?.remaining ?? null;
 
           return { holdId, remaining };
@@ -752,9 +748,7 @@ const BillingCore = Layer.mergeAll(
           // The reply is this command's own answer, and the read is the next
           // caller's: a `Check` straight after a settle must see the usage the
           // settle recorded, so the wait is the same one `TrackUsage` makes.
-          const view = yield* bound(toSettleHoldError)(
-            entitlements.query(ref, { atLeast: receipt }),
-          );
+          const view = yield* bound(toSettleHoldError)(entitlements.get(ref, { atLeast: receipt }));
 
           const state = Option.getOrNull(view);
 
@@ -788,7 +782,7 @@ const BillingCore = Layer.mergeAll(
           );
 
           const view = yield* bound(toReleaseHoldError)(
-            entitlements.query(ref, { atLeast: receipt }),
+            entitlements.get(ref, { atLeast: receipt }),
           );
 
           const state = Option.getOrNull(view);
@@ -822,7 +816,7 @@ const BillingCore = Layer.mergeAll(
             ),
           );
 
-          yield* bound(toConsumeCreditsError)(entitlements.query(ref, { atLeast: receipt }));
+          yield* bound(toConsumeCreditsError)(entitlements.get(ref, { atLeast: receipt }));
 
           return receipt.reply;
         });
@@ -840,7 +834,7 @@ const BillingCore = Layer.mergeAll(
         const ref = Subscription.ref(account);
 
         return Effect.fn("Paykit.ScheduleCancellation.schedule")(function* (request) {
-          const state = yield* subscription.state(ref);
+          const state = yield* subscription.get(ref);
 
           const fallback =
             request.group === undefined
@@ -876,7 +870,7 @@ const BillingCore = Layer.mergeAll(
                   ),
                 );
 
-          const view = yield* bound(toCancelError)(billing.query(ref, { atLeast: receipt }));
+          const view = yield* bound(toCancelError)(billing.get(ref, { atLeast: receipt }));
 
           return {
             cancelAtPeriodEnd: Option.getOrNull(view)?.cancelAtPeriodEnd ?? false,
@@ -908,7 +902,7 @@ const BillingCore = Layer.mergeAll(
             ),
           );
 
-          const view = yield* bound(toResumeError)(billing.query(ref, { atLeast: receipt }));
+          const view = yield* bound(toResumeError)(billing.get(ref, { atLeast: receipt }));
 
           return {
             cancelAtPeriodEnd: Option.getOrNull(view)?.cancelAtPeriodEnd ?? false,
@@ -933,7 +927,7 @@ const BillingCore = Layer.mergeAll(
         const ref = Subscription.ref(account);
 
         return Effect.fn("Paykit.ChangeTier.move")(function* (request) {
-          const state = yield* subscription.state(ref);
+          const state = yield* subscription.get(ref);
           const scoped = scopeStateOf(state, request.entityId);
           const now = DateTime.makeUnsafe(yield* Clock.currentTimeMillis);
 
@@ -975,7 +969,7 @@ const BillingCore = Layer.mergeAll(
           // balance next must see it. The write waits for its own projection,
           // exactly as `TrackUsage` does; without this a scoped attach would
           // answer before the scope's rows existed.
-          yield* bound(toChangeTierError)(entitlements.query(ref, { atLeast: receipt }));
+          yield* bound(toChangeTierError)(entitlements.get(ref, { atLeast: receipt }));
 
           return { tier: request.tier, proration: plan.proration };
         });
@@ -993,7 +987,7 @@ const BillingCore = Layer.mergeAll(
         const ref = Subscription.ref(account);
 
         return Effect.fn("Paykit.ScheduleTierChange.schedule")(function* (request) {
-          const state = yield* subscription.state(ref);
+          const state = yield* subscription.get(ref);
 
           const scheduled = scheduleTierChangeInputOf(
             catalog,
@@ -1025,7 +1019,7 @@ const BillingCore = Layer.mergeAll(
           );
 
           const view = yield* bound(toScheduleTierChangeError)(
-            billing.query(ref, { atLeast: receipt }),
+            billing.get(ref, { atLeast: receipt }),
           );
 
           return { pendingTier: viewTier(Option.getOrNull(view)) };
@@ -1052,7 +1046,7 @@ const BillingCore = Layer.mergeAll(
           );
 
           const view = yield* bound(toWithdrawTierChangeError)(
-            billing.query(ref, { atLeast: receipt }),
+            billing.get(ref, { atLeast: receipt }),
           );
 
           return { pendingTier: viewTier(Option.getOrNull(view)) };
@@ -1092,7 +1086,7 @@ const BillingCore = Layer.mergeAll(
             ),
           );
 
-          const view = yield* bound(toStartTrialError)(billing.query(ref, { atLeast: receipt }));
+          const view = yield* bound(toStartTrialError)(billing.get(ref, { atLeast: receipt }));
           const standing = Option.getOrNull(view);
 
           return {

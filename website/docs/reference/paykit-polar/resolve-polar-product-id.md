@@ -3,7 +3,7 @@ title: "resolvePolarProductId"
 description: "Resolve a tier's product handle to the id Polar's API expects."
 ---
 
-> **Source:** [`packages/paykit/src/PaymentsPolar.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/PaymentsPolar.ts#L119)
+> **Source:** [`packages/paykit-polar/src/Payments.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit-polar/src/Payments.ts#L116)
 > **Kind:** Primitive · **Product:** Polar
 
 Resolve a tier's product handle to the id Polar's API expects.

@@ -30,5 +30,4 @@ export class BillingAdminApi extends Domain.Api("BillingAdminApi", {
   ],
   views: ["Entitlements", "BillingState"],
   streams: ["AccountEvents"],
-  aggregates: ["Subscription"],
 }) {}

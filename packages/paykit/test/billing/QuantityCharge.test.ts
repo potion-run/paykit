@@ -166,7 +166,7 @@ describe("a vendor without the quantity capability", () => {
       expect(yield* charge({ prorationId: "seats:fifteen" })).toEqual({ outcome: "nothing" });
 
       const subscription = yield* Subscription;
-      const state = yield* subscription.state(Subscription.ref(account));
+      const state = yield* subscription.get(Subscription.ref(account));
 
       if (state._tag === "Subscribed") {
         expect(state.quantityProrations?.["seats:drop"]?.creditApplied).toBe(credit);

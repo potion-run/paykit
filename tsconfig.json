@@ -45,6 +45,12 @@
       "path": "./examples/memory/tsconfig.test.json"
     },
     {
+      "path": "./examples/multi"
+    },
+    {
+      "path": "./examples/multi/tsconfig.test.json"
+    },
+    {
       "path": "./examples/postgres"
     },
     {

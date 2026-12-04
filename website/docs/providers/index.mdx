@@ -36,14 +36,54 @@ a page that cannot take a card.
 
 | Package | Deploy | Runtime |
 | --- | --- | --- |
-| `@potion.run/paykit` | `Manual`, `Memory`, the port | The `Payments` service a world provides |
-| `@potion.run/paykit-stripe` | `StripeBilling`: products, prices, meters | `Stripe`: checkout, portal, refunds, webhooks |
-| `@potion.run/paykit-polar` | `PolarBilling`: products, meters | `Polar`: checkout, customer session, webhooks |
+| `@potion.run/paykit` | `Manual`, `Memory`, the port, `defineMoneyProvider` | The `Payments` service a world provides |
+| `@potion.run/paykit-stripe` | `StripeBilling`: products, prices, meters | `Stripe`: checkout, portal, refunds, webhooks; `PaymentsStripe`: its port mapping |
+| `@potion.run/paykit-polar` | `PolarBilling`: products, meters | `Polar`: checkout, customer session, webhooks; `PaymentsPolar`: its port mapping |
 
 The deploy half creates the vendor objects the catalog states and returns their
 ids or lookup keys. The runtime half reads those ids from the Worker's
 environment, so the catalog carries no vendor id and the vendor mapping is
 stated once.
+
+## Building a provider
+
+Every provider is one declaration. `defineMoneyProvider` takes the operations a vendor implements and
+derives the rest: the capability set, the `Payments` layer, the `PaymentsProvider` name the router
+keys by, and the price maps `BillingStack` compares with the catalog.
+
+```ts title="src/providers/acme.ts"
+import { Paykit } from "@potion.run/paykit";
+
+export const Acme = ({ client }: { client: AcmeClient }) =>
+  Paykit.defineMoneyProvider({
+    name: "acme",
+    kind: "processor",
+    operations: {
+      createCheckout: ({ account, tier }) => client.checkout({ account, tier }),
+      refund: ({ chargeId, amount }) => client.refund({ chargeId, amount }),
+    },
+    tiers: { pro: { price: proPrice } },
+  });
+```
+
+The operations are the capabilities: `Acme.capabilities` is `new Set(["checkout", "refund"])`, and
+asking it for an invoice fails with `ProviderCapabilityMissing` naming `acme` and `createInvoice`.
+There is no second place to declare a capability, so a provider cannot claim one its bindings do not
+implement.
+
+`BillingVendor` is what a deploy-time `*Billing` returns — the provider plus the webhook endpoint and
+the secret the Worker installs — and `StripeBilling` and `PolarBilling` both satisfy it.
+
+`paymentsConformance(provider)` is the port's contract as a value: one named case per promise, each
+an `Effect` that fails with `ConformanceFailed`. A provider package runs the same suite from its own
+tests, so the definition of the port stays in one place even though each adapter lives with its
+vendor.
+
+```ts title="src/providers/acme/Conformance.test.ts"
+for (const check of Paykit.paymentsConformance(Acme({ client }))) {
+  it.effect(check.name, () => check.run);
+}
+```
 
 ## What the deploy checks
 

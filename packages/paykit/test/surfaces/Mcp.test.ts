@@ -157,9 +157,18 @@ describe("the MCP surface", () => {
 
       expect(tracked!.result.isError).toBe(false);
 
+      // A view is eventual: the read states the write it must have seen.
+      const receipt = tracked!.result.structuredContent as {
+        readonly stream: string;
+        readonly version: number;
+      };
+
       const read = yield* mcp.request(
         "tools/call",
-        { name: "BillingApi_Entitlements_get", arguments: { key: account.id } },
+        {
+          name: "BillingApi_Entitlements_get",
+          arguments: { key: account.id, atLeast: receipt },
+        },
         { "x-paykit-actor": account.id },
       );
 

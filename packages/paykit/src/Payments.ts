@@ -1,12 +1,14 @@
 import * as Domain from "@alchemy.run/domain";
+import type * as Output from "alchemy/Output";
 import * as Context from "effect/Context";
 import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import type * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import { UnitPrice } from "./Allowance.ts";
-import type { Pricing } from "./Pricing.ts";
+import { asPricing, soleUnitPriceOf, type Pricing, type PricingValue } from "./Pricing.ts";
 import { TierKind, type Price } from "./Tier.ts";
 import type { PaymentsWebhook } from "./Webhooks.ts";
 
@@ -335,11 +337,284 @@ export interface MoneyProvider<Kind extends MoneyProviderKind = MoneyProviderKin
   readonly webhook?: PaymentsWebhook;
 }
 
+/**
+ * A provider the deploy provisioned, with the delivery destination it owns.
+ *
+ * `StripeBilling` and `PolarBilling` both return this shape: the provider the
+ * catalog is validated against, plus the endpoint whose signing secret the
+ * Worker's environment receives. A third vendor's `*Billing` is the same
+ * contract, so swapping the provider package is a change of one import and a
+ * change of the environment, not a change of the deployment.
+ */
+export interface BillingVendor<
+  Kind extends MoneyProviderKind = MoneyProviderKind,
+> extends MoneyProvider<Kind> {
+  /** The delivery destination this deploy reconciled, and the secret it minted. */
+  readonly webhookEndpoint: {
+    /**
+     * The endpoint resource the deploy owns. Absent when the deployment supplied
+     * the secret and manages the endpoint by hand.
+     */
+    readonly resource: unknown;
+    /** The signing secret the Worker verifies deliveries with. */
+    readonly secret: Output.Output<Redacted.Redacted<string>, never>;
+  };
+}
+
 /** A provider's unit prices, keyed by tier and then by feature. */
 export type UnitPriceMap = Readonly<Record<string, Readonly<Record<string, UnitPrice>>>>;
 
 /** A provider's full usage pricings, keyed by tier and then by feature. */
 export type UsagePricingMap = Readonly<Record<string, Readonly<Record<string, Pricing>>>>;
+
+/**
+ * The capability each operation of the port declares. A provider that
+ * implements the operation declares the capability; one that does not is
+ * refused by name.
+ */
+export const PROVIDER_CAPABILITY = {
+  /** Opens a hosted purchase path: a checkout session. */
+  createCheckout: "checkout",
+  /** Bills an amount on its own: an invoice or a one-off order. */
+  createInvoice: "invoice",
+  /** Takes an amount from the saved method, off the vendor's schedule. */
+  charge: "charge",
+  /** Reverses a charge, fully or partially. */
+  refund: "refund",
+  /** Opens the vendor's own customer portal. */
+  createPortal: "portal",
+  /** Opens a page that adds a payment method without a purchase. */
+  setupPayment: "setup",
+  /** Reports a closed period's billable units to the vendor's meter. */
+  reportUsage: "usage",
+  /** Sets a subscription item's quantity. */
+  setQuantity: "quantity",
+} as const satisfies Record<keyof PaymentsService, PaymentCapability>;
+
+/** One operation of the port, by the capability it declares. */
+export type PaymentOperation = keyof typeof PROVIDER_CAPABILITY;
+
+/**
+ * The operations in the order their capabilities are declared. A provider's
+ * capability set is a fold over the present operations in this order, so two
+ * providers that implement the same operations declare the same set.
+ */
+const OPERATIONS: ReadonlyArray<PaymentOperation> = [
+  "createCheckout",
+  "createInvoice",
+  "charge",
+  "refund",
+  "createPortal",
+  "setupPayment",
+  "reportUsage",
+  "setQuantity",
+];
+
+/**
+ * The operations a provider implements. An absent one is a capability it does
+ * not declare, and asking for it is `ProviderCapabilityMissing` rather than a
+ * silent no-op.
+ */
+export type ProviderOperations = Partial<Pick<PaymentsService, PaymentOperation>>;
+
+/** One tier as a provider charges it: the catalog price, its usage and its seats. */
+export interface PricedTier {
+  /** The catalog price the provider charges for the tier itself. */
+  readonly price: Price;
+  /** What the provider charges per billable feature, in any accepted pricing form. */
+  readonly usage?: Readonly<Record<string, PricingValue>>;
+  /** What the provider charges per seat, per billable feature. */
+  readonly seats?: Readonly<Record<string, UnitPrice>>;
+}
+
+/** The price maps a provider declares, from its tier → catalog-price mapping. */
+type DeclaredPrices = Pick<MoneyProvider, "prices" | "unitPrices" | "usagePrices" | "seatPrices">;
+
+/**
+ * Read a provider's declared prices. A tier's price is what the deploy compares
+ * with the catalog; a usage line contributes a unit price only where the
+ * pricing is one rate, because a package or a ladder has no single number.
+ */
+const declaredPrices = (tiers: Readonly<Record<string, PricedTier>>): DeclaredPrices => {
+  const prices: Record<string, Price> = {};
+  const unitPrices: Record<string, Record<string, UnitPrice>> = {};
+  const usagePrices: Record<string, Record<string, Pricing>> = {};
+  const seatPrices: Record<string, Record<string, UnitPrice>> = {};
+
+  for (const [tier, mapped] of Object.entries(tiers)) {
+    prices[tier] = mapped.price;
+
+    for (const [feature, usage] of Object.entries(mapped.usage ?? {})) {
+      const pricing = asPricing(usage);
+      (usagePrices[tier] ??= {})[feature] = pricing;
+      const sole = soleUnitPriceOf(pricing);
+
+      if (sole !== null) (unitPrices[tier] ??= {})[feature] = sole;
+    }
+
+    if (mapped.seats !== undefined) seatPrices[tier] = { ...mapped.seats };
+  }
+
+  return {
+    ...(Object.keys(prices).length === 0 ? {} : { prices }),
+    ...(Object.keys(unitPrices).length === 0 ? {} : { unitPrices }),
+    ...(Object.keys(usagePrices).length === 0 ? {} : { usagePrices }),
+    ...(Object.keys(seatPrices).length === 0 ? {} : { seatPrices }),
+  };
+};
+
+/**
+ * A tier's price in a vendor's config: the catalog price itself, or the price
+ * with how the vendor sells it and the meters it carries.
+ *
+ * The two forms are the same declaration, because a free tier with no usage
+ * and a metered tier with seats are both "a tier and its meters". A vendor's
+ * own handle (a lookup key, a product id) stays in the vendor's tier map.
+ */
+export type TierPrice =
+  | Price
+  | {
+      /** The catalog price the tier is sold at. */
+      readonly price: Price;
+      /** How the vendor sells it. A subscription unless stated. */
+      readonly kind?: TierKind;
+      /** One unit price per billable feature. */
+      readonly usage?: Readonly<Record<string, PricingValue>>;
+      /** One per-seat price per non-consumable feature. */
+      readonly seats?: Readonly<Record<string, UnitPrice>>;
+    };
+
+/** One tier's declaration, read in either accepted form. */
+export interface NormalizedTierPrice extends PricedTier {
+  /** How the vendor sells the tier. */
+  readonly kind: TierKind;
+  /** The usage pricings, an empty map when the tier states none. */
+  readonly usage: Readonly<Record<string, PricingValue>>;
+  /** The seat prices, an empty map when the tier states none. */
+  readonly seats: Readonly<Record<string, UnitPrice>>;
+}
+
+/**
+ * Read a tier price in either form the deploy accepts. Pure, so a deploy maps
+ * a price the same way every time.
+ *
+ * ### Reading a tier's price
+ * **Example:** The shorthand and the full form agree
+ * ```ts
+ * const pro = normalizeTierPrice({ price: proPrice, usage: { messages: messagePrice } });
+ * const free = normalizeTierPrice(freePrice);
+ *
+ * // `pro.kind` and `free.kind` are both "subscription", and each usage map is
+ * // present even when the tier states none.
+ * ```
+ *
+ * @primitive
+ */
+export const normalizeTierPrice = (value: TierPrice): NormalizedTierPrice =>
+  "price" in value
+    ? {
+        price: value.price,
+        kind: value.kind ?? "subscription",
+        usage: value.usage ?? {},
+        seats: value.seats ?? {},
+      }
+    : { price: value, kind: "subscription", usage: {}, seats: {} };
+
+/** What `defineMoneyProvider` needs: a name, a kind, and the operations it implements. */
+export interface MoneyProviderOptions<Kind extends MoneyProviderKind = MoneyProviderKind> {
+  /**
+   * What this provider is called in `refs`, and how the router finds it. Stable:
+   * an account's vendor references are keyed by it.
+   */
+  readonly name: string;
+  /** A processor, a merchant of record, or an honest fake. */
+  readonly kind: Kind;
+  /**
+   * The operations this provider implements. The present ones are the
+   * capabilities it declares; an absent one answers `ProviderCapabilityMissing`.
+   */
+  readonly operations: ProviderOperations;
+  /** Tier → the price the catalog states and how the vendor charges it. */
+  readonly tiers?: Readonly<Record<string, PricedTier>>;
+  /**
+   * Whether the vendor's quantity is per feature or per subscription. Read only
+   * when `setQuantity` is implemented, because only then does it mean anything.
+   */
+  readonly seatScope?: MoneyProvider["seatScope"];
+  /** How this provider reports a payment, when it can. */
+  readonly webhook?: PaymentsWebhook;
+}
+
+/**
+ * Build a `MoneyProvider` from the operations a vendor implements.
+ *
+ * The declaration is the implementation: a present operation is a capability
+ * the provider declares, and an absent one is a typed `ProviderCapabilityMissing`
+ * rather than a stub that quietly does nothing. The layer, the `PaymentsProvider`
+ * name and the price maps the deploy compares with the catalog are built here
+ * once, so a vendor package writes only the calls it makes and a third provider
+ * does not re-derive what every provider has in common.
+ *
+ * ### Declaring a provider
+ * **Example:** Two operations and a price
+ * ```ts
+ * const acme = defineMoneyProvider({
+ *   name: "acme",
+ *   kind: "processor",
+ *   operations: {
+ *     createCheckout: ({ account, tier }) => acme.checkout({ account, tier }),
+ *     refund: ({ chargeId, amount }) => acme.refund({ chargeId, amount }),
+ *   },
+ *   tiers: { pro: { price: proPrice } },
+ * });
+ *
+ * // `acme.capabilities` is `new Set(["checkout", "refund"])`, `acme.prices`
+ * // is `{ pro: proPrice }`, and `Paykit.BillingStack(…, { providers: [acme] })`
+ * // refuses a catalog that prices any other tier.
+ * ```
+ *
+ * @primitive
+ */
+export const defineMoneyProvider = <Kind extends MoneyProviderKind>(
+  options: MoneyProviderOptions<Kind>,
+): MoneyProvider<Kind> => {
+  const { name, operations } = options;
+
+  const missing = (op: PaymentOperation) =>
+    Effect.fail(new ProviderCapabilityMissing({ provider: name, op }));
+
+  const service: PaymentsService = {
+    createCheckout: operations.createCheckout ?? (() => missing("createCheckout")),
+    createInvoice: operations.createInvoice ?? (() => missing("createInvoice")),
+    charge: operations.charge ?? (() => missing("charge")),
+    refund: operations.refund ?? (() => missing("refund")),
+    createPortal: operations.createPortal ?? (() => missing("createPortal")),
+    setupPayment: operations.setupPayment ?? (() => missing("setupPayment")),
+    reportUsage: operations.reportUsage ?? (() => missing("reportUsage")),
+    setQuantity: operations.setQuantity ?? (() => missing("setQuantity")),
+  };
+
+  const capabilities: ReadonlySet<PaymentCapability> = new Set(
+    OPERATIONS.flatMap((op) => (operations[op] === undefined ? [] : [PROVIDER_CAPABILITY[op]])),
+  );
+
+  const payments = Layer.merge(
+    Payments.toLayer(Effect.succeed(service)),
+    Layer.succeed(PaymentsProvider, { name, capabilities }),
+  );
+
+  return {
+    name,
+    kind: options.kind,
+    capabilities,
+    payments,
+    ...declaredPrices(options.tiers ?? {}),
+    ...(operations.setQuantity === undefined || options.seatScope === undefined
+      ? {}
+      : { seatScope: options.seatScope }),
+    ...(options.webhook === undefined ? {} : { webhook: options.webhook }),
+  };
+};
 
 /** The providers a deployment runs, and the one that serves a new account. */
 export interface ProviderSet {

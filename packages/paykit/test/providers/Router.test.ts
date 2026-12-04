@@ -69,7 +69,7 @@ const stateOf = (account: string) =>
   Effect.gen(function* () {
     const subscription = yield* Subscription;
 
-    return yield* subscription.state(Subscription.ref(account));
+    return yield* subscription.get(Subscription.ref(account));
   });
 
 describe("a Stack with two providers", () => {

@@ -47,7 +47,7 @@ const activate = (plan: Plan) =>
     const receipt = yield* tenant.Subscribe(account.id, yield* subscribeInput(plan), asAccount);
     const entitlements = yield* Entitlements;
 
-    yield* entitlements.query(account, { atLeast: receipt });
+    yield* entitlements.get(account, { atLeast: receipt });
   });
 
 /**
@@ -222,7 +222,7 @@ describe("the example billing app", () => {
 
       // The rollover is the model's, not the test's: wait for the closed period
       // to be replaced before reading the answer.
-      yield* entitlements.query(account).pipe(
+      yield* entitlements.get(account).pipe(
         Effect.repeat({
           schedule: Schedule.spaced("10 millis"),
           times: 500,

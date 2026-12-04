@@ -490,7 +490,7 @@ export const makeAdminReads = Effect.gen(function* () {
     verify: ({ account }) => verify({ account }),
     holds: (account) =>
       Effect.gen(function* () {
-        const state = yield* subscription.state(Subscription.ref(account));
+        const state = yield* subscription.get(Subscription.ref(account));
         const holds = state._tag === "Subscribed" ? Object.values(state.holds) : [];
 
         return HoldsAnswer.make({
@@ -507,7 +507,7 @@ export const makeAdminReads = Effect.gen(function* () {
       }),
     providerRefs: (account) =>
       Effect.gen(function* () {
-        const state = yield* subscription.state(Subscription.ref(account));
+        const state = yield* subscription.get(Subscription.ref(account));
 
         return ProviderRefsAnswer.make({
           account,

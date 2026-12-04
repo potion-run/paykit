@@ -336,7 +336,7 @@ export const AutoTopUpLive = AutoTopUp.toLayer(
     return Effect.fn("Paykit.AutoTopUp.react")(function* ({ key, event, envelope }) {
       if (config === null || router === null) return;
 
-      const standing = yield* subscriptions.state(key);
+      const standing = yield* subscriptions.get(key);
       // The line is the tier's, not the deployment's: a tier that never stated
       // one never refills, however the pack is configured.
       const line = topUpOf(standing);
@@ -404,12 +404,10 @@ export const AutoTopUpLive = AutoTopUp.toLayer(
       // between the two leaves a command that fires against a standing with no
       // cooldown (a no-op), never a cooldown nothing clears.
       if (cooldownUntil !== null) {
-        yield* subscriptions
-          .schedule(key, new TopUpCooldownElapsed(), {
-            at: cooldownUntil,
-            commandId: topUpCooldownCommandId(key.id, envelope.seq),
-          })
-          .pipe(Effect.catchTag("AlreadyExecuted", () => Effect.void));
+        yield* subscriptions.schedule(key, new TopUpCooldownElapsed(), {
+          at: cooldownUntil,
+          commandId: topUpCooldownCommandId(key.id, envelope.seq),
+        });
       }
 
       const purchase = Effect.gen(function* () {
@@ -515,7 +513,7 @@ export const AutoTopUpLive = AutoTopUp.toLayer(
               at: DateTime.addDuration(envelope.at, retry.every),
               commandId: topUpRetryCommandId(key.id, envelope.seq),
             }),
-          ).pipe(Effect.catchTag("AlreadyExecuted", () => Effect.void));
+          );
         }
       }
     });

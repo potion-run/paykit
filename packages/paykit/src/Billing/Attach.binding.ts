@@ -328,7 +328,7 @@ const attachWith = Effect.fn("Paykit.Attach.attach")(function* (
 
   if (tier === null) return yield* new PlanNotInCatalog({ tier: request.planId });
 
-  const state = yield* deps.subscription.state(Subscription.ref(account));
+  const state = yield* deps.subscription.get(Subscription.ref(account));
   const refusal = entityRefusalOf(state, request.entityId, account);
 
   if (refusal !== null) return yield* refusal;
@@ -503,7 +503,7 @@ const updateWith = Effect.fn("Paykit.Update.update")(function* (
   account: string,
   request: UpdateRequest,
 ) {
-  const state = yield* deps.subscription.state(Subscription.ref(account));
+  const state = yield* deps.subscription.get(Subscription.ref(account));
 
   if (state._tag !== "Subscribed") return yield* new NotSubscribed({ account });
 
@@ -643,7 +643,7 @@ const previewAttachWith = Effect.fn("Paykit.PreviewAttach.preview")(function* (
 
   if (tier === null) return yield* new PlanNotInCatalog({ tier: request.planId });
 
-  const state = yield* deps.subscription.state(Subscription.ref(account));
+  const state = yield* deps.subscription.get(Subscription.ref(account));
   const refusal = entityRefusalOf(state, request.entityId, account);
 
   if (refusal !== null) return yield* refusal;
@@ -740,7 +740,7 @@ const previewUpdateWith = Effect.fn("Paykit.PreviewUpdate.preview")(function* (
   account: string,
   request: PreviewUpdateRequest,
 ) {
-  const state = yield* deps.subscription.state(Subscription.ref(account));
+  const state = yield* deps.subscription.get(Subscription.ref(account));
 
   if (state._tag !== "Subscribed") return yield* new NotSubscribed({ account });
 

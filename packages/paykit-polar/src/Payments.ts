@@ -1,23 +1,20 @@
+import {
+  defineMoneyProvider,
+  PaymentDeclined,
+  type MoneyProvider,
+  type PaymentError,
+  type PaymentsWebhook,
+  type Price,
+  type PricingValue,
+  type TierKind,
+  type UnitPrice,
+  type UsageLine,
+} from "@potion.run/paykit";
 import * as Output from "alchemy/Output";
 import { RuntimeContext } from "alchemy/RuntimeContext";
 import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import type { UnitPrice } from "./Allowance.ts";
-import {
-  PaymentDeclined,
-  Payments,
-  PaymentsProvider,
-  ProviderCapabilityMissing,
-  type PaymentCapability,
-  type PaymentError,
-  type MoneyProvider,
-  type UsageLine,
-} from "./Payments.ts";
-import { asPricing, soleUnitPriceOf, type Pricing, type PricingValue } from "./Pricing.ts";
-import type { Price, TierKind } from "./Tier.ts";
-import type { PaymentsWebhook } from "./Webhooks.ts";
 
 /** The `@potion.run/paykit-polar` bindings paykit consumes. */
 export interface PolarBindings {
@@ -106,7 +103,7 @@ export interface PolarTier {
   readonly seats?: Readonly<Record<string, UnitPrice>>;
 }
 
-export interface PolarProps {
+export interface PaymentsPolarProps {
   /**
    * How this provider reports a payment, when the deployment has a signing
    * secret for it. `Stack` records whether one is present.
@@ -167,32 +164,21 @@ export const resolvePolarProductId = (productId: PolarProductId): Effect.Effect<
  * A Polar merchant of record. It owns tax, receipts and the portal; paykit
  * still owns the entitlement. Polar embeds prices in products, so the handle
  * is a product, never a separate price.
+ *
+ * It implements no `charge`: `createInvoice` finalizes an order, which is
+ * itself an off-session attempt on the saved method, and a second way to take
+ * one payment would be a second spelling of the same capability.
  */
-export const PaymentsPolar = (props: PolarProps): MoneyProvider<"merchant_of_record"> => {
-  const capabilities: ReadonlySet<PaymentCapability> = new Set([
-    "checkout",
-    "refund",
-    "portal",
-    ...(props.bindings.createSetupSession === undefined ? [] : (["setup"] as const)),
-    ...(props.bindings.createInvoice === undefined ? [] : (["invoice"] as const)),
-    ...(props.bindings.reportUsage === undefined ? [] : (["usage"] as const)),
-    ...(props.bindings.setQuantity === undefined ? [] : (["quantity"] as const)),
-  ]);
+export const PaymentsPolar = (props: PaymentsPolarProps): MoneyProvider<"merchant_of_record"> => {
+  const bindings = props.bindings;
 
-  const missing = (op: string) =>
-    Effect.fail(new ProviderCapabilityMissing({ provider: "polar", op }));
-
-  const service = Payments.toLayer(
-    Effect.succeed({
-      createCheckout: ({
-        account,
-        tier,
-        kind,
-      }: {
-        account: string;
-        tier: string;
-        kind: TierKind;
-      }) => {
+  return defineMoneyProvider({
+    name: "polar",
+    kind: "merchant_of_record",
+    ...(props.tiers === undefined ? {} : { tiers: props.tiers }),
+    seatScope: "subscription",
+    operations: {
+      createCheckout: ({ account, tier, kind }) => {
         const mapped = props.tiers?.[tier];
 
         if (mapped === undefined) {
@@ -206,7 +192,7 @@ export const PaymentsPolar = (props: PolarProps): MoneyProvider<"merchant_of_rec
         }
 
         return Effect.gen(function* () {
-          return yield* props.bindings.createCheckoutSession({
+          return yield* bindings.createCheckoutSession({
             account,
             tier,
             productId: yield* resolvePolarProductId(mapped.productId),
@@ -214,127 +200,48 @@ export const PaymentsPolar = (props: PolarProps): MoneyProvider<"merchant_of_rec
           });
         });
       },
-      createInvoice: ({
-        account,
-        amount,
-        currency,
-        commandId,
-      }: {
-        account: string;
-        amount: number;
-        currency: string;
-        commandId?: string;
-      }) =>
-        props.bindings.createInvoice === undefined
-          ? missing("createInvoice")
-          : props.bindings.createInvoice({
-              account,
-              amount,
-              currency,
-              ...(commandId === undefined ? {} : { commandId }),
-            }),
-      refund: ({
-        chargeId,
-        amount,
-        commandId,
-      }: {
-        chargeId: string;
-        amount: number;
-        commandId?: string;
-      }) =>
-        props.bindings.createRefund({
+      refund: ({ chargeId, amount, commandId }) =>
+        bindings.createRefund({
           chargeId,
           amount,
           ...(commandId === undefined ? {} : { commandId }),
         }),
-      // Polar is a merchant of record: `createInvoice` finalizes an order, which
-      // is itself an off-session attempt on the saved method. A second charge
-      // op would be a second way to take one payment, so the port refuses it.
-      charge: () => missing("charge"),
-      createPortal: ({ account }: { account: string }) =>
-        props.bindings.createCustomerSession({ account }),
-      setupPayment: ({ account, commandId }: { account: string; commandId?: string }) =>
-        props.bindings.createSetupSession === undefined
-          ? missing("setupPayment")
-          : props.bindings.createSetupSession({
-              account,
-              ...(commandId === undefined ? {} : { commandId }),
-            }),
-      setQuantity: ({
-        subscription,
-        quantity,
-        proration,
-        commandId,
-      }: {
-        account: string;
-        subscription: string;
-        tier: string;
-        feature: string;
-        quantity: number;
-        proration: "immediate" | "none";
-        commandId: string;
-      }) =>
-        props.bindings.setQuantity === undefined
-          ? missing("setQuantity")
-          : props.bindings.setQuantity({
-              subscription,
-              seats: quantity,
-              proration,
-              commandId,
-            }),
-      reportUsage: (args: {
-        account: string;
-        periodStart: DateTime.Utc;
-        periodEnd: DateTime.Utc;
-        lines: ReadonlyArray<UsageLine>;
-        commandId: string;
-      }) =>
-        props.bindings.reportUsage === undefined
-          ? missing("reportUsage")
-          : props.bindings.reportUsage(args),
-    }),
-  );
-
-  const payments = Layer.merge(
-    service,
-    Layer.succeed(PaymentsProvider, { name: "polar", capabilities }),
-  );
-
-  const prices = Object.fromEntries(
-    Object.entries(props.tiers ?? {}).map(([tier, mapped]) => [tier, mapped.price]),
-  );
-
-  const usagePrices: Record<string, Record<string, Pricing>> = {};
-  const unitPrices: Record<string, Record<string, UnitPrice>> = {};
-
-  for (const [tier, mapped] of Object.entries(props.tiers ?? {})) {
-    if (mapped.usage === undefined) continue;
-
-    for (const [feature, usage] of Object.entries(mapped.usage)) {
-      const pricing = asPricing(usage);
-      (usagePrices[tier] ??= {})[feature] = pricing;
-      const sole = soleUnitPriceOf(pricing);
-
-      if (sole !== null) (unitPrices[tier] ??= {})[feature] = sole;
-    }
-  }
-
-  const seatPrices = Object.fromEntries(
-    Object.entries(props.tiers ?? {}).flatMap(([tier, mapped]) =>
-      mapped.seats === undefined ? [] : [[tier, { ...mapped.seats }] as const],
-    ),
-  );
-
-  return {
-    name: "polar",
-    kind: "merchant_of_record",
-    capabilities,
-    payments,
-    ...(Object.keys(prices).length === 0 ? {} : { prices }),
-    ...(Object.keys(unitPrices).length === 0 ? {} : { unitPrices }),
-    ...(Object.keys(usagePrices).length === 0 ? {} : { usagePrices }),
-    ...(Object.keys(seatPrices).length === 0 ? {} : { seatPrices }),
-    ...(props.bindings.setQuantity === undefined ? {} : { seatScope: "subscription" as const }),
+      createPortal: ({ account }) => bindings.createCustomerSession({ account }),
+      ...(bindings.createInvoice === undefined
+        ? {}
+        : {
+            createInvoice: ({ account, amount, currency, commandId }) =>
+              bindings.createInvoice!({
+                account,
+                amount,
+                currency,
+                ...(commandId === undefined ? {} : { commandId }),
+              }),
+          }),
+      ...(bindings.createSetupSession === undefined
+        ? {}
+        : {
+            setupPayment: ({ account, commandId }) =>
+              bindings.createSetupSession!({
+                account,
+                ...(commandId === undefined ? {} : { commandId }),
+              }),
+          }),
+      ...(bindings.setQuantity === undefined
+        ? {}
+        : {
+            setQuantity: ({ subscription, quantity, proration, commandId }) =>
+              bindings.setQuantity!({
+                subscription,
+                seats: quantity,
+                proration,
+                commandId,
+              }),
+          }),
+      ...(bindings.reportUsage === undefined
+        ? {}
+        : { reportUsage: (args) => bindings.reportUsage!(args) }),
+    },
     ...(props.webhook === undefined ? {} : { webhook: props.webhook }),
-  };
+  });
 };

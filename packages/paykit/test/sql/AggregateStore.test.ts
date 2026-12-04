@@ -258,23 +258,24 @@ describe("the SQL aggregate store", () => {
     }),
   );
 
-  it.effect("refuses to schedule a command id that already ran", () =>
+  it.effect("re-arms a name that already ran", () =>
     Effect.gen(function* () {
       const { log } = yield* world;
       const store = yield* storeOver(log);
       yield* appendOnce(log, "cmd-1");
 
-      const exit = yield* Effect.exit(
-        store.schedule(
-          account,
-          { _tag: "PeriodEnded" } as never,
-          { commandId: "cmd-1", context: {} } as never,
-          { at: 1 } as never,
-        ),
+      // Scheduling under a name replaces its row, even after the command ran;
+      // the new arming is a new command id, so it is not the old receipt.
+      const at = yield* store.schedule(
+        account,
+        "period-ended",
+        { _tag: "PeriodEnded" } as never,
+        { commandId: "cmd-2", context: {} } as never,
+        { at: 10 } as never,
       );
 
-      expect(exit._tag).toBe("Failure");
-      expect(String(exit)).toContain("AlreadyExecuted");
+      expect(at).toBe(10);
+      expect(yield* log.pendingFor("Subscription", account, "period-ended")).toBeDefined();
     }),
   );
 

@@ -411,7 +411,7 @@ it.live("the bindings hold, settle a partial amount, and release what is left", 
       }),
     );
 
-    yield* entitlements.query(Subscription.ref(account.id), { atLeast: receipt });
+    yield* entitlements.get(Subscription.ref(account.id), { atLeast: receipt });
 
     const hold = yield* holdBinding(account.id);
     const settle = yield* settleBinding(account.id);
@@ -435,7 +435,7 @@ it.live("the bindings hold, settle a partial amount, and release what is left", 
     expect(released.balance.remaining).toBe(1_750);
 
     // 250 billed, 100 returned: 1,750 is spendable and nothing is held.
-    const view = yield* entitlements.query(Subscription.ref(account.id));
+    const view = yield* entitlements.get(Subscription.ref(account.id));
     expect(Option.getOrNull(view)).toMatchObject({
       features: { messages: { used: 250, reserved: 0, remaining: 1_750 } },
     });
@@ -449,7 +449,7 @@ it.live("the bindings hold, settle a partial amount, and release what is left", 
 
     // A hold that has not settled is exactly what `reserved` counts.
     const open = yield* hold({ feature: "messages", amount: 300, dedupeKey: "lock-3" });
-    const held = yield* entitlements.query(Subscription.ref(account.id));
+    const held = yield* entitlements.get(Subscription.ref(account.id));
     const heldRow = yield* waitForProjection(store, account.id, Option.getOrNull(held));
     expect(heldRow?.features.messages?.reserved).toBe(300);
     expect(heldRow?.features.messages?.remaining).toBe(1_450);

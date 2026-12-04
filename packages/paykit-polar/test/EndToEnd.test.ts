@@ -22,6 +22,7 @@ import {
 import { BillingInProcess, Check, ChargeProration, Subscribe } from "@potion.run/paykit/Billing";
 import { handleWebhook } from "@potion.run/paykit/Webhooks";
 import * as Clock from "effect/Clock";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -90,6 +91,7 @@ const world = (client: PolarClient) => {
     Layer.provideMerge(MemoryBillingReadStore),
     Layer.provide(Domain.InMemory),
     Layer.provideMerge(Layer.succeed(Actor, system("test"))),
+    Layer.provideMerge(SecureRandom.layerWebCrypto),
   );
 
   return Layer.mergeAll(
@@ -189,7 +191,7 @@ describe("Polar, from checkout to check()", () => {
 
       const subscription = yield* Subscription;
       const ref = Subscription.ref(account);
-      const state = yield* subscription.state(ref);
+      const state = yield* subscription.get(ref);
 
       if (state._tag !== "Subscribed") return yield* Effect.die("expected a standing");
 

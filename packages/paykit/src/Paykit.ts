@@ -10,6 +10,7 @@ import { planItemsOf, planOf } from "./Catalog.ts";
 import { catalog, defineCatalog } from "./Catalog.ts";
 import { CatalogGuardLive } from "./CatalogGuard.ts";
 import { evaluateCheck } from "./Check.ts";
+import { paymentsConformance } from "./Conformance.ts";
 import { Database } from "./Database/Database.ts";
 import { registerMigrations } from "./Database/Migrate.ts";
 import { doctor } from "./Doctor.ts";
@@ -17,11 +18,9 @@ import { feature } from "./Feature.ts";
 import { handler, moneyRoutes } from "./Handler.ts";
 import { httpStatus } from "./HttpStatus.ts";
 import { PaykitHandlers, PaykitModel } from "./Paykit.model.ts";
-import { paymentsRouter, providerSet, resolveProvider } from "./Payments.ts";
+import { defineMoneyProvider, paymentsRouter, providerSet, resolveProvider } from "./Payments.ts";
 import { PaymentsManual } from "./PaymentsManual.ts";
 import { PaymentsMemory } from "./PaymentsMemory.ts";
-import { PaymentsPolar } from "./PaymentsPolar.ts";
-import { PaymentsStripe } from "./PaymentsStripe.ts";
 import { plan } from "./Plan.ts";
 import { planItem, prorationOf, resetOf, rolloverOf } from "./PlanItem.ts";
 import { providers } from "./Providers.ts";
@@ -218,8 +217,8 @@ export const Paykit = {
   // providers
   Memory: PaymentsMemory,
   Manual: PaymentsManual,
-  Stripe: PaymentsStripe,
-  PaymentsPolar,
+  defineMoneyProvider,
+  paymentsConformance,
   paymentsRouter,
   providerSet,
   resolveProvider,

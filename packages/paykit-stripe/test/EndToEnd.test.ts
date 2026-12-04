@@ -169,13 +169,13 @@ describe("Stripe, from checkout to check()", () => {
       const carried = yield* delivery;
       const first = Option.getOrThrow(yield* webhook(carried));
       yield* handleWebhook(first);
-      const before = yield* subscription.state(Subscription.ref(account));
+      const before = yield* subscription.get(Subscription.ref(account));
       const second = Option.getOrThrow(yield* webhook(carried));
       expect(second.id).toBe(first.id);
       yield* handleWebhook(second);
       // The event id is the command id, so the replay records nothing: the
       // standing is byte for byte what it was.
-      expect(yield* subscription.state(Subscription.ref(account))).toEqual(before);
+      expect(yield* subscription.get(Subscription.ref(account))).toEqual(before);
     }).pipe(Effect.provide(world(stripeClient()))),
   );
 
@@ -187,7 +187,7 @@ describe("Stripe, from checkout to check()", () => {
 
       const subscription = yield* Subscription;
       const ref = Subscription.ref(account);
-      const state = yield* subscription.state(ref);
+      const state = yield* subscription.get(ref);
 
       if (state._tag !== "Subscribed") return yield* Effect.die("expected a standing");
 

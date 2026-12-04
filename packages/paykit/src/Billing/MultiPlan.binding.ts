@@ -156,7 +156,7 @@ const multiPlanOperation = Effect.fn("Paykit.MultiPlan.attach")(function* (
   account: string,
   request: MultiAttachRequest | MultiUpdateRequest,
 ) {
-  const state = yield* subscription.state(Subscription.ref(account));
+  const state = yield* subscription.get(Subscription.ref(account));
 
   if (state._tag !== "Subscribed" || !isActive(state) || isTerminalStatus(state.status)) {
     return yield* new PlanOperationUnsupported({
@@ -203,7 +203,7 @@ const multiPlanOperation = Effect.fn("Paykit.MultiPlan.attach")(function* (
     ),
   );
 
-  const after = yield* subscription.state(Subscription.ref(account));
+  const after = yield* subscription.get(Subscription.ref(account));
   const pending = after._tag === "Subscribed" ? scheduleOf(after) : [];
   const changed = moves.filter((move) => move.at === undefined).length;
 

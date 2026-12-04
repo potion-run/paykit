@@ -63,7 +63,6 @@ it("the ops Api's tools include the operator commands", () => {
   const names = toolNames(BillingAdminToolkit.toolkit);
   expect(names).toContain("BillingAdminApi_GrantCredits_send");
   expect(names).toContain("BillingAdminApi_ExtendTrial_send");
-  expect(names).toContain("BillingAdminApi_Subscription_get");
 });
 
 it("the CLI is derived from the same Api, not written by hand", () => {

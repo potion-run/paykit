@@ -130,7 +130,8 @@ const pro = Paykit.plan({
 
 const billing = {
   catalog: { features: [messages], tiers: [free, pro] },
-  providers: [Paykit.Stripe()],
+  // `Stripe` is from `@potion.run/paykit-stripe`; the core names no vendor.
+  providers: [Stripe({ secretKey, origin, tiers: stripeTiers })],
   store: Paykit.Postgres({ url: Config.Redacted("DATABASE_URL"), schema: "billing" }),
 };
 
@@ -175,11 +176,13 @@ Paykit.Model              // the Domain model, for `Story` tests and custom host
 Paykit.BillingApi         // the tenant surface
 Paykit.BillingAdminApi    // the ops console
 
-// 4. providers
-Paykit.Memory()  Paykit.Manual()  Paykit.Stripe()  Paykit.PaymentsPolar()
+// 4. providers — the core's port and the honest providers; the builder every
+// provider is declared with, and the suite any provider is checked against
+Paykit.Memory()  Paykit.Manual()  Paykit.defineMoneyProvider()  Paykit.paymentsConformance()
 
-// and, from @potion.run/paykit-polar, the one-call form:
-Polar({ accessToken, origin, tiers })
+// and, from their own packages:
+//   @potion.run/paykit-stripe  Stripe({ secretKey, origin, tiers })
+//   @potion.run/paykit-polar   Polar({ accessToken, origin, tiers })
 
 // opt-in: @potion.run/paykit/Surfaces — loads effect/ai and effect/cli
 BillingMcp  BillingAdminMcp  BillingToolkit  BillingAdminToolkit  BillingCli
@@ -439,10 +442,10 @@ Payments = Domain.ExternalSystem("Payments", {
 });
 ```
 
-Implementations: `PaymentsMemory`, `PaymentsManual` (invoice payable by transfer or cash —
-the honest first provider), `PaymentsStripe`, `PaymentsPolar`. Every implementation passes one
-conformance suite, parameterized by the capabilities it declares; that is how `Manual` proves
-each real provider is a port and not a special case.
+Implementations: `PaymentsMemory` and `PaymentsManual` (invoice payable by transfer or cash — the
+honest first provider) in the core; `PaymentsStripe` and `PaymentsPolar` in their own packages.
+Every implementation runs one suite, `paymentsConformance`, parameterized by the capabilities it
+declares; that is how `Manual` proves each real provider is a port and not a special case.
 
 Two provider kinds, one port. **Processors** (Stripe) move money; **merchants of record**
 (Polar, Paddle, Lemon Squeezy) also own tax, receipts and the customer portal. The required
@@ -496,9 +499,8 @@ Stripe models a price as its own resource; Polar embeds prices in the product. T
 stops at the vendor package — paykit's config maps a tier to a price handle, whatever the vendor
 calls it. It is paykit-shaped on purpose — a general provider would need its own users, docs and
 release train to justify the same maintenance, so `Polar(props)` in that package returns the
-`Provider` the catalog needs and no bindings to wire. If the package slips, `PaymentsPolar` still
-takes injected bindings, so a user can call `@distilled.cloud/polar` directly; no model or port
-change.
+`Provider` the catalog needs and no bindings to wire. The package's `PaymentsPolar` still takes
+injected bindings, so a user can call `@distilled.cloud/polar` directly; no model or port change.
 
 ## Surfaces
 
@@ -724,9 +726,10 @@ potion/                          # pnpm workspace root (private)
           PeriodCloseUsage.policy.ts  AutoTopUp.policy.ts
         BillingApi.api.ts  BillingAdminApi.api.ts
         BillingReadStore.ts
-        Payments.ts  PaymentsMemory.ts  PaymentsManual.ts
-        PaymentsStripe.ts               # the port mapping @potion.run/paykit-stripe fills in
-        PaymentsPolar.ts                # delegates to @potion.run/paykit-polar
+        Payments.ts  PaymentsMemory.ts  PaymentsManual.ts  Conformance.ts
+        # the vendor port mappings live with their vendors:
+        #   @potion.run/paykit-stripe  src/Payments.ts
+        #   @potion.run/paykit-polar   src/Payments.ts
         Store/Sql.ts  Store/SqlEventLog.ts  Store/Tables.ts
         Migrations/
       test/
@@ -812,8 +815,8 @@ else. The root `pnpm typecheck` builds every package through project references,
   and asserts the event, the view row and the read-model page are rows in one database.
 - **Stripe and Polar are both paykit-shaped packages.** `@potion.run/paykit-stripe` and
   `@potion.run/paykit-polar` each build a client on their distilled SDK and return the provider the
-  catalog needs, so a deployment writes one call and no bindings. `PaymentsStripe` and
-  `PaymentsPolar` are the port mappings underneath, for a test or a caller with its own bindings.
+  catalog needs, so a deployment writes one call and no bindings. Each package's `Payments.ts` is
+  the port mapping underneath, for a test or a caller with its own bindings.
 - **Polar has no Alchemy package, so paykit publishes one — and it is paykit-shaped.**
   `Polar(props)` in `@potion.run/paykit-polar` returns the `Provider` the catalog needs, so a user
   writes one call and no bindings. It imports `@potion.run/paykit` on purpose: a general Alchemy

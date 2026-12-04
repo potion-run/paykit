@@ -459,26 +459,50 @@ migration registry at deploy, and one Worker.
 
 | Provider | Kind | Required purchase path | Optional ops |
 | --- | --- | --- | --- |
-| `Paykit.Memory()` | memory | checkout + invoice | refund, portal, usage |
+| `Paykit.Memory()` | memory | checkout + invoice | charge, refund, portal, setup, usage, quantity |
 | `Paykit.Manual()` | manual | invoice | refund |
-| `Paykit.Stripe({ bindings, tiers })` | processor | checkout | invoice, refund, portal, usage |
-| `Paykit.PaymentsPolar({ bindings, tiers })` | merchant of record | checkout | refund, portal, usage |
 
-`Polar` itself — the one-call provider — is [`@potion.run/paykit-polar`](https://github.com/potion-run/paykit/tree/main/packages/paykit-polar), and
-`Stripe`'s is [`@potion.run/paykit-stripe`](https://github.com/potion-run/paykit/tree/main/packages/paykit-stripe). `PaymentsPolar` and `PaymentsStripe`
-here are the port mappings those packages wrap, for a caller who brings its own bindings.
+`Stripe` and `Polar` are their own packages — [`@potion.run/paykit-stripe`](https://github.com/potion-run/paykit/tree/main/packages/paykit-stripe)
+and [`@potion.run/paykit-polar`](https://github.com/potion-run/paykit/tree/main/packages/paykit-polar) — because they own a vendor's HTTP, auth,
+signatures and deploy-time resources. Each exports the one-call provider (`Stripe`, `Polar`), the
+port mapping it wraps (`PaymentsStripe`, `PaymentsPolar`) for a caller that brings its own bindings,
+and the `*Billing` that provisions the catalog. The core names no vendor.
+
+Every provider is built the same way, by `Paykit.defineMoneyProvider({ name, kind, operations, tiers })`.
+The operations a provider implements are the capabilities it declares, and an operation it omits
+answers `ProviderCapabilityMissing` naming the provider and the op. The layer, the
+`PaymentsProvider` name and the price maps the deploy compares with the catalog are built once, so
+a provider file is only the calls it makes and a new provider cannot forget half of the declaration.
+
+```ts
+const acme = Paykit.defineMoneyProvider({
+  name: "acme",
+  kind: "processor",
+  operations: {
+    createCheckout: ({ account, tier }) => acme.checkout({ account, tier }),
+    refund: ({ chargeId, amount }) => acme.refund({ chargeId, amount }),
+  },
+  tiers: { pro: { price: proPrice } },
+});
+```
+
+`BillingVendor` is the shape a `*Billing` returns — the provider plus the `webhookEndpoint` whose
+secret the deploy installs in the Worker — so `StripeBilling` and `PolarBilling` implement one
+contract rather than two that happen to look alike.
 
 A Stack can run several providers. `Paykit.paymentsRouter(...)` holds them by name, and each call
 resolves the provider the account's `refs` already name — falling back to the first — so an account
 sold through one provider never gets upgraded through another. Names must be distinct.
 
-`Manual` is the reference: if the port only fits Stripe, it is not a port. Every provider runs
-the same conformance suite in [`test/conformance`](https://github.com/potion-run/paykit/tree/main/packages/paykit/test/conformance), parameterized by the
-capabilities it declares.
+`Manual` is the reference: if the port only fits Stripe, it is not a port. `paymentsConformance(provider)`
+is the port's contract as a value — one named case per promise, each an `Effect` that fails with
+`ConformanceFailed` — so a runner maps it to tests and a vendor package runs the same suite from its
+own tests. `packages/paykit/test/conformance` runs it over `Memory`, `Manual` and a builder fixture;
+`paykit-stripe` and `paykit-polar` each run it over their own mapping.
 
-The Stripe and Polar adapters take the bindings (`StripeBindings`, `PolarBindings`) a vendor
-package supplies: `@potion.run/paykit-stripe` and `@potion.run/paykit-polar`. Those own HTTP, auth,
-signatures and the webhook decoder; paykit owns the model.
+`PaymentsStripe` and `PaymentsPolar` take the bindings (`StripeBindings`, `PolarBindings`) their
+package supplies. Those packages own HTTP, auth, signatures and the webhook decoder; paykit owns
+the model.
 
 Each vendor package also provisions its side of the catalog. `StripePrices` creates one product and
 base price per priced tier, plus a billing meter and a metered price for every `usage` feature, and

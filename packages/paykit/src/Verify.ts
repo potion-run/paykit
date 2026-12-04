@@ -265,7 +265,7 @@ export const Verify = Effect.fn("Paykit.Verify")(function* () {
   const router = yield* Effect.serviceOption(PaymentsRouter);
 
   return Effect.fn("Paykit.Verify.account")(function* (input: { readonly account: string }) {
-    const state = yield* subscription.state(Subscription.ref(input.account));
+    const state = yield* subscription.get(Subscription.ref(input.account));
 
     // With a router, the account's own provider is the one that could sell its
     // tier; without one, the single layer in context is.

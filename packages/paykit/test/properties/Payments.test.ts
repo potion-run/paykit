@@ -3,13 +3,15 @@ import * as Arbitrary from "effect/Arbitrary";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
-import { Payments, type PaymentCapability, type PaymentsService } from "../../src/Payments.ts";
-import { PaymentsStripe, type StripeBindings } from "../../src/PaymentsStripe.ts";
+import {
+  defineMoneyProvider,
+  Payments,
+  type PaymentCapability,
+  type PaymentsService,
+} from "../../src/Payments.ts";
 import { assertProperty } from "../support/Property.ts";
 
-const price = { amount: 1900, currency: "usd", interval: "month" as const };
-
-/** Which optional bindings a Stripe adapter under test was given. */
+/** Which optional operations a provider under test was given. */
 const Binds = Schema.Struct({
   invoice: Schema.Boolean,
   charge: Schema.Boolean,
@@ -19,23 +21,19 @@ const Binds = Schema.Struct({
 
 type Binds = typeof Binds.Type;
 
-const providerOf = (binds: Binds) => {
-  const optional: Partial<StripeBindings> = {
-    ...(binds.invoice ? { createInvoice: () => Effect.succeed({ invoiceId: "in_test" }) } : {}),
-    ...(binds.charge ? { charge: () => Effect.succeed({ chargeId: "pi_test" }) } : {}),
-    ...(binds.refund ? { createRefund: () => Effect.succeed({ refundId: "re_test" }) } : {}),
-    ...(binds.usage ? { reportUsage: () => Effect.succeed({}) } : {}),
-  };
-
-  return PaymentsStripe({
-    bindings: {
-      createCheckoutSession: () => Effect.succeed({ url: "https://checkout.test" }),
-      createCustomerSession: () => Effect.succeed({ url: "https://portal.test" }),
-      ...optional,
+const providerOf = (binds: Binds) =>
+  defineMoneyProvider({
+    name: "acme",
+    kind: "processor",
+    operations: {
+      createCheckout: () => Effect.succeed({ url: "https://checkout.test" }),
+      createPortal: () => Effect.succeed({ url: "https://portal.test" }),
+      ...(binds.invoice ? { createInvoice: () => Effect.succeed({ invoiceId: "in_test" }) } : {}),
+      ...(binds.charge ? { charge: () => Effect.succeed({ chargeId: "pi_test" }) } : {}),
+      ...(binds.refund ? { refund: () => Effect.succeed({ refundId: "re_test" }) } : {}),
+      ...(binds.usage ? { reportUsage: () => Effect.succeed({}) } : {}),
     },
-    tiers: { pro: { price, priceId: "price_1" } },
   });
-};
 
 /** The capability each optional binding stands for. */
 const optionalOf = (binds: Binds) =>
@@ -53,7 +51,7 @@ describe("the Payments port", () => {
    * declared and invoices when it is not, so a declaration that outran a
    * binding would make the policy choose a path the provider cannot take.
    */
-  it.effect("declares a capability exactly when its binding is there", () =>
+  it.effect("declares a capability exactly when its operation is there", () =>
     assertProperty(
       Arbitrary.schema(Binds),
       (binds) => {

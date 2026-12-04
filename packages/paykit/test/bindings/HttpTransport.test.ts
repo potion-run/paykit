@@ -141,7 +141,7 @@ describe("the bindings over a real HTTP transport", () => {
 
       // Nothing else wrote: the refusal left the standing where it was.
       const subscription = yield* Subscription;
-      const state = yield* subscription.state(Subscription.ref(account));
+      const state = yield* subscription.get(Subscription.ref(account));
 
       if (state._tag !== "Subscribed") throw new Error("expected a standing");
       expect(state.usage.messages).toBe(40);

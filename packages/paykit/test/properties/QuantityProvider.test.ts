@@ -9,10 +9,9 @@ import { ChargeQuantityProration } from "../../src/Billing/ChargeQuantityProrati
 import { SetQuantity } from "../../src/Billing/SetQuantity.binding.ts";
 import { catalog, planTermsOf } from "../../src/Catalog.ts";
 import { feature } from "../../src/Feature.ts";
-import type { MoneyProvider } from "../../src/Payments.ts";
+import { defineMoneyProvider, type MoneyProvider } from "../../src/Payments.ts";
 import { PaymentsManual } from "../../src/PaymentsManual.ts";
 import { PaymentsMemory } from "../../src/PaymentsMemory.ts";
-import { PaymentsPolar } from "../../src/PaymentsPolar.ts";
 import { AttachProviderRef } from "../../src/Subscription/AttachProviderRef.command.ts";
 import { Subscribe } from "../../src/Subscription/Subscribe.command.ts";
 import { Subscription } from "../../src/Subscription/Subscription.aggregate.ts";
@@ -133,7 +132,7 @@ describe("a provider that owns the subscription quantity", () => {
             dedupeKey: input.key,
           });
 
-          const state = yield* subscription.state(ref);
+          const state = yield* subscription.get(ref);
           const charge = yield* ChargeQuantityProration(account);
           const collected = yield* charge({ prorationId: input.key });
 
@@ -212,7 +211,7 @@ describe("a provider that owns the subscription quantity", () => {
             dedupeKey: "seats:local",
           });
 
-          const state = yield* subscription.state(Subscription.ref(account));
+          const state = yield* subscription.get(Subscription.ref(account));
 
           if (state._tag !== "Subscribed") return false;
           const entry = state.quantityProrations?.["seats:local"];
@@ -243,33 +242,28 @@ describe("a provider that owns the subscription quantity", () => {
   );
 });
 
-/** A Polar-shaped provider: it owns the count but opens no invoice. */
+/** A subscription-scoped provider: it owns the count but opens no invoice. */
 const polarOf = () => {
   const calls: Array<{
-    readonly seats: number;
+    readonly quantity: number;
     readonly proration: "immediate" | "none";
     readonly commandId: string;
   }> = [];
 
   const invoices: Array<{ readonly amount: number; readonly currency: string }> = [];
 
-  const provider = PaymentsPolar({
+  const provider = defineMoneyProvider({
+    name: "polar",
+    kind: "merchant_of_record",
+    seatScope: "subscription",
     tiers: {
-      team: {
-        price,
-        productId: "prod_team",
-        seats: { seats: { amount: 1_000, currency: "usd" } },
-      },
-      deferred: {
-        price,
-        productId: "prod_deferred",
-        seats: { seats: { amount: 2_000, currency: "usd" } },
-      },
+      team: { price, seats: { seats: { amount: 1_000, currency: "usd" } } },
+      deferred: { price, seats: { seats: { amount: 2_000, currency: "usd" } } },
     },
-    bindings: {
-      createCheckoutSession: () => Effect.succeed({ url: "https://polar.test/checkout" }),
-      createCustomerSession: () => Effect.succeed({ url: "https://polar.test/portal" }),
-      createRefund: () => Effect.succeed({ refundId: "ref_1" }),
+    operations: {
+      createCheckout: () => Effect.succeed({ url: "https://polar.test/checkout" }),
+      createPortal: () => Effect.succeed({ url: "https://polar.test/portal" }),
+      refund: () => Effect.succeed({ refundId: "ref_1" }),
       createInvoice: (args) =>
         Effect.sync(() => {
           invoices.push({ amount: args.amount, currency: args.currency });
@@ -279,7 +273,7 @@ const polarOf = () => {
       setQuantity: (args) =>
         Effect.sync(() => {
           calls.push({
-            seats: args.seats,
+            quantity: args.quantity,
             proration: args.proration,
             commandId: args.commandId,
           });
@@ -317,7 +311,7 @@ describe("a vendor that owns the count but not the money", () => {
           const key = "seats:polar";
           const first = yield* set({ feature: "seats", quantity: input.quantity, dedupeKey: key });
           const retry = yield* set({ feature: "seats", quantity: input.quantity, dedupeKey: key });
-          const state = yield* subscription.state(Subscription.ref(account));
+          const state = yield* subscription.get(Subscription.ref(account));
 
           if (state._tag !== "Subscribed") return false;
 
@@ -332,7 +326,7 @@ describe("a vendor that owns the count but not the money", () => {
 
           const carried = polar.calls.every(
             (call) =>
-              call.seats === input.quantity && call.proration === mode && call.commandId === key,
+              call.quantity === input.quantity && call.proration === mode && call.commandId === key,
           );
 
           if (!carried) return false;

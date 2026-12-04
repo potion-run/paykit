@@ -152,6 +152,9 @@ it("exports the four groups from the package root", () => {
   // providers
   expect(Paykit.Memory().kind).toBe("memory");
   expect(Paykit.Manual().kind).toBe("manual");
+  expect(typeof Paykit.defineMoneyProvider).toBe("function");
+  expect(typeof Paykit.paymentsConformance).toBe("function");
+  expect(Paykit.PROVIDER_CAPABILITY.setQuantity).toBe("quantity");
 });
 
 it.effect("a catalog built through the public helpers is the same one Stack validates", () =>

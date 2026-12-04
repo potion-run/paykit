@@ -531,7 +531,7 @@ describe("paykit bindings", () => {
       // reads it: the row trails that view under a loaded suite, so wait for it
       // before paging a read that comes from the store.
       const entitlements = yield* Entitlements;
-      const view = Option.getOrNull(yield* entitlements.query(Subscription.ref(account)));
+      const view = Option.getOrNull(yield* entitlements.get(Subscription.ref(account)));
       yield* waitForProjection(yield* BillingReadStore, account, view);
 
       const list = yield* List();

@@ -118,7 +118,7 @@ export const chargeQuantityProrationOperation = Effect.fn("Paykit.ChargeQuantity
       request: ChargeQuantityProrationRequest,
     ) {
       const ref = Subscription.ref(account);
-      const state = yield* subscription.state(ref);
+      const state = yield* subscription.get(ref);
 
       if (state._tag !== "Subscribed") return { outcome: "nothing" } as const;
       const entry = state.quantityProrations?.[request.prorationId];

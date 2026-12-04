@@ -22,12 +22,14 @@ export const BalanceExpiryLive = BalanceExpiry.toLayer(
     return Effect.fn("Paykit.BalanceExpiry.react")(function* ({ key, event }) {
       if (event.expiresAt === undefined) return;
 
-      yield* subscriptions
-        .schedule(key, new ExpireGrant({ feature: event.feature, grantId: event.grantId }), {
+      yield* subscriptions.schedule(
+        key,
+        new ExpireGrant({ feature: event.feature, grantId: event.grantId }),
+        {
           at: event.expiresAt,
           commandId: `grant-expired:${event.grantId}`,
-        })
-        .pipe(Effect.catchTag("AlreadyExecuted", () => Effect.void));
+        },
+      );
     });
   }),
 );

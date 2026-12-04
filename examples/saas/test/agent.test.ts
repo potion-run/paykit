@@ -13,7 +13,7 @@ import { account, activate, entitlementsOf } from "./support.ts";
 const billingPage = Effect.gen(function* () {
   const billing = yield* BillingState;
 
-  return Option.getOrNull(yield* billing.query(account));
+  return Option.getOrNull(yield* billing.get(account));
 });
 
 describe("one metered turn", () => {

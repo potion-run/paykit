@@ -3,7 +3,7 @@ title: "PolarPrices"
 description: "The Polar products a tier is sold through, reconciled from the catalog."
 ---
 
-> **Source:** [`packages/paykit-polar/src/Prices.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit-polar/src/Prices.ts#L249)
+> **Source:** [`packages/paykit-polar/src/Prices.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit-polar/src/Prices.ts#L221)
 > **Kind:** Primitive · **Product:** Polar
 
 The Polar products a tier is sold through, reconciled from the catalog.

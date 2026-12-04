@@ -52,7 +52,7 @@ describe("preview", () => {
 
           if (terms === null) return false;
           yield* subscription.send(ref, new Subscribe({ tier: startTier, ...terms }));
-          const state = yield* subscription.state(ref);
+          const state = yield* subscription.get(ref);
 
           if (state._tag !== "Subscribed") return false;
 

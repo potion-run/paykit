@@ -191,11 +191,11 @@ describe("charging a proration", () => {
         // A view is fed by deliveries, so the page catches up just after the
         // command commits; wait for it rather than racing it. The budget is in
         // seconds because a loaded suite delivers slower than a quiet one.
-        let page = Option.getOrNull(yield* billing.query(Subscription.ref(account)));
+        let page = Option.getOrNull(yield* billing.get(Subscription.ref(account)));
 
         for (let attempt = 0; attempt < 500 && page?.proration === undefined; attempt++) {
           yield* Effect.sleep("10 millis");
-          page = Option.getOrNull(yield* billing.query(Subscription.ref(account)));
+          page = Option.getOrNull(yield* billing.get(Subscription.ref(account)));
         }
 
         expect(page?.proration).toEqual({
@@ -323,7 +323,7 @@ describe("charging a proration", () => {
         const error = yield* Effect.flip(charge());
         expect(error).toBeInstanceOf(PaymentDeclined);
         const subscription = yield* Subscription;
-        const state = yield* subscription.state(Subscription.ref(account));
+        const state = yield* subscription.get(Subscription.ref(account));
 
         // No invoice id, so the charge can be retried rather than lost.
         if (state._tag === "Subscribed") expect(state.prorationInvoice).toBeUndefined();

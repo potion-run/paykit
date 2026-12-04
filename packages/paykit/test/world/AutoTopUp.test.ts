@@ -70,7 +70,7 @@ const crossing = (options: { readonly install: boolean }) =>
 
       const entitlements = yield* Entitlements;
 
-      return yield* Effect.map(entitlements.query(account), Option.getOrNull).pipe(
+      return yield* Effect.map(entitlements.get(account), Option.getOrNull).pipe(
         Effect.repeat({
           schedule: Schedule.spaced("10 millis"),
           times: 200,

@@ -68,7 +68,7 @@ export const PeriodCloseUsageLive = PeriodCloseUsage.toLayer(
 
       if (lines.length === 0) return;
 
-      const standing = yield* subscriptions.state(key);
+      const standing = yield* subscriptions.get(key);
 
       // A vendor reference is what says which customer's meter to feed. A free
       // postpaid tier that never bought anything has none, and there is no

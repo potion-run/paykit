@@ -1,6 +1,6 @@
-# paykit-polar depends on paykit at runtime, and paykit dev-depends on
-# paykit-polar for its adapter tests. The cycle is deliberate: each package
-# builds on its own, so arbitrary task order is correct.
+# The package graph is a DAG today (paykit-stripe and paykit-polar depend on
+# paykit), and a test dependency must not be able to fail the install: a real
+# project-reference cycle is still refused by `pnpm typecheck`.
 ignoreWorkspaceCycles: true
 
 packages:
@@ -31,19 +31,19 @@ allowBuilds:
 # One version per dependency for the whole scope. A package that needs a
 # different line pins it locally and says why.
 catalog:
-  "@alchemy.run/cloudflare": "2.0.0-beta.85"
-  "@alchemy.run/better-auth": "2.0.0-beta.85"
-  "@alchemy.run/domain": "2.0.0-beta.85"
-  "@alchemy.run/sql": "2.0.0-beta.85"
-  "@alchemy.run/stripe": "2.0.0-beta.85"
-  "@alchemy.run/test": "2.0.0-beta.85"
-  "@distilled.cloud/core": "1.0.0-rc.18"
-  "@distilled.cloud/polar": "1.0.0-rc.18"
-  "@distilled.cloud/stripe": "1.0.0-rc.18"
+  "@alchemy.run/cloudflare": "2.0.0-beta.87"
+  "@alchemy.run/better-auth": "2.0.0-beta.87"
+  "@alchemy.run/domain": "2.0.0-beta.87"
+  "@alchemy.run/sql": "2.0.0-beta.87"
+  "@alchemy.run/stripe": "2.0.0-beta.87"
+  "@alchemy.run/test": "2.0.0-beta.87"
+  "@distilled.cloud/core": "1.0.0-rc.20"
+  "@distilled.cloud/polar": "1.0.0-rc.20"
+  "@distilled.cloud/stripe": "1.0.0-rc.20"
   "@effect/atom-react": "4.1.2"
-  "@effect/platform-node": "^4.1.2"
-  "@effect/sql-mysql2": "^4.1.0"
-  "@effect/sql-pg": "^4.1.0"
+  "@effect/platform-node": "4.1.7"
+  "@effect/sql-mysql2": "4.1.7"
+  "@effect/sql-pg": "4.1.7"
   # The Effect LSP's Oxlint integration. Pinned exactly: `effect-tsgo patch`
   # rewrites the installed `oxlint` and `oxlint-tsgolint` binaries, and a release
   # only supports the tool versions its README table names. The chain stays on
@@ -60,11 +60,11 @@ catalog:
   "@types/react": "^19.3.3"
   "@types/react-dom": "^19.3.0"
   "@vitejs/plugin-react": "^6.3.1"
-  alchemy: "2.0.0-beta.85"
+  alchemy: "2.0.0-beta.87"
   blume: "^2.2.7"
   better-auth: "^1.7.29"
   changelogen: "^0.6.2"
-  effect: "^4.1.2"
+  effect: "4.1.7"
   husky: "^9.1.7"
   # The host package for the vendored anti-slop Oxlint plugins. Pinned exactly
   # to the installed `oxlint`: the two are one API, so they move together.
@@ -143,6 +143,9 @@ minimumReleaseAgeExclude:
   - "@effect/tsgo@0.67.1"
   - blume@2.2.7
   - mysql2@3.26.1
+  - "@distilled.cloud/core@1.0.0-rc.23"
+  - "@distilled.cloud/polar@1.0.0-rc.23"
+  - "@distilled.cloud/stripe@1.0.0-rc.23"
 
 permissions:
   "@alchemy.run/domain":
@@ -161,4 +164,4 @@ tasks:
     dependsOn: []
 
 patchedDependencies:
-  "@distilled.cloud/polar@1.0.0-rc.18": patches/@distilled.cloud__polar@1.0.0-rc.18.patch
+  "@distilled.cloud/polar@1.0.0-rc.20": patches/@distilled.cloud__polar@1.0.0-rc.20.patch

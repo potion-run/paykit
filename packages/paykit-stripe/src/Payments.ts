@@ -1,20 +1,21 @@
+import {
+  asPricing,
+  defineMoneyProvider,
+  PaymentDeclined,
+  soleUnitPriceOf,
+  type MoneyProvider,
+  type PaymentError,
+  type PaymentsWebhook,
+  type Price,
+  type PricedTier,
+  type Pricing,
+  type PricingValue,
+  type TierKind,
+  type UnitPrice,
+  type UsageLine,
+} from "@potion.run/paykit";
 import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import type { UnitPrice } from "./Allowance.ts";
-import {
-  PaymentDeclined,
-  Payments,
-  PaymentsProvider,
-  ProviderCapabilityMissing,
-  type PaymentCapability,
-  type PaymentError,
-  type MoneyProvider,
-  type UsageLine,
-} from "./Payments.ts";
-import { asPricing, soleUnitPriceOf, type Pricing, type PricingValue } from "./Pricing.ts";
-import type { Price, TierKind } from "./Tier.ts";
-import type { PaymentsWebhook } from "./Webhooks.ts";
 
 /** The Stripe calls this adapter consumes, supplied by a vendor package. */
 export interface StripeBindings {
@@ -163,7 +164,7 @@ export interface StripeTier {
   readonly seats?: Readonly<Record<string, StripeUsagePrice>>;
 }
 
-export interface StripeProps {
+export interface PaymentsStripeProps {
   /**
    * How this provider reports a payment, when the deployment has a signing
    * secret for it. `Stack` records whether one is present.
@@ -173,36 +174,70 @@ export interface StripeProps {
   readonly tiers?: Readonly<Record<string, StripeTier>>;
 }
 
+/** The one-unit price of each seat mapping that states one, by feature. */
+const seatPricesOf = (seats: Readonly<Record<string, StripeUsagePrice>>) => {
+  const prices: Record<string, UnitPrice> = {};
+
+  for (const [feature, seat] of Object.entries(seats)) {
+    const sole = soleUnitPriceOf(pricingOfUsage(seat));
+
+    if (sole !== null) prices[feature] = sole;
+  }
+
+  return prices;
+};
+
+/**
+ * The catalog-price view of a Stripe tier map: what the deploy compares with
+ * the catalog, and what the descriptor records. The Stripe handles stay in the
+ * tier map, because they are the vendor's and never reach the model.
+ */
+const declaredTiers = (
+  tiers: Readonly<Record<string, StripeTier>> | undefined,
+): Readonly<Record<string, PricedTier>> =>
+  Object.fromEntries(
+    Object.entries(tiers ?? {}).map(([tier, mapped]) => {
+      const seats = mapped.seats === undefined ? {} : seatPricesOf(mapped.seats);
+
+      return [
+        tier,
+        {
+          price: mapped.price,
+          ...(mapped.usage === undefined
+            ? {}
+            : {
+                usage: Object.fromEntries(
+                  Object.entries(mapped.usage).map(([feature, usage]) => [
+                    feature,
+                    pricingOfUsage(usage),
+                  ]),
+                ),
+              }),
+          ...(Object.keys(seats).length === 0 ? {} : { seats }),
+        } satisfies PricedTier,
+      ];
+    }),
+  );
+
 /**
  * A Stripe processor. It moves money; paykit keeps the entitlement. The price
  * the catalog states is the price Stripe charges, checked by `Stack`.
+ *
+ * The tier map is the only Stripe-specific declaration: a catalog price and the
+ * handle Stripe sells it by. Everything else is the port, so `defineMoneyProvider`
+ * derives the capabilities from the bindings this adapter was given and refuses
+ * the ones it was not.
  */
-export const PaymentsStripe = (props: StripeProps): MoneyProvider<"processor"> => {
-  const capabilities: ReadonlySet<PaymentCapability> = new Set<PaymentCapability>([
-    "checkout",
-    "portal",
-    ...(props.bindings.createSetupSession === undefined ? [] : (["setup"] as const)),
-    ...(props.bindings.createInvoice === undefined ? [] : (["invoice"] as const)),
-    ...(props.bindings.charge === undefined ? [] : (["charge"] as const)),
-    ...(props.bindings.createRefund === undefined ? [] : (["refund"] as const)),
-    ...(props.bindings.reportUsage === undefined ? [] : (["usage"] as const)),
-    ...(props.bindings.setQuantity === undefined ? [] : (["quantity"] as const)),
-  ]);
+export const PaymentsStripe = (props: PaymentsStripeProps): MoneyProvider<"processor"> => {
+  const bindings = props.bindings;
 
-  const missing = (op: string) =>
-    Effect.fail(new ProviderCapabilityMissing({ provider: "stripe", op }));
-
-  const service = Payments.toLayer(
-    Effect.succeed({
-      createCheckout: ({
-        account,
-        tier,
-        kind,
-      }: {
-        account: string;
-        tier: string;
-        kind: TierKind;
-      }) => {
+  return defineMoneyProvider({
+    name: "stripe",
+    kind: "processor",
+    tiers: declaredTiers(props.tiers),
+    seatScope: "feature",
+    operations: {
+      createCheckout: ({ account, tier, kind }) => {
         const mapped = props.tiers?.[tier];
 
         if (mapped === undefined) {
@@ -230,8 +265,8 @@ export const PaymentsStripe = (props: StripeProps): MoneyProvider<"processor"> =
 
             // Configured by key: ask Stripe which price answers for the tier
             // now, so a replaced price needs no config change.
-            if (handle.lookupKey !== undefined && props.bindings.resolvePrice !== undefined) {
-              return props.bindings.resolvePrice(handle.lookupKey);
+            if (handle.lookupKey !== undefined && bindings.resolvePrice !== undefined) {
+              return bindings.resolvePrice(handle.lookupKey);
             }
 
             return Effect.fail(
@@ -245,183 +280,100 @@ export const PaymentsStripe = (props: StripeProps): MoneyProvider<"processor"> =
           { concurrency: 1 },
         ).pipe(
           Effect.flatMap((priceIds) =>
-            props.bindings.createCheckoutSession({ account, tier, priceIds, kind }),
+            bindings.createCheckoutSession({ account, tier, priceIds, kind }),
           ),
         );
       },
-      createInvoice: ({
-        account,
-        amount,
-        currency,
-        commandId,
-      }: {
-        account: string;
-        amount: number;
-        currency: string;
-        commandId?: string;
-      }) =>
-        props.bindings.createInvoice === undefined
-          ? missing("createInvoice")
-          : props.bindings.createInvoice({
-              account,
-              amount,
-              currency,
-              ...(commandId === undefined ? {} : { commandId }),
-            }),
-      charge: ({
-        account,
-        amount,
-        currency,
-        commandId,
-      }: {
-        account: string;
-        amount: number;
-        currency: string;
-        commandId?: string;
-      }) =>
-        props.bindings.charge === undefined
-          ? missing("charge")
-          : props.bindings.charge({
-              account,
-              amount,
-              currency,
-              ...(commandId === undefined ? {} : { commandId }),
-            }),
-      refund: ({
-        chargeId,
-        amount,
-        commandId,
-      }: {
-        chargeId: string;
-        amount: number;
-        commandId?: string;
-      }) =>
-        props.bindings.createRefund === undefined
-          ? missing("refund")
-          : props.bindings.createRefund({
-              chargeId,
-              amount,
-              ...(commandId === undefined ? {} : { commandId }),
-            }),
-      createPortal: ({ account }: { account: string }) =>
-        props.bindings.createCustomerSession({ account }),
-      setupPayment: ({ account, commandId }: { account: string; commandId?: string }) =>
-        props.bindings.createSetupSession === undefined
-          ? missing("setupPayment")
-          : props.bindings.createSetupSession({
-              account,
-              ...(commandId === undefined ? {} : { commandId }),
-            }),
-      setQuantity: ({
-        account: _account,
-        subscription,
-        tier,
-        feature,
-        quantity,
-        proration,
-        commandId,
-      }: {
-        account: string;
-        subscription: string;
-        tier: string;
-        feature: string;
-        quantity: number;
-        proration: "immediate" | "none";
-        commandId: string;
-      }) => {
-        if (props.bindings.setQuantity === undefined) return missing("setQuantity");
-        const seat = props.tiers?.[tier]?.seats?.[feature];
+      createPortal: ({ account }) => bindings.createCustomerSession({ account }),
+      ...(bindings.createSetupSession === undefined
+        ? {}
+        : {
+            setupPayment: ({ account, commandId }) =>
+              bindings.createSetupSession!({
+                account,
+                ...(commandId === undefined ? {} : { commandId }),
+              }),
+          }),
+      ...(bindings.createInvoice === undefined
+        ? {}
+        : {
+            createInvoice: ({ account, amount, currency, commandId }) =>
+              bindings.createInvoice!({
+                account,
+                amount,
+                currency,
+                ...(commandId === undefined ? {} : { commandId }),
+              }),
+          }),
+      ...(bindings.charge === undefined
+        ? {}
+        : {
+            charge: ({ account, amount, currency, commandId }) =>
+              bindings.charge!({
+                account,
+                amount,
+                currency,
+                ...(commandId === undefined ? {} : { commandId }),
+              }),
+          }),
+      ...(bindings.createRefund === undefined
+        ? {}
+        : {
+            refund: ({ chargeId, amount, commandId }) =>
+              bindings.createRefund!({
+                chargeId,
+                amount,
+                ...(commandId === undefined ? {} : { commandId }),
+              }),
+          }),
+      ...(bindings.setQuantity === undefined
+        ? {}
+        : {
+            setQuantity: ({ subscription, tier, feature, quantity, proration, commandId }) => {
+              const seat = props.tiers?.[tier]?.seats?.[feature];
 
-        if (seat === undefined) {
-          return Effect.fail(
-            new PaymentDeclined({
-              provider: "stripe",
-              code: "price_not_configured",
-              message: `no Stripe seat price for ${tier}/${feature}`,
-            }),
-          );
-        }
-
-        const handle = handleOf(seat);
-
-        const price =
-          handle.priceId !== undefined
-            ? Effect.succeed(handle.priceId)
-            : handle.lookupKey !== undefined && props.bindings.resolvePrice !== undefined
-              ? props.bindings.resolvePrice(handle.lookupKey)
-              : Effect.fail(
+              if (seat === undefined) {
+                return Effect.fail(
                   new PaymentDeclined({
                     provider: "stripe",
                     code: "price_not_configured",
-                    message: `seat ${tier}/${feature} has no priceId and no resolvable lookupKey`,
+                    message: `no Stripe seat price for ${tier}/${feature}`,
                   }),
                 );
+              }
 
-        return price.pipe(
-          Effect.flatMap((priceId) =>
-            props.bindings.setQuantity!({ subscription, priceId, quantity, proration, commandId }),
-          ),
-        );
-      },
-      reportUsage: (args: {
-        account: string;
-        periodStart: DateTime.Utc;
-        periodEnd: DateTime.Utc;
-        lines: ReadonlyArray<UsageLine>;
-        commandId: string;
-      }) =>
-        props.bindings.reportUsage === undefined
-          ? missing("reportUsage")
-          : props.bindings.reportUsage(args),
-    }),
-  );
+              const handle = handleOf(seat);
 
-  const payments = Layer.merge(
-    service,
-    Layer.succeed(PaymentsProvider, { name: "stripe", capabilities }),
-  );
+              const price =
+                handle.priceId !== undefined
+                  ? Effect.succeed(handle.priceId)
+                  : handle.lookupKey !== undefined && bindings.resolvePrice !== undefined
+                    ? bindings.resolvePrice(handle.lookupKey)
+                    : Effect.fail(
+                        new PaymentDeclined({
+                          provider: "stripe",
+                          code: "price_not_configured",
+                          message: `seat ${tier}/${feature} has no priceId and no resolvable lookupKey`,
+                        }),
+                      );
 
-  const prices = Object.fromEntries(
-    Object.entries(props.tiers ?? {}).map(([tier, mapped]) => [tier, mapped.price]),
-  );
-
-  const usagePrices: Record<string, Record<string, Pricing>> = {};
-  const unitPrices: Record<string, Record<string, UnitPrice>> = {};
-
-  for (const [tier, mapped] of Object.entries(props.tiers ?? {})) {
-    if (mapped.usage === undefined) continue;
-
-    for (const [feature, usage] of Object.entries(mapped.usage)) {
-      const pricing = pricingOfUsage(usage);
-      (usagePrices[tier] ??= {})[feature] = pricing;
-      const sole = soleUnitPriceOf(pricing);
-
-      if (sole !== null) (unitPrices[tier] ??= {})[feature] = sole;
-    }
-  }
-
-  const seatPrices: Record<string, Record<string, UnitPrice>> = {};
-
-  for (const [tier, mapped] of Object.entries(props.tiers ?? {})) {
-    if (mapped.seats === undefined) continue;
-
-    for (const [feature, seat] of Object.entries(mapped.seats)) {
-      const unitPrice = soleUnitPriceOf(pricingOfUsage(seat));
-
-      if (unitPrice !== null) (seatPrices[tier] ??= {})[feature] = unitPrice;
-    }
-  }
-
-  return {
-    name: "stripe",
-    kind: "processor",
-    capabilities,
-    payments,
-    ...(Object.keys(prices).length === 0 ? {} : { prices }),
-    ...(Object.keys(unitPrices).length === 0 ? {} : { unitPrices }),
-    ...(Object.keys(usagePrices).length === 0 ? {} : { usagePrices }),
-    ...(Object.keys(seatPrices).length === 0 ? {} : { seatPrices }),
-    ...(props.bindings.setQuantity === undefined ? {} : { seatScope: "feature" as const }),
+              return price.pipe(
+                Effect.flatMap((priceId) =>
+                  bindings.setQuantity!({
+                    subscription,
+                    priceId,
+                    quantity,
+                    proration,
+                    commandId,
+                  }),
+                ),
+              );
+            },
+          }),
+      ...(bindings.reportUsage === undefined
+        ? {}
+        : { reportUsage: (args) => bindings.reportUsage!(args) }),
+    },
     ...(props.webhook === undefined ? {} : { webhook: props.webhook }),
-  };
+  });
 };

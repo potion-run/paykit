@@ -3,7 +3,7 @@ title: "BillingMcp"
 description: "The surfaces an Api projects onto, without a second declaration."
 ---
 
-> **Source:** [`packages/paykit/src/Surfaces.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Surfaces.ts#L6)
+> **Source:** [`packages/paykit/src/Surfaces.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Surfaces.ts#L62)
 > **Kind:** Layer
 
 The surfaces an Api projects onto, without a second declaration.

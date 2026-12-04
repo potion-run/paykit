@@ -310,18 +310,6 @@ export class BillingState extends Domain.View("BillingState", {
   initial: initialBillingState,
   middleware: [Session],
   rejects: [Forbidden],
-  validate: Effect.fn(function* ({ key }) {
-    const actor = yield* Actor;
-
-    if (!mayActOn(actor, key.id)) {
-      return yield* new Forbidden({
-        account: key.id,
-        actor: actor.id,
-        kind: actor.kind,
-        scope: "account",
-      });
-    }
-  }),
   evolve: {
     // An entity is a scope under this customer, not a second page: the list is
     // what a console renders, and its balances are read per scope.
@@ -875,3 +863,28 @@ export class BillingState extends Domain.View("BillingState", {
     ProviderRefAttached: (view, _event, context): BillingStateView => withAccount(view, context),
   },
 }) {}
+
+/**
+ * Who may read a billing page: the account itself, or an admin. The check runs
+ * on the view's own Layer, so the engine applies it to every read of a key.
+ */
+export const BillingStateLive = BillingState.toLayer(
+  Effect.succeed(
+    Effect.fn("BillingState.validate")(function* ({
+      key,
+    }: {
+      readonly key: { readonly id: string };
+    }) {
+      const actor = yield* Actor;
+
+      if (!mayActOn(actor, key.id)) {
+        return yield* new Forbidden({
+          account: key.id,
+          actor: actor.id,
+          kind: actor.kind,
+          scope: "account",
+        });
+      }
+    }),
+  ),
+);

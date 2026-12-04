@@ -5,6 +5,11 @@ export { Polar, polarBindings, polarLayer, polarPriceOf } from "./Polar.ts";
 
 export type { PolarClient, PolarProps, PolarServer, PolarTier } from "./Polar.ts";
 
+// The port mapping `Polar` wraps, for a caller that brings its own bindings.
+export { PaymentsPolar, resolvePolarProductId } from "./Payments.ts";
+
+export type { PaymentsPolarProps, PolarBindings, PolarProductId } from "./Payments.ts";
+
 export { distilledPolarClient, POLAR_BASE_URL, polarBaseUrl } from "./PolarClient.ts";
 
 export type { PolarClientConfig } from "./PolarClient.ts";

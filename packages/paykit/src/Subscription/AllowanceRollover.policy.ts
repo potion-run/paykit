@@ -34,12 +34,10 @@ export const AllowanceRolloverLive = AllowanceRollover.toLayer(
           : Object.entries(event.resetAt ?? {});
 
       for (const [feature, at] of entries) {
-        yield* subscriptions
-          .schedule(key, new ResetAllowance({ feature, at }), {
-            at,
-            commandId: `allowance-reset:${feature}:${at.epochMilliseconds}`,
-          })
-          .pipe(Effect.catchTag("AlreadyExecuted", () => Effect.void));
+        yield* subscriptions.schedule(key, new ResetAllowance({ feature, at }), {
+          at,
+          commandId: `allowance-reset:${feature}:${at.epochMilliseconds}`,
+        });
       }
     });
   }),

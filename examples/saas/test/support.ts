@@ -56,14 +56,14 @@ export const activate = (plan: Plan) =>
     const receipt = yield* tenant.Subscribe(account.id, yield* subscribeInput(plan), asAccount);
     const entitlements = yield* Entitlements;
 
-    yield* entitlements.query(account, { atLeast: receipt });
+    yield* entitlements.get(account, { atLeast: receipt });
   });
 
 /** One account's entitlement row, read after the commands have committed. */
 export const entitlementsOf = Effect.gen(function* () {
   const entitlements = yield* Entitlements;
 
-  return yield* entitlements.query(account);
+  return yield* entitlements.get(account);
 }).pipe(Effect.map(Option.getOrNull));
 
 /** The allowance one plan grants a feature, as the catalog states it. */

@@ -113,7 +113,7 @@ export const BillingAdminInProcess = Layer.mergeAll(
             ),
           );
 
-          const view = yield* bound(toExtendTrialError)(billing.query(ref, { atLeast: receipt }));
+          const view = yield* bound(toExtendTrialError)(billing.get(ref, { atLeast: receipt }));
 
           return standingSnapshot(Option.getOrNull(view));
         });
@@ -138,7 +138,7 @@ export const BillingAdminInProcess = Layer.mergeAll(
             ),
           );
 
-          const view = yield* bound(toEnterGraceError)(billing.query(ref, { atLeast: receipt }));
+          const view = yield* bound(toEnterGraceError)(billing.get(ref, { atLeast: receipt }));
 
           return standingSnapshot(Option.getOrNull(view));
         });
@@ -161,7 +161,7 @@ export const BillingAdminInProcess = Layer.mergeAll(
             ),
           );
 
-          const view = yield* bound(toRecoverError)(billing.query(ref, { atLeast: receipt }));
+          const view = yield* bound(toRecoverError)(billing.get(ref, { atLeast: receipt }));
 
           return standingSnapshot(Option.getOrNull(view));
         });
@@ -182,7 +182,7 @@ export const BillingAdminInProcess = Layer.mergeAll(
             asSystem(subscription.send(ref, new ExpireCommand(), { commandId: request.dedupeKey })),
           );
 
-          const view = yield* bound(toExpireError)(billing.query(ref, { atLeast: receipt }));
+          const view = yield* bound(toExpireError)(billing.get(ref, { atLeast: receipt }));
 
           return standingSnapshot(Option.getOrNull(view));
         });
@@ -209,7 +209,7 @@ export const BillingAdminInProcess = Layer.mergeAll(
             ),
           );
 
-          const view = yield* bound(toRecordPaymentError)(billing.query(ref, { atLeast: receipt }));
+          const view = yield* bound(toRecordPaymentError)(billing.get(ref, { atLeast: receipt }));
 
           return standingSnapshot(Option.getOrNull(view));
         });
@@ -240,7 +240,7 @@ export const BillingAdminInProcess = Layer.mergeAll(
           );
 
           const view = yield* bound(toRecordPaymentFailureError)(
-            billing.query(ref, { atLeast: receipt }),
+            billing.get(ref, { atLeast: receipt }),
           );
 
           return standingSnapshot(Option.getOrNull(view));
@@ -258,7 +258,7 @@ export const BillingAdminInProcess = Layer.mergeAll(
         const ref = Subscription.ref(account);
 
         return Effect.fn("Paykit.Refund.charge")(function* (request) {
-          const state = yield* subscription.state(ref);
+          const state = yield* subscription.get(ref);
           // A retry with the same dedupe key is the refund the first attempt
           // recorded: answer it instead of asking the ceiling for headroom that
           // attempt already spent.

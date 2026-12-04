@@ -3,7 +3,7 @@ title: "StripePrices"
 description: "The price resources a tier is sold through, reconciled from the catalog."
 ---
 
-> **Source:** [`packages/paykit-stripe/src/Prices.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit-stripe/src/Prices.ts#L326)
+> **Source:** [`packages/paykit-stripe/src/Prices.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit-stripe/src/Prices.ts#L297)
 > **Kind:** Primitive · **Product:** Stripe
 
 The price resources a tier is sold through, reconciled from the catalog.

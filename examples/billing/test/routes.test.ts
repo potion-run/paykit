@@ -129,7 +129,7 @@ describe("the example's money routes", () => {
 
       // Nothing was recorded: the account is still unsubscribed.
       const subscription = yield* Subscription;
-      const state = yield* subscription.state(Subscription.ref(account));
+      const state = yield* subscription.get(Subscription.ref(account));
       expect(state._tag).toBe("Unsubscribed");
     }).pipe(Effect.provide(world(polar()))),
   );

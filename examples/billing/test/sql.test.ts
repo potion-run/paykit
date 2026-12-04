@@ -96,7 +96,7 @@ describe("the example on a SQL database", () => {
         const tenant = yield* BillingApi.clientInProcess;
         const receipt = yield* tenant.Subscribe(account.id, freeInput, asAccount);
         const entitlements = yield* Entitlements;
-        yield* entitlements.query(account, { atLeast: receipt });
+        yield* entitlements.get(account, { atLeast: receipt });
 
         return receipt;
       }).pipe(Effect.provide(world));
@@ -136,7 +136,7 @@ describe("the example on a SQL database", () => {
         );
 
         const entitlements = yield* Entitlements;
-        yield* entitlements.query(account, { atLeast: tracked });
+        yield* entitlements.get(account, { atLeast: tracked });
       }).pipe(Effect.provide(world));
 
       const check = yield* Check(account.id).pipe(Effect.provide(world));
@@ -151,7 +151,7 @@ describe("the example on a SQL database", () => {
         const tenant = yield* BillingApi.clientInProcess;
         const receipt = yield* tenant.Subscribe(account.id, freeInput, asAccount);
         const entitlements = yield* Entitlements;
-        yield* entitlements.query(account, { atLeast: receipt });
+        yield* entitlements.get(account, { atLeast: receipt });
       }).pipe(Effect.provide(world));
 
       const list = yield* List().pipe(Effect.provide(world));

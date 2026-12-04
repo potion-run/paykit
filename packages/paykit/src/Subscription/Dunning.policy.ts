@@ -140,7 +140,7 @@ export const DunningLive = Dunning.toLayer(
     }
 
     return Effect.fn("Paykit.Dunning.react")(function* ({ key, event }) {
-      const standing = yield* subscriptions.state(key);
+      const standing = yield* subscriptions.get(key);
 
       if (standing._tag !== "Subscribed") return;
 
@@ -214,12 +214,10 @@ export const DunningLive = Dunning.toLayer(
 
       if (standing.status !== "grace" || standing.graceUntil === undefined) return;
 
-      yield* subscriptions
-        .schedule(key, new GraceElapsed(), {
-          at: standing.graceUntil,
-          commandId: `grace-elapsed:${standing.graceUntil.epochMilliseconds}`,
-        })
-        .pipe(Effect.catchTag("AlreadyExecuted", () => Effect.void));
+      yield* subscriptions.schedule(key, new GraceElapsed(), {
+        at: standing.graceUntil,
+        commandId: `grace-elapsed:${standing.graceUntil.epochMilliseconds}`,
+      });
 
       if (config === null || event._tag !== "PaymentFailed") return;
       const startedAt = standing.dunningStartedAt;
@@ -237,12 +235,10 @@ export const DunningLive = Dunning.toLayer(
         // A rung at or past the deadline is not a retry; `GraceElapsed` acts there.
         if (DateTime.toEpochMillis(retryAt) >= graceMillis) continue;
         const afterAttempt = index + 1;
-        yield* subscriptions
-          .schedule(key, new DunningRetry({ afterAttempt, startedAt }), {
-            at: retryAt,
-            commandId: dunningRetryCommandId(key.id, startedAt, afterAttempt),
-          })
-          .pipe(Effect.catchTag("AlreadyExecuted", () => Effect.void));
+        yield* subscriptions.schedule(key, new DunningRetry({ afterAttempt, startedAt }), {
+          at: retryAt,
+          commandId: dunningRetryCommandId(key.id, startedAt, afterAttempt),
+        });
       }
     });
   }),

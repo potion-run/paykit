@@ -65,7 +65,7 @@ const addAddOnWith = Effect.fn("Paykit.AddAddOn.add")(function* (
     });
   }
 
-  const state = yield* subscription.state(Subscription.ref(account));
+  const state = yield* subscription.get(Subscription.ref(account));
 
   if (state._tag !== "Subscribed") return yield* new NotSubscribed({ account });
 

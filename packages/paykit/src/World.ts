@@ -1,4 +1,5 @@
 import * as Domain from "@alchemy.run/domain";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -140,6 +141,9 @@ const buildWorld = <R = never, P = never, B extends PaykitBindings = "tenant">(
         Layer.provide(platform),
         Layer.provideMerge(middleware),
         Layer.provideMerge(catalog),
+        // The kernel draws ids and backfill cursors from SecureRandom; every
+        // host that runs a world has Web Crypto, so the world provides it.
+        Layer.provideMerge(SecureRandom.layerWebCrypto),
       );
 
       const bindings = options.bindings ?? "tenant";

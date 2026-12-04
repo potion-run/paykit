@@ -85,6 +85,7 @@ const fakePolar = () => {
             format: body.format as DistilledPolar.WebhookFormat,
             secret: `whsec_${id}`,
             organization_id: "org_fake",
+            external_id: null,
             events: body.events as Array<DistilledPolar.WebhookEventType>,
             enabled: true,
             uses_standard_webhook_signature: true,

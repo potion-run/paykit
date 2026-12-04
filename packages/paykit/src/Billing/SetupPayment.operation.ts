@@ -27,7 +27,7 @@ export const setupPaymentOperation = Effect.fn("Paykit.SetupPayment")(function* 
   const router = yield* Effect.serviceOption(PaymentsRouter);
 
   return Effect.fn("Paykit.SetupPayment.open")(function* (input: SetupPaymentInput) {
-    const standing = yield* subscription.state(Subscription.ref(input.account));
+    const standing = yield* subscription.get(Subscription.ref(input.account));
 
     const chosen = Option.match(router, {
       onNone: () => null,

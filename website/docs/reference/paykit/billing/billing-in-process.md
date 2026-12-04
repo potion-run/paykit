@@ -3,7 +3,7 @@ title: "BillingInProcess"
 description: "Every paykit binding, implemented in the process that hosts the model."
 ---
 
-> **Source:** [`packages/paykit/src/Billing/BillingInProcess.layer.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Billing/BillingInProcess.layer.ts#L1211)
+> **Source:** [`packages/paykit/src/Billing/BillingInProcess.layer.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Billing/BillingInProcess.layer.ts#L1205)
 > **Kind:** Layer · **Product:** Usage · **Provides:** `Paykit.TrackUsage`
 
 Every paykit binding, implemented in the process that hosts the model.

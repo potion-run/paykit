@@ -338,7 +338,7 @@ it.live("check() refuses at the ceiling while the standing stays good, on every 
       }),
     );
 
-    yield* entitlements.query(ref, { atLeast: receipt });
+    yield* entitlements.get(ref, { atLeast: receipt });
 
     const check = yield* checkBinding(account.id);
     const withinCeiling = yield* check({ featureId: "messages", requiredBalance: 120 });
@@ -359,14 +359,14 @@ it.live("check() refuses at the ceiling while the standing stays good, on every 
     expect(atCeiling.balance.remaining).toBe(-20);
 
     // The three read paths agree, from the row alone.
-    yield* waitForProjection(store, account.id, Option.getOrNull(yield* entitlements.query(ref)));
+    yield* waitForProjection(store, account.id, Option.getOrNull(yield* entitlements.get(ref)));
     const readModel = yield* Effect.provide(checkBinding(account.id), CheckReadModelLayer);
     expect(yield* readModel({ featureId: "messages", requiredBalance: 1 })).toEqual(atCeiling);
 
     const row = yield* waitForProjection(
       store,
       account.id,
-      Option.getOrNull(yield* entitlements.query(ref)),
+      Option.getOrNull(yield* entitlements.get(ref)),
     );
 
     expect(row?.features.messages?.cap).toBe(20);

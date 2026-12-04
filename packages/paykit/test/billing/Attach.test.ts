@@ -94,7 +94,7 @@ const world = Layer.mergeAll(BillingInProcess, catalogLayer(testCatalog), memory
 const stateOf = Effect.gen(function* () {
   const subscription = yield* Subscription;
 
-  return yield* subscription.state(Subscription.ref(account));
+  return yield* subscription.get(Subscription.ref(account));
 });
 
 describe("billing.attach", () => {

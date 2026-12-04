@@ -466,7 +466,7 @@ it.live("check prices a request from the pool, by dimension, on every read path"
       }),
     );
 
-    const view = Option.getOrNull(yield* entitlements.query(ref, { atLeast: receipt }));
+    const view = Option.getOrNull(yield* entitlements.get(ref, { atLeast: receipt }));
     yield* waitForProjection(store, account.id, view);
 
     const track = yield* trackUsageBinding(account.id);
@@ -526,7 +526,7 @@ it.live("check prices a request from the pool, by dimension, on every read path"
     const row = yield* waitForProjection(
       store,
       account.id,
-      Option.getOrNull(yield* entitlements.query(ref)),
+      Option.getOrNull(yield* entitlements.get(ref)),
     );
 
     // The row carries the card and the pool, so the edge prices it the same way.

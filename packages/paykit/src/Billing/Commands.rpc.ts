@@ -279,7 +279,7 @@ export const makeBillingCommands = Effect.gen(function* () {
         ),
       );
 
-      const view = yield* billing.query(ref, { atLeast: receipt });
+      const view = yield* billing.get(ref, { atLeast: receipt });
       const standing = Option.getOrNull(view);
 
       return {
@@ -292,7 +292,7 @@ export const makeBillingCommands = Effect.gen(function* () {
       input: ScheduleTierChangeCommandRequest,
     ) {
       const ref = Subscription.ref(input.target);
-      const state = yield* subscription.state(ref);
+      const state = yield* subscription.get(ref);
 
       const scheduled = scheduleTierChangeInputOf(
         catalog,
@@ -315,7 +315,7 @@ export const makeBillingCommands = Effect.gen(function* () {
         }),
       );
 
-      const view = yield* billing.query(ref, { atLeast: receipt });
+      const view = yield* billing.get(ref, { atLeast: receipt });
 
       return {
         pendingTier: viewTier(Option.getOrNull(view)),
@@ -325,7 +325,7 @@ export const makeBillingCommands = Effect.gen(function* () {
       input: ScheduleCancellationCommandRequest,
     ) {
       const ref = Subscription.ref(input.target);
-      const state = yield* subscription.state(ref);
+      const state = yield* subscription.get(ref);
 
       const fallback =
         input.group === undefined
@@ -354,7 +354,7 @@ export const makeBillingCommands = Effect.gen(function* () {
               ),
             );
 
-      const view = yield* billing.query(ref, { atLeast: receipt });
+      const view = yield* billing.get(ref, { atLeast: receipt });
 
       return {
         cancelAtPeriodEnd: Option.getOrNull(view)?.cancelAtPeriodEnd ?? false,
@@ -378,7 +378,7 @@ export const makeBillingCommands = Effect.gen(function* () {
         ),
       );
 
-      const view = yield* billing.query(ref, { atLeast: receipt });
+      const view = yield* billing.get(ref, { atLeast: receipt });
       const standing = Option.getOrNull(view);
       const billingControls = standing?.billingControls;
 

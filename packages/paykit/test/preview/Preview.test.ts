@@ -88,7 +88,7 @@ it.live("previews a subscribe without recording anything", () =>
     expect(result.events.map((event) => event._tag)).toEqual(["SubscriptionActivated"]);
     // Nothing was written.
     const subscription = yield* Subscription;
-    const state = yield* subscription.state(Subscription.ref(account));
+    const state = yield* subscription.get(Subscription.ref(account));
     expect(state._tag).toBe("Unsubscribed");
   }).pipe(run),
 );
@@ -250,7 +250,7 @@ it.live("previews scheduling a change without recording it", () =>
       result.state._tag === "Subscribed" ? pendingPlanOf(result.state)?.planId : undefined,
     ).toBe("scale");
     // Nothing was written.
-    const state = yield* subscription.state(Subscription.ref(account));
+    const state = yield* subscription.get(Subscription.ref(account));
     expect(state._tag === "Subscribed" ? pendingPlanOf(state) : "missing").toBeUndefined();
   }).pipe(run),
 );
@@ -294,7 +294,7 @@ it.live("previews the withdrawal of a scheduled change", () =>
     if (result._tag !== "accepted") return;
     expect(result.events.map((event) => event._tag)).toEqual(["TierChangeWithdrawn"]);
     // The schedule is still there: a preview does not record.
-    const state = yield* subscription.state(Subscription.ref(account));
+    const state = yield* subscription.get(Subscription.ref(account));
     expect(state._tag === "Subscribed" ? pendingPlanOf(state)?.planId : undefined).toBe("scale");
   }).pipe(run),
 );

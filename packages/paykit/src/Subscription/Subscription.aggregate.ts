@@ -1,11 +1,7 @@
 import * as Domain from "@alchemy.run/domain";
 import * as DateTime from "effect/DateTime";
-import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { type Allowance, isFlagGrant, isQuantityGrant, pricingOf } from "../Allowance.ts";
-import { Actor, mayActOn } from "../Auth/Actor.ts";
-import { Forbidden } from "../Auth/Forbidden.rejection.ts";
-import { Session } from "../Auth/Guards.ts";
 import {
   controlsKey,
   normalizeBillingControls,
@@ -4561,25 +4557,6 @@ export class Subscription extends Domain.Aggregate("Subscription", {
         : { granted: 0, balance: 0 };
     },
     ConsumeCredits: (state) => ({ balance: state._tag === "Subscribed" ? state.credits : 0 }),
-  },
-  // The admin surface reads the aggregate whole. There is no tenant read here:
-  // `Entitlements` is the boundary a customer sees. Guarded all the same, so a
-  // route cannot reach raw state without an actor that may see it.
-  read: {
-    middleware: [Session],
-    rejects: [Forbidden],
-    validate: Effect.fn(function* ({ key }) {
-      const actor = yield* Actor;
-
-      if (!mayActOn(actor, key.id)) {
-        return yield* new Forbidden({
-          account: key.id,
-          actor: actor.id,
-          kind: actor.kind,
-          scope: "account",
-        });
-      }
-    }),
   },
 }) {}
 

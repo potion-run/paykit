@@ -1,5 +1,5 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
-import * as DomainCloudflare from "@alchemy.run/cloudflare/Domain";
+import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare";
 import {
   type ActorValue,
   actorFromHeaders,
@@ -52,7 +52,7 @@ export default class BillingWorker extends Cloudflare.Worker<BillingWorker>()(
             return HttpServerResponse.text("No x-paykit-actor header", { status: 401 });
           }
 
-          const state = yield* subscription.state(Subscription.ref(actor.id));
+          const state = yield* subscription.get(Subscription.ref(actor.id));
 
           if (state._tag !== "Subscribed") {
             const subscribe = yield* subscribeOf(actor.id);

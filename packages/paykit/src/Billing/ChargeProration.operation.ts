@@ -66,7 +66,7 @@ export const chargeProrationOperation = Effect.fn("Paykit.ChargeProration")(func
 
   return Effect.fn("Paykit.ChargeProration.account")(function* (input: ChargeProrationInput) {
     const ref = Subscription.ref(input.account);
-    const state = yield* subscription.state(ref);
+    const state = yield* subscription.get(ref);
 
     if (state._tag !== "Subscribed") {
       return yield* new NoProrationDue({ account: input.account, reason: "none" });

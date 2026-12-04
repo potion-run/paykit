@@ -1,12 +1,8 @@
 import {
   PaymentDeclined,
-  PaymentsStripe,
   type MoneyProvider,
-  type Price,
-  type StripeBindings,
-  type StripeTier,
-  type StripeUsagePrice,
   type PlanKind,
+  type Price,
   type UsageLine,
   unitPriceKey,
 } from "@potion.run/paykit";
@@ -14,6 +10,12 @@ import * as Output from "alchemy/Output";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
+import {
+  PaymentsStripe,
+  type StripeBindings,
+  type StripeTier,
+  type StripeUsagePrice,
+} from "./Payments.ts";
 import { distilledStripeClient } from "./StripeClient.ts";
 import { stripeWebhook } from "./Webhooks.ts";
 

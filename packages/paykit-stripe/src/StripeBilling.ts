@@ -1,5 +1,5 @@
 import type { WebhookEndpoint } from "@alchemy.run/stripe";
-import type { MoneyProvider } from "@potion.run/paykit";
+import type { BillingVendor } from "@potion.run/paykit";
 import * as Output from "alchemy/Output";
 import * as Effect from "effect/Effect";
 import type * as Redacted from "effect/Redacted";
@@ -51,7 +51,7 @@ export interface StripeBillingWebhook {
 }
 
 /** The provider `StripeBilling` returns, with the keys and endpoint it created. */
-export interface StripeBillingProvider extends MoneyProvider<"processor"> {
+export interface StripeBillingProvider extends BillingVendor<"processor"> {
   /** The lookup keys and meter names the deploy created, for a console or a test. */
   readonly sold: SoldPrices;
   /**

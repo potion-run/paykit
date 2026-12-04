@@ -93,7 +93,7 @@ describe("idempotence", () => {
       );
 
       expect(second.version).toBe(first.version);
-      const state = yield* subscription.state(account);
+      const state = yield* subscription.get(account);
       expect(state._tag === "Subscribed" ? state.usage.messages : -1).toBe(10);
     }).pipe(run),
   );
@@ -120,7 +120,7 @@ describe("idempotence", () => {
       const command = new RecordPaymentFailure({ reason: "card_declined", graceUntil });
       yield* subscription.send(account, command, { commandId: "evt_failed_1" });
       yield* subscription.send(account, command, { commandId: "evt_failed_1" });
-      const state = yield* subscription.state(account);
+      const state = yield* subscription.get(account);
       expect(state._tag === "Subscribed" ? state.dunningAttempts : -1).toBe(1);
     }).pipe(run),
   );
@@ -156,7 +156,7 @@ describe("idempotence", () => {
       );
 
       expect(second.version).toBe(first.version);
-      const state = yield* subscription.state(account);
+      const state = yield* subscription.get(account);
       expect(state._tag === "Subscribed" ? state.usage.messages : -1).toBe(7);
     }).pipe(run),
   );
@@ -192,7 +192,7 @@ describe("idempotence", () => {
           }> = [];
 
           for (const [index, plan] of script.steps.entries()) {
-            const state = yield* subscription.state(account);
+            const state = yield* subscription.get(account);
             const command = commandOf(plan, state, start);
             const commandId = `idem-${index}`;
 
@@ -208,14 +208,14 @@ describe("idempotence", () => {
           // a second event. The store dedupes before it decides, so the
           // snapshot and the version must not move.
           for (const entry of accepted) {
-            const before = yield* subscription.state(account);
+            const before = yield* subscription.get(account);
 
             const again = yield* subscription.send(account, entry.command as never, {
               commandId: entry.commandId,
             });
 
             if (again.version !== entry.version) return false;
-            const after = yield* subscription.state(account);
+            const after = yield* subscription.get(account);
 
             if (JSON.stringify(canonical(before)) !== JSON.stringify(canonical(after))) {
               return false;
@@ -357,11 +357,11 @@ describe("idempotence across entity scopes", () => {
       const replayOnce = (plan: EntityCommand, commandId: string) =>
         Effect.gen(function* () {
           const command = entityCommandOf(plan);
-          const before = yield* subscription.state(account);
+          const before = yield* subscription.get(account);
           const first = yield* subscription.send(account, command as never, { commandId });
-          const recorded = yield* subscription.state(account);
+          const recorded = yield* subscription.get(account);
           const again = yield* subscription.send(account, command as never, { commandId });
-          const after = yield* subscription.state(account);
+          const after = yield* subscription.get(account);
 
           // The first send is a real write; the replay is the same receipt.
           expect(JSON.stringify(canonical(recorded))).not.toBe(JSON.stringify(canonical(before)));
@@ -467,13 +467,13 @@ describe("idempotence across entity scopes", () => {
           }
 
           for (const entry of accepted) {
-            const before = yield* subscription.state(account);
+            const before = yield* subscription.get(account);
 
             const again = yield* subscription.send(account, entry.command as never, {
               commandId: entry.commandId,
             });
 
-            const after = yield* subscription.state(account);
+            const after = yield* subscription.get(account);
 
             if (again.version !== entry.version) return false;
 

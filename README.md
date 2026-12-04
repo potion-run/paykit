@@ -93,6 +93,15 @@ sold through a vendor. `PolarBilling` / `StripeBilling` create the product, pric
 price the catalog states, then hand the ids or lookup keys to the Worker through the environment.
 Both tests use a fake vendor client, so neither needs an account.
 
+[`examples/multi`](./examples/multi) runs two providers over one catalog: `Manual` is the fallback
+for an account with no vendor reference, `Polar` the merchant of record for one that bought through
+it, and the account's `refs` decide which one every later purchase resolves. Its test proves both
+paths without an account.
+
+```sh
+pnpm --filter @potion.run/example-multi test
+```
+
 ```sh
 pnpm --filter @potion.run/example-polar test
 pnpm --filter @potion.run/example-stripe test

@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
 import * as Domain from "@alchemy.run/domain";
 import { describe, expect, it } from "@alchemy.run/test";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -36,7 +37,7 @@ const world = Effect.gen(function* () {
   const database = new Database(":memory:");
   const clock = { now: 1_700_000_000_000 };
   const sql = sqliteExecutor(database);
-  yield* sync(sql);
+  yield* sync(sql).pipe(Effect.provide(SecureRandom.layerWebCrypto));
   const log = SqlEventLog(sql, { now: () => clock.now });
 
   const { platform } = SqlPlatform(sql, log, {
@@ -59,6 +60,7 @@ const hosted = (
     Layer.provideMerge(MemoryBillingReadStore),
     Layer.provideMerge(Layer.succeed(Domain.Platform, platform)),
     Layer.provideMerge(Layer.succeed(Actor, system("test"))),
+    Layer.provideMerge(SecureRandom.layerWebCrypto),
   );
 
 /** Drop every consumer row; `billing_event` is untouched. */
@@ -143,7 +145,7 @@ describe("the model hosted on SQL", () => {
         );
 
         const entitlements = yield* Entitlements;
-        yield* entitlements.query(account, { atLeast: receipt });
+        yield* entitlements.get(account, { atLeast: receipt });
       }).pipe(Effect.provide(hosted(platform)));
 
       // The view's snapshot is a row, not a value in memory: a second process
@@ -226,7 +228,7 @@ describe("the model hosted on SQL", () => {
           { commandId: "subscribe-1" } as never,
         );
 
-        yield* entitlements.query(account, { atLeast: receipt });
+        yield* entitlements.get(account, { atLeast: receipt });
 
         const tracked = yield* subscription.send(
           account,
@@ -234,7 +236,7 @@ describe("the model hosted on SQL", () => {
           { commandId: "track-1" } as never,
         );
 
-        yield* entitlements.query(account, { atLeast: tracked });
+        yield* entitlements.get(account, { atLeast: tracked });
       }).pipe(Effect.provide(hosted(platform)));
 
       const row = sql.get<{ state: string }>(
@@ -274,7 +276,7 @@ describe("the model hosted on SQL", () => {
           { commandId: "subscribe-1" } as never,
         );
 
-        yield* entitlements.query(account, { atLeast: subscribed });
+        yield* entitlements.get(account, { atLeast: subscribed });
 
         // 150 deliveries another account committed first: an unfiltered page is
         // entirely theirs, so this account's next commit cannot be found by it.
@@ -289,7 +291,7 @@ describe("the model hosted on SQL", () => {
         // 2 s, not the 10 s consistency timeout: before the fix this fails here,
         // naming the drain instead of waiting out the read.
         return yield* entitlements
-          .query(account, { atLeast: tracked })
+          .get(account, { atLeast: tracked })
           .pipe(Effect.timeout("2 seconds"));
       }).pipe(Effect.provide(hosted(platform)));
 
@@ -321,7 +323,7 @@ describe("the model hosted on SQL", () => {
           { commandId: "subscribe-1" } as never,
         );
 
-        yield* entitlements.query(account, { atLeast: subscribed });
+        yield* entitlements.get(account, { atLeast: subscribed });
 
         const tracked = yield* subscription.send(
           account,
@@ -329,7 +331,7 @@ describe("the model hosted on SQL", () => {
           { commandId: "track-1" } as never,
         );
 
-        yield* entitlements.query(account, { atLeast: tracked });
+        yield* entitlements.get(account, { atLeast: tracked });
       }).pipe(Effect.provide(hosted(platform)));
 
       const before = sql.get<{ version: number | string; state: string }>(
@@ -390,7 +392,7 @@ describe("the model hosted on SQL", () => {
           { commandId: "subscribe-1" } as never,
         );
 
-        yield* entitlements.query(account, { atLeast: receipt });
+        yield* entitlements.get(account, { atLeast: receipt });
 
         const tracked = yield* subscription.send(
           account,
@@ -398,7 +400,7 @@ describe("the model hosted on SQL", () => {
           { commandId: "track-1" } as never,
         );
 
-        yield* entitlements.query(account, { atLeast: tracked });
+        yield* entitlements.get(account, { atLeast: tracked });
       }).pipe(Effect.provide(hosted(platform)));
 
       // A consumer is only a fold, so dropping every consumer row and
@@ -407,7 +409,7 @@ describe("the model hosted on SQL", () => {
 
       const rebuilt = yield* Effect.gen(function* () {
         const entitlements = yield* Entitlements;
-        const view = Option.getOrNull(yield* entitlements.query(account));
+        const view = Option.getOrNull(yield* entitlements.get(account));
         const history = yield* entitlements.history;
         const store = yield* BillingReadStore;
         const row = yield* store.get(account.id);
@@ -454,7 +456,7 @@ describe("the model hosted on SQL", () => {
       // backfill is what forces the catch-up.
       const rebuilt = yield* Effect.gen(function* () {
         const entitlements = yield* Entitlements;
-        const view = Option.getOrNull(yield* entitlements.query(account));
+        const view = Option.getOrNull(yield* entitlements.get(account));
         const store = yield* BillingReadStore;
         const row = yield* store.get(account.id);
 
@@ -490,7 +492,7 @@ describe("the model hosted on SQL", () => {
           { commandId: "subscribe-1" } as never,
         );
 
-        yield* entitlements.query(account, { atLeast: receipt });
+        yield* entitlements.get(account, { atLeast: receipt });
 
         const tracked = yield* subscription.send(
           account,
@@ -498,7 +500,7 @@ describe("the model hosted on SQL", () => {
           { commandId: "track-1" } as never,
         );
 
-        yield* entitlements.query(account, { atLeast: tracked });
+        yield* entitlements.get(account, { atLeast: tracked });
       }).pipe(Effect.provide(hosted(platform)));
 
       // Simulate a crash after the view committed its entry but before its
@@ -541,7 +543,7 @@ describe("the model hosted on SQL", () => {
 
       const row = yield* Effect.gen(function* () {
         // A read drains what the crash left behind before it answers.
-        yield* (yield* Entitlements).query(account);
+        yield* (yield* Entitlements).get(account);
 
         return yield* (yield* BillingReadStore).get(account.id);
       }).pipe(Effect.provide(hosted(platform)));

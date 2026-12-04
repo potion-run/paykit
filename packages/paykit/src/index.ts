@@ -68,6 +68,7 @@ export {
   PlanTrial,
   PlanVersion,
   Price,
+  TierKind,
   TopUpPackId,
   TopUpTerms,
   TopUpThreshold,
@@ -1196,24 +1197,17 @@ export type { MemoryPayments, MemoryUsageReport } from "./PaymentsMemory.ts";
 
 export { PaymentsManual as Manual } from "./PaymentsManual.ts";
 
-export { PaymentsStripe, PaymentsStripe as Stripe } from "./PaymentsStripe.ts";
+// The port's contract as a value, so a vendor package runs the one suite from
+// its own tests.
+export { ConformanceFailed, paymentsConformance } from "./Conformance.ts";
 
-export type {
-  StripeBindings,
-  StripeProps,
-  StripeTier,
-  StripeUsagePrice,
-} from "./PaymentsStripe.ts";
+export type { ConformanceCase } from "./Conformance.ts";
 
 export { encodeVendorPart } from "./VendorId.ts";
 
 export { Outbound, OutboundDeliveryError, OutboundEvents, outboundSignature } from "./Outbound.ts";
 
 export type { OutboundEndpoint, OutboundRequest } from "./Outbound.ts";
-
-export { PaymentsPolar, resolvePolarProductId } from "./PaymentsPolar.ts";
-
-export type { PolarBindings, PolarProductId, PolarProps, PolarTier } from "./PaymentsPolar.ts";
 
 export {
   PaymentCapability,
@@ -1222,8 +1216,11 @@ export {
   Payments,
   PaymentsProvider,
   PaymentsRouter,
+  PROVIDER_CAPABILITY,
   ProviderCapabilityMissing,
   MoneyProviderKind,
+  defineMoneyProvider,
+  normalizeTierPrice,
   paymentsRouter,
   providerFor,
   providerSet,
@@ -1233,10 +1230,17 @@ export {
 export type { ProviderSet } from "./Payments.ts";
 
 export type {
+  BillingVendor,
+  MoneyProviderOptions,
   PaymentError,
+  PaymentOperation,
   PaymentsContext,
   PaymentsService,
   MoneyProvider,
+  NormalizedTierPrice,
+  PricedTier,
+  TierPrice,
+  ProviderOperations,
   ResolvedProvider,
   UnitPriceMap,
 } from "./Payments.ts";

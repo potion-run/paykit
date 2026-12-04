@@ -116,6 +116,8 @@ const vendorProduct = (input: {
   organization_id: "org_fake",
   metadata: input.metadata as DistilledPolar.MetadataOutputType,
   is_deletable: true,
+  catalog_id: null,
+  external_id: null,
   prices: [
     {
       id: `${input.id}_price`,
@@ -237,6 +239,7 @@ const fakePolar = () => {
             format: body.format as DistilledPolar.WebhookFormat,
             secret: `whsec_${id}`,
             organization_id: "org_fake",
+            external_id: null,
             events: body.events as Array<DistilledPolar.WebhookEventType>,
             enabled: true,
             uses_standard_webhook_signature: true,
@@ -332,6 +335,7 @@ const fakePolar = () => {
             // echoed the request would hide a reconcile that never converges.
             aggregation: readBackAggregation(body.aggregation),
             organization_id: "org_fake",
+            external_id: null,
             metadata: (body.metadata ?? {}) as DistilledPolar.MetadataOutputType,
             archived_at: null,
           };

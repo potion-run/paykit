@@ -2,20 +2,24 @@ import * as Stripe from "@alchemy.run/stripe";
 import {
   asPricing,
   encodeVendorPart,
+  normalizeTierPrice,
   soleUnitPriceOf,
   unitsOf,
   type Price,
   type Pricing,
-  type PricingValue,
-  type StripeTier,
   PlanId,
   type PlanKind,
+  type TierPrice,
   type UnitPrice,
 } from "@potion.run/paykit";
+
+export type { TierPrice };
+
 import * as RemovalPolicy from "alchemy/RemovalPolicy";
 import { Stack } from "alchemy/Stack";
 import * as Effect from "effect/Effect";
 import { MeteredPrice, registerMeteredPriceProvider } from "./MeteredPrice.ts";
+import type { StripeTier } from "./Payments.ts";
 
 /**
  * One metered price the catalog states: the billable unit price, the Stripe
@@ -76,39 +80,6 @@ export interface PriceDeclaration {
   /** One recurring price per non-consumable feature, ordered by feature id. */
   readonly seats: ReadonlyArray<SeatPriceDeclaration>;
 }
-
-/** A tier's price, optionally with the kind that says how it is sold and its meters. */
-export type TierPrice =
-  | Price
-  | {
-      readonly price: Price;
-      readonly kind?: PlanKind;
-      /**
-       * One unit price per billable feature. `StripePrices` creates a meter and
-       * a metered price for each; a one-off pack has none, because Stripe does
-       * not attach metered prices to a one-time price.
-       */
-      readonly usage?: Readonly<Record<string, PricingValue>>;
-      /** One recurring per-seat price per non-consumable feature. */
-      readonly seats?: Readonly<Record<string, UnitPrice>>;
-    };
-
-const normalize = (
-  value: TierPrice,
-): {
-  readonly price: Price;
-  readonly kind: PlanKind;
-  readonly usage: Readonly<Record<string, PricingValue>>;
-  readonly seats: Readonly<Record<string, UnitPrice>>;
-} =>
-  "price" in value
-    ? {
-        price: value.price,
-        kind: value.kind ?? "subscription",
-        usage: value.usage ?? {},
-        seats: value.seats ?? {},
-      }
-    : { price: value, kind: "subscription", usage: {}, seats: {} };
 
 export const lookupKeyOf = (stage: string, tier: string): string =>
   `paykit:${encodeVendorPart(stage)}:${encodeVendorPart(tier)}`;
@@ -210,7 +181,7 @@ export const priceDeclarations = (
   Object.entries(tiers)
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([tier, value]) => {
-      const { price, kind, usage, seats } = normalize(value);
+      const { price, kind, usage, seats } = normalizeTierPrice(value);
 
       return {
         tier,
@@ -287,7 +258,7 @@ export const soldTiers = (
 ): Readonly<Record<string, StripeTier>> =>
   Object.fromEntries(
     Object.entries(tiers).map(([tier, value]) => {
-      const { price, usage, seats } = normalize(value);
+      const { price, usage, seats } = normalizeTierPrice(value);
 
       const usagePrices = Object.fromEntries(
         Object.entries(usage).map(([feature, value]) => {

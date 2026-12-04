@@ -1,5 +1,5 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
-import * as DomainCloudflare from "@alchemy.run/cloudflare/Domain";
+import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare";
 import { Paykit } from "@potion.run/paykit";
 import { D1 } from "@potion.run/paykit/Database/D1";
 import * as Clock from "effect/Clock";

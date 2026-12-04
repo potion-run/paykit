@@ -80,7 +80,7 @@ const world = Layer.mergeAll(
 const stateOf = Effect.gen(function* () {
   const subscription = yield* Subscription;
 
-  return (yield* subscription.state(Subscription.ref(account))) as SubscribedState;
+  return (yield* subscription.get(Subscription.ref(account))) as SubscribedState;
 });
 
 describe("multi-plan bindings", () => {

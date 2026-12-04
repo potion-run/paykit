@@ -24,7 +24,7 @@ export const portalOperation = Effect.fn("Paykit.Portal")(function* () {
   const router = yield* Effect.serviceOption(PaymentsRouter);
 
   return Effect.fn("Paykit.Portal.open")(function* (input: PortalInput) {
-    const standing = yield* subscription.state(Subscription.ref(input.account));
+    const standing = yield* subscription.get(Subscription.ref(input.account));
 
     const chosen = Option.match(router, {
       onNone: () => null,

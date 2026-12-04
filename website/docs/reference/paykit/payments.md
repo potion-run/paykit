@@ -1,9 +1,57 @@
 ---
 title: "Payments"
-description: "Exports `providerSet`, `resolveProvider`."
+description: "Exports `normalizeTierPrice`, `defineMoneyProvider`, `providerSet`, `resolveProvider`."
 ---
 
-> **Source:** [`packages/paykit/src/Payments.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Payments.ts#L366)
+> **Source:** [`packages/paykit/src/Payments.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Payments.ts#L497)
+
+## normalizeTierPrice
+
+> **Kind:** Primitive
+
+Read a tier price in either form the deploy accepts. Pure, so a deploy maps
+a price the same way every time.
+
+### Reading a tier's price
+
+```ts
+const pro = normalizeTierPrice({ price: proPrice, usage: { messages: messagePrice } });
+const free = normalizeTierPrice(freePrice);
+
+// `pro.kind` and `free.kind` are both "subscription", and each usage map is
+// present even when the tier states none.
+```
+
+## defineMoneyProvider
+
+> **Kind:** Primitive
+
+Build a `MoneyProvider` from the operations a vendor implements.
+
+The declaration is the implementation: a present operation is a capability
+the provider declares, and an absent one is a typed `ProviderCapabilityMissing`
+rather than a stub that quietly does nothing. The layer, the `PaymentsProvider`
+name and the price maps the deploy compares with the catalog are built here
+once, so a vendor package writes only the calls it makes and a third provider
+does not re-derive what every provider has in common.
+
+### Declaring a provider
+
+```ts
+const acme = defineMoneyProvider({
+  name: "acme",
+  kind: "processor",
+  operations: {
+    createCheckout: ({ account, tier }) => acme.checkout({ account, tier }),
+    refund: ({ chargeId, amount }) => acme.refund({ chargeId, amount }),
+  },
+  tiers: { pro: { price: proPrice } },
+});
+
+// `acme.capabilities` is `new Set(["checkout", "refund"])`, `acme.prices`
+// is `{ pro: proPrice }`, and `Paykit.BillingStack(…, { providers: [acme] })`
+// refuses a catalog that prices any other tier.
+```
 
 ## providerSet
 

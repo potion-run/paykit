@@ -36,12 +36,10 @@ export const PeriodRolloverLive = PeriodRollover.toLayer(
             : undefined;
 
       if (periodEnd === undefined) return;
-      yield* subscriptions
-        .schedule(key, new PeriodEnded({ periodEnd }), {
-          at: periodEnd,
-          commandId: `period-ended:${periodEnd.epochMilliseconds}`,
-        })
-        .pipe(Effect.catchTag("AlreadyExecuted", () => Effect.void));
+      yield* subscriptions.schedule(key, new PeriodEnded({ periodEnd }), {
+        at: periodEnd,
+        commandId: `period-ended:${periodEnd.epochMilliseconds}`,
+      });
     });
   }),
 );

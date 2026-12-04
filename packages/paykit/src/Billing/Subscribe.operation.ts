@@ -174,7 +174,7 @@ export const subscribeOperation = Effect.fn("Paykit.Subscribe")(function* () {
         : { currency: input.currency }),
     };
 
-    const standing = yield* subscription.state(ref);
+    const standing = yield* subscription.get(ref);
 
     // A pack is a purchase on any standing; a plan is not. Refuse before the
     // provider is asked, so a second checkout cannot take money the model will
@@ -216,7 +216,7 @@ export const subscribeOperation = Effect.fn("Paykit.Subscribe")(function* () {
       }
 
       const receipt = yield* asSystem(subscription.send(ref, new SubscribeCommand(terms)));
-      yield* entitlements.query(ref, { atLeast: receipt });
+      yield* entitlements.get(ref, { atLeast: receipt });
 
       return { activated: true } as const satisfies SubscribeResult;
     }

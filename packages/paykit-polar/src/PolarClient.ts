@@ -57,12 +57,14 @@ export const distilledPolarClient = (config: PolarClientConfig): PolarClient => 
   return {
     createCheckoutSession: (request) =>
       Polar.checkoutsCreate({
-        // Polar sells a product, not a mode: a one-off tier is mapped to a
-        // one-time product, so the `kind` only documents the intent here.
-        products: [request.productId],
-        external_customer_id: request.customerExternalId,
-        success_url: request.successUrl,
-        return_url: request.returnUrl,
+        body: {
+          // Polar sells a product, not a mode: a one-off tier is mapped to a
+          // one-time product, so the `kind` only documents the intent here.
+          products: [request.productId],
+          external_customer_id: request.customerExternalId,
+          success_url: request.successUrl,
+          return_url: request.returnUrl,
+        },
       }).pipe(
         Effect.map((checkout) => ({ url: String(checkout.url), reference: checkout.id })),
         Effect.mapError(declined("createCheckoutSession")),

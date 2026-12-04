@@ -25,5 +25,6 @@ Polar for paykit: a merchant of record in one call.
 - [polarProviders](/reference/paykit-polar/polar-providers): Register the Polar provider a stack needs to reconcile PolarPrices.
 - [polarWebhook](/reference/paykit-polar/polar-webhook): Verify and translate one Polar webhook into paykit's provider-neutral event.
 - [Product](/reference/paykit-polar/product): A Polar product that sells one tier at the price the catalog states.
+- [resolvePolarProductId](/reference/paykit-polar/resolve-polar-product-id): Resolve a tier's product handle to the id Polar's API expects.
 - [RetiredProducts](/reference/paykit-polar/retired-products): Archive the Polar products a stage still sells that its catalog no longer declares.
 - [WebhookEndpoint](/reference/paykit-polar/webhook-endpoint): Exports `WebhookEndpoint`, `polarWebhookEndpoint`.

@@ -144,7 +144,7 @@ export const makeAdminChangeTier = Effect.gen(function* () {
     change: (input) =>
       Effect.gen(function* () {
         const ref = Subscription.ref(input.account);
-        const state = yield* subscription.state(ref);
+        const state = yield* subscription.get(ref);
 
         const terms = planTermsOf(
           catalog,

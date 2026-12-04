@@ -386,10 +386,10 @@ describe("customers", () => {
       const track = yield* TrackUsage(account);
       const billing = yield* BillingState;
       const entitlements = yield* Entitlements;
-      const viewOf = () => Effect.map(billing.query(Subscription.ref(account)), Option.getOrNull);
+      const viewOf = () => Effect.map(billing.get(Subscription.ref(account)), Option.getOrNull);
 
       const usedOf = () =>
-        Effect.map(entitlements.query(Subscription.ref(account)), Option.getOrNull);
+        Effect.map(entitlements.get(Subscription.ref(account)), Option.getOrNull);
 
       yield* customers.update({
         billingControls: { usageAlerts: [{ featureId: "requests", at: 2 }] },
@@ -529,7 +529,7 @@ it.live("lists every active plan, not only the base one", () =>
 
     // `Attach` commits the command; the billing view catches up behind it.
     const billing = yield* BillingState;
-    yield* billing.query(Subscription.ref(account)).pipe(
+    yield* billing.get(Subscription.ref(account)).pipe(
       Effect.repeat({
         schedule: Schedule.spaced("10 millis"),
         times: 100,

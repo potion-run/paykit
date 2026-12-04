@@ -64,7 +64,7 @@ function stateOf(id: string) {
   return Effect.gen(function* () {
     const subscription = yield* Subscription;
 
-    return yield* subscription.state(Subscription.ref(id));
+    return yield* subscription.get(Subscription.ref(id));
   });
 }
 
@@ -108,13 +108,13 @@ describe("webhook edge", () => {
         event({ id: "evt_dup", kind: "checkout_completed", tier: "pro" }),
       );
 
-      const before = yield* subscription.state(Subscription.ref(account));
+      const before = yield* subscription.get(Subscription.ref(account));
 
       const second = yield* handleWebhook(
         event({ id: "evt_dup", kind: "checkout_completed", tier: "pro" }),
       );
 
-      const after = yield* subscription.state(Subscription.ref(account));
+      const after = yield* subscription.get(Subscription.ref(account));
       expect(first).toBe("activated");
       expect(second).toBe("ignored");
       expect(after).toEqual(before);
@@ -194,7 +194,7 @@ describe("webhook edge", () => {
       yield* handleWebhook(
         event({ id: "evt_fail", kind: "payment_failed", reason: "card_declined", graceUntil }),
       );
-      const current = yield* subscription.state(Subscription.ref(account));
+      const current = yield* subscription.get(Subscription.ref(account));
       expect(current._tag).toBe("Subscribed");
 
       if (current._tag === "Subscribed") {
@@ -254,7 +254,7 @@ describe("webhook edge", () => {
         event({ id: "evt_checkout_4", kind: "checkout_completed", tier: "pro" }),
       );
       const subscription = yield* Subscription;
-      const before = yield* subscription.state(Subscription.ref(account));
+      const before = yield* subscription.get(Subscription.ref(account));
 
       const action = yield* handleWebhook(
         event({
@@ -266,7 +266,7 @@ describe("webhook edge", () => {
       );
 
       expect(action).toBe("ignored");
-      expect(yield* subscription.state(Subscription.ref(account))).toEqual(before);
+      expect(yield* subscription.get(Subscription.ref(account))).toEqual(before);
     }).pipe(run),
   );
 
@@ -305,7 +305,7 @@ describe("webhook edge", () => {
       yield* handleWebhook(event({ id: "evt_reset_1", kind: "checkout_completed", tier: "pro" }));
       const subscription = yield* Subscription;
       const ref = Subscription.ref(account);
-      const before = yield* subscription.state(ref);
+      const before = yield* subscription.get(ref);
 
       if (before._tag !== "Subscribed") throw new Error("the checkout did not activate");
       yield* subscription
@@ -318,7 +318,7 @@ describe("webhook edge", () => {
       expect(
         yield* handleWebhook(event({ id: "evt_reset_2", kind: "checkout_completed", tier: "pro" })),
       ).toBe("ignored");
-      const after = yield* subscription.state(ref);
+      const after = yield* subscription.get(ref);
 
       if (after._tag !== "Subscribed") throw new Error("the standing disappeared");
       expect(after.usage.messages).toBe(10);

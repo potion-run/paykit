@@ -1,19 +1,23 @@
 import {
   asPricing,
+  normalizeTierPrice,
   soleUnitPriceOf,
   unitsOf,
-  type PolarTier,
   type Price,
   type Pricing,
-  type PricingValue,
   type PlanKind,
+  type TierPrice,
   type UnitPrice,
 } from "@potion.run/paykit";
+
+export type { TierPrice };
+
 import type { Output } from "alchemy/Output";
 import * as RemovalPolicy from "alchemy/RemovalPolicy";
 import { Stack } from "alchemy/Stack";
 import * as Effect from "effect/Effect";
 import { Meter, meterEventNameOf } from "./Meter.ts";
+import type { PolarTier } from "./Payments.ts";
 import { Product, productNameOf, productNamePrefixOf } from "./Product.ts";
 
 export { productNameOf };
@@ -59,38 +63,6 @@ export interface ProductDeclaration {
   readonly seats: ReadonlyArray<{ readonly feature: string; readonly unitPrice: UnitPrice }>;
 }
 
-/** A tier's price, optionally with the kind that says how it is sold and its meters. */
-export type TierPrice =
-  | Price
-  | {
-      readonly price: Price;
-      readonly kind?: PlanKind;
-      /**
-       * One unit price per billable feature. Polar embeds a metered price in
-       * the product, so a change to any unit price is a new product.
-       */
-      readonly usage?: Readonly<Record<string, PricingValue>>;
-      /** One per-seat price per non-consumable feature. */
-      readonly seats?: Readonly<Record<string, UnitPrice>>;
-    };
-
-const normalize = (
-  value: TierPrice,
-): {
-  readonly price: Price;
-  readonly kind: PlanKind;
-  readonly usage: Readonly<Record<string, PricingValue>>;
-  readonly seats: Readonly<Record<string, UnitPrice>>;
-} =>
-  "price" in value
-    ? {
-        price: value.price,
-        kind: value.kind ?? "subscription",
-        usage: value.usage ?? {},
-        seats: value.seats ?? {},
-      }
-    : { price: value, kind: "subscription", usage: {}, seats: {} };
-
 /**
  * Turn the catalog's prices into the declarations `PolarPrices` reconciles.
  * Ordered by tier id and then feature id, so a deploy produces the same
@@ -103,7 +75,7 @@ export const priceDeclarations = (
   Object.entries(tiers)
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([tier, value]) => {
-      const { price, kind, usage, seats } = normalize(value);
+      const { price, kind, usage, seats } = normalizeTierPrice(value);
 
       return {
         tier,
@@ -228,7 +200,7 @@ export const soldTiers = (
 ): Readonly<Record<string, PolarTier>> =>
   Object.fromEntries(
     Object.entries(tiers).map(([tier, value]) => {
-      const { price, kind, usage, seats } = normalize(value);
+      const { price, kind, usage, seats } = normalizeTierPrice(value);
 
       return [
         tier,

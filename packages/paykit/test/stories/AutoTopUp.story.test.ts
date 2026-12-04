@@ -11,14 +11,15 @@ import { planItemsOf, catalog, creditRatesOf, type Catalog } from "../../src/Cat
 import { feature, messages } from "../../src/Feature.ts";
 import { PaykitHandlers, PaykitModel } from "../../src/Paykit.model.ts";
 import {
+  defineMoneyProvider,
   PaymentDeclined,
   Payments,
   paymentsRouter,
   type MoneyProvider,
+  type ProviderOperations,
 } from "../../src/Payments.ts";
 import { PaymentsManual } from "../../src/PaymentsManual.ts";
 import { PaymentsMemory } from "../../src/PaymentsMemory.ts";
-import { PaymentsStripe } from "../../src/PaymentsStripe.ts";
 import {
   AutoTopUpInvalid,
   autoTopUp,
@@ -39,6 +40,10 @@ import { Subscription } from "../../src/Subscription/Subscription.aggregate.ts";
 import { TopUpCooldownCleared } from "../../src/Subscription/TopUpCooldownElapsed.command.ts";
 import { TrackUsage, UsageRecorded } from "../../src/Subscription/TrackUsage.command.ts";
 import { tier } from "../../src/Tier.ts";
+
+/** A processor fixture: the operations a story names, nothing else. */
+const processorWith = (operations: ProviderOperations) =>
+  defineMoneyProvider({ name: "stripe", kind: "processor", operations });
 
 const ai = feature({ id: "ai", name: "AI", creditRates: { default: 1, "gpt-large": 10 } });
 const price = { amount: 1_900, currency: "usd", interval: "month" as const };
@@ -534,13 +539,11 @@ it.effect("falls back to the invoice when the saved method is declined", () => {
     message: "the card was declined",
   });
 
-  const processor = PaymentsStripe({
-    bindings: {
-      createCheckoutSession: () => Effect.succeed({ url: "https://checkout.test" }),
-      createCustomerSession: () => Effect.succeed({ url: "https://portal.test" }),
-      charge: () => Effect.fail(declined),
-      createInvoice: () => Effect.succeed({ invoiceId: "in_fallback" }),
-    },
+  const processor = processorWith({
+    createCheckout: () => Effect.succeed({ url: "https://checkout.test" }),
+    createPortal: () => Effect.succeed({ url: "https://portal.test" }),
+    charge: () => Effect.fail(declined),
+    createInvoice: () => Effect.succeed({ invoiceId: "in_fallback" }),
   });
 
   return storyWith(processor, { pack: "pack" })(
@@ -598,13 +601,11 @@ it.effect(
       message: "the card was declined",
     });
 
-    const processor = PaymentsStripe({
-      bindings: {
-        createCheckoutSession: () => Effect.succeed({ url: "https://checkout.test" }),
-        createCustomerSession: () => Effect.succeed({ url: "https://portal.test" }),
-        charge: () => Effect.fail(declined),
-        createInvoice: () => Effect.fail(declined),
-      },
+    const processor = processorWith({
+      createCheckout: () => Effect.succeed({ url: "https://checkout.test" }),
+      createPortal: () => Effect.succeed({ url: "https://portal.test" }),
+      charge: () => Effect.fail(declined),
+      createInvoice: () => Effect.fail(declined),
     });
 
     return storyWith(processor, { pack: "pack" })(
@@ -751,11 +752,9 @@ it.effect("refuses to grant credits when the provider cannot open an invoice", (
   Effect.gen(function* () {
     // A processor configured only for checkout: no `invoice` capability, so
     // there is no money path for the pack and the policy must not grant it.
-    const checkoutOnly = PaymentsStripe({
-      bindings: {
-        createCheckoutSession: () => Effect.succeed({ url: "https://checkout.test" }),
-        createCustomerSession: () => Effect.succeed({ url: "https://portal.test" }),
-      },
+    const checkoutOnly = processorWith({
+      createCheckout: () => Effect.succeed({ url: "https://checkout.test" }),
+      createPortal: () => Effect.succeed({ url: "https://portal.test" }),
     });
 
     const story = storyWith(checkoutOnly, { pack: "pack" });
@@ -946,17 +945,15 @@ it.effect("retries a refused refill on the tier's budget, and the retry lands", 
   // card that worked. A mutable counter is what makes one story contain both.
   let attempts = 0;
 
-  const processor = PaymentsStripe({
-    bindings: {
-      createCheckoutSession: () => Effect.succeed({ url: "https://checkout.test" }),
-      createCustomerSession: () => Effect.succeed({ url: "https://portal.test" }),
-      charge: () => {
-        attempts += 1;
+  const processor = processorWith({
+    createCheckout: () => Effect.succeed({ url: "https://checkout.test" }),
+    createPortal: () => Effect.succeed({ url: "https://portal.test" }),
+    charge: () => {
+      attempts += 1;
 
-        return attempts === 1 ? Effect.fail(declined) : Effect.succeed({ chargeId: "ch_retry" });
-      },
-      createInvoice: () => Effect.fail(declined),
+      return attempts === 1 ? Effect.fail(declined) : Effect.succeed({ chargeId: "ch_retry" });
     },
+    createInvoice: () => Effect.fail(declined),
   });
 
   return storyWith(processor, { pack: "pack" })(

@@ -3,6 +3,7 @@ import * as Domain from "@alchemy.run/domain";
 import type { Plan as BackfillPlan } from "@alchemy.run/domain/Backfill";
 import { describe, expect, it } from "@alchemy.run/test";
 import * as Cause from "effect/Cause";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -22,7 +23,7 @@ import { SqlAggregateStore } from "../../src/Store/SqlAggregateStore.ts";
 import { SqlEventLog } from "../../src/Store/SqlEventLog.ts";
 import { SqlPlatform } from "../../src/Store/SqlPlatform.ts";
 import { BillingRead, BillingReadLive } from "../../src/Subscription/BillingRead.projection.ts";
-import { Entitlements } from "../../src/Subscription/Entitlements.view.ts";
+import { Entitlements, EntitlementsLive } from "../../src/Subscription/Entitlements.view.ts";
 import { Subscribe } from "../../src/Subscription/Subscribe.command.ts";
 import { Subscription } from "../../src/Subscription/Subscription.aggregate.ts";
 import { TrackUsage } from "../../src/Subscription/TrackUsage.command.ts";
@@ -91,13 +92,17 @@ const hosted = (
     Layer.provideMerge(MemoryBillingReadStore),
     Layer.provideMerge(Layer.succeed(Domain.Platform, platform)),
     Layer.provideMerge(Layer.succeed(Actor, system("test"))),
+    Layer.provideMerge(SecureRandom.layerWebCrypto),
   );
 
 const hostedBackfill = (platform: Domain.Platform["Service"]) =>
-  BackfillModel.layer(BillingReadLive.pipe(Layer.provide(MemoryBillingReadStore))).pipe(
+  BackfillModel.layer(
+    Layer.mergeAll(BillingReadLive.pipe(Layer.provide(MemoryBillingReadStore)), EntitlementsLive),
+  ).pipe(
     Layer.provideMerge(MemoryBillingReadStore),
     Layer.provideMerge(Layer.succeed(Domain.Platform, platform)),
     Layer.provideMerge(Layer.succeed(Actor, system("test"))),
+    Layer.provideMerge(SecureRandom.layerWebCrypto),
   );
 
 /** A durable log on a real SQLite database. */
@@ -244,7 +249,7 @@ describe("the SQL platform", () => {
       const readEvery = Effect.gen(function* () {
         const entitlements = yield* Entitlements;
 
-        for (const id of accounts) yield* entitlements.query(Subscription.ref(id));
+        for (const id of accounts) yield* entitlements.get(Subscription.ref(id));
       });
 
       // Entitlements is lazy here, so each key folds its own instance's
@@ -330,7 +335,7 @@ describe("the SQL platform", () => {
 
       const exit = yield* Effect.exit(
         Effect.gen(function* () {
-          yield* (yield* Entitlements).query(Subscription.ref(accounts[0]));
+          yield* (yield* Entitlements).get(Subscription.ref(accounts[0]));
         }).pipe(Effect.provide(hosted(world.platform))),
       );
 
@@ -414,7 +419,7 @@ describe("the SQL platform", () => {
 
       const exit = yield* Effect.exit(
         Effect.gen(function* () {
-          yield* (yield* Entitlements).query(Subscription.ref(accounts[0]));
+          yield* (yield* Entitlements).get(Subscription.ref(accounts[0]));
         }).pipe(Effect.provide(hosted(platform))),
       );
 

@@ -3,7 +3,7 @@ title: "world"
 description: "One deployment graph, built from the parts a host chooses."
 ---
 
-> **Source:** [`packages/paykit/src/World.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/World.ts#L201)
+> **Source:** [`packages/paykit/src/World.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/World.ts#L205)
 > **Kind:** Primitive
 
 One deployment graph, built from the parts a host chooses.

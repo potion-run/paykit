@@ -1,11 +1,8 @@
 import {
   PaymentDeclined,
-  PaymentsPolar,
-  type PolarBindings,
-  type PolarTier,
   type MoneyProvider,
-  type Price,
   type PlanKind,
+  type Price,
   type UnitPrice,
   type UsageLine,
   unitPriceKey,
@@ -15,6 +12,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
+import { PaymentsPolar, type PolarBindings, type PolarTier } from "./Payments.ts";
 import { distilledPolarClient } from "./PolarClient.ts";
 import { polarWebhook } from "./Webhooks.ts";
 

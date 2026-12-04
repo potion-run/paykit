@@ -54,7 +54,7 @@ const withNoProvider = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<
 const state = Effect.gen(function* () {
   const subscription = yield* Subscription;
 
-  return yield* subscription.state(Subscription.ref(account));
+  return yield* subscription.get(Subscription.ref(account));
 });
 
 describe("Subscribe purchase path", () => {

@@ -280,17 +280,16 @@ export const SqlAggregateStore = (
           return yield* send(bound, id, command, meta, MAX_SEND_ATTEMPTS);
         }).pipe(Effect.orDie)) as AggregateStore["send"],
 
-      schedule: ((id: string, command: unknown, meta: SendMeta, due: Due) =>
+      // `name` is the scheduled command's id on the instance; `meta.commandId`
+      // is this arming's. Re-arming a name replaces its row, pending or already
+      // delivered, which is how a deadline moves without a second cancel.
+      schedule: ((id: string, name: string, command: unknown, meta: SendMeta, due: Due) =>
         Effect.gen(function* () {
-          if ((yield* log.receipt(aggregate, id, meta.commandId)) !== undefined) {
-            return yield* new AlreadyExecuted({ aggregate, id, commandId: meta.commandId });
-          }
-
           const at = "at" in due ? due.at : options.now() + due.afterMillis;
           yield* log.schedule({
             aggregate,
             account: id,
-            commandId: meta.commandId,
+            commandId: name,
             dueAt: at,
             command: JSON.stringify({ command, meta }),
           });

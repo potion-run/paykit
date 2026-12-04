@@ -23,12 +23,10 @@ export const PlanPhaseScheduleLive = PlanPhaseSchedule.toLayer(
     const subscriptions = yield* Subscription;
 
     return Effect.fn("Paykit.PlanPhaseSchedule.react")(function* ({ key, event }) {
-      yield* subscriptions
-        .schedule(key, new ApplyPlanPhase({ planId: event.tier, at: event.at }), {
-          at: event.at,
-          commandId: `plan-phase:${event.tier}:${event.at.epochMilliseconds}`,
-        })
-        .pipe(Effect.catchTag("AlreadyExecuted", () => Effect.void));
+      yield* subscriptions.schedule(key, new ApplyPlanPhase({ planId: event.tier, at: event.at }), {
+        at: event.at,
+        commandId: `plan-phase:${event.tier}:${event.at.epochMilliseconds}`,
+      });
     });
   }),
 );

@@ -234,7 +234,7 @@ it.live("check() answers remaining: null, and the read model keeps it", () =>
       }),
     );
 
-    yield* entitlements.query(Subscription.ref(account.id), { atLeast: receipt });
+    yield* entitlements.get(Subscription.ref(account.id), { atLeast: receipt });
     yield* BillingRead.caughtUp(receipt);
 
     const track = yield* trackUsageBinding(account.id);
@@ -265,7 +265,7 @@ it.live("check() answers remaining: null, and the read model keeps it", () =>
     const row = yield* waitForProjection(
       store,
       account.id,
-      Option.getOrNull(yield* entitlements.query(Subscription.ref(account.id))),
+      Option.getOrNull(yield* entitlements.get(Subscription.ref(account.id))),
     );
 
     // The read-model path and the in-process path agree, as they do for a count.

@@ -66,17 +66,6 @@ it.live("an admin grants credits through the command, then reads Entitlements", 
 
     expect(entitlements?.tier).toBe("free");
     expect(entitlements?.standing).toBe("good");
-
-    // Raw aggregate state is guarded too: an account cannot read another's.
-    const refusedRaw = yield* Effect.exit(
-      admin.Subscription.get(Subscription.ref("acct_someone_else").id, asAdmin),
-    );
-
-    expect(refusedRaw._tag).toBe("Success");
-    const whole = yield* admin.Subscription.get(account.id, asAdmin);
-    expect(whole?._tag).toBe("Subscribed");
-
-    if (whole?._tag === "Subscribed") expect(whole.credits).toBe(250);
   }).pipe(run),
 );
 

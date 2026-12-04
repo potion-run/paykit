@@ -129,7 +129,7 @@ it.live("BillingRead serves a cross-account row after the projection catches up"
     );
 
     // BillingRead consumes Entitlements, so wait for the view before the projection.
-    const view = Option.getOrNull(yield* state.query(ref, { atLeast: receipt }));
+    const view = Option.getOrNull(yield* state.get(ref, { atLeast: receipt }));
     yield* BillingRead.caughtUp(receipt);
     // The row can still trail the progress report under a loaded suite, so wait
     // for it to say what the view says rather than assuming one delivery feeds
@@ -141,7 +141,7 @@ it.live("BillingRead serves a cross-account row after the projection catches up"
       new CreateCustomer({ name: "Ada Lovelace", email: "ada@example.com" }),
     );
 
-    const namedView = Option.getOrNull(yield* state.query(ref, { atLeast: named }));
+    const namedView = Option.getOrNull(yield* state.get(ref, { atLeast: named }));
 
     yield* BillingRead.caughtUp(named);
     yield* waitForProjection(store, "acct_read_live", namedView);

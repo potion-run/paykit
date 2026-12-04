@@ -1,6 +1,4 @@
 import {
-  resolvePolarProductId,
-  type PolarTier,
   type WebhookError,
   type WebhookEvent,
   type WebhookRequest,
@@ -17,6 +15,7 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import { resolvePolarProductId, type PolarTier } from "./Payments.ts";
 
 /** The only errors the webhook translation may return. */
 export type PolarWebhookError = WebhookError;

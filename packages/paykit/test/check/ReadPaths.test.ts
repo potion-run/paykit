@@ -65,7 +65,7 @@ const subscribeFree = Effect.gen(function* () {
   );
 
   const view = Option.getOrNull(
-    yield* entitlements.query(Subscription.ref(account), { atLeast: receipt }),
+    yield* entitlements.get(Subscription.ref(account), { atLeast: receipt }),
   );
 
   yield* BillingRead.caughtUp(receipt);
@@ -105,7 +105,7 @@ describe("Check read paths", () => {
       yield* waitForProjection(
         store,
         account,
-        Option.getOrNull(yield* entitlements.query(Subscription.ref(account))),
+        Option.getOrNull(yield* entitlements.get(Subscription.ref(account))),
       );
       const inProcess = yield* Check(account);
 
@@ -207,7 +207,7 @@ describe("the read model answers what check() answers", () => {
       const entitlements = yield* Entitlements;
       const check = yield* Check(account);
 
-      const view = Option.getOrNull(yield* entitlements.query(Subscription.ref(account)));
+      const view = Option.getOrNull(yield* entitlements.get(Subscription.ref(account)));
       const answered = yield* check({ featureId: "messages", requiredBalance: 1 });
       expect(view?.features.messages?.allowed).toBe(answered.allowed);
       expect(view?.features.messages?.remaining).toBe(answered.balance.remaining);
@@ -216,7 +216,7 @@ describe("the read model answers what check() answers", () => {
       // Spend the whole allowance: the view says no, and so does check().
       const track = yield* TrackUsage(account);
       yield* track({ featureId: "messages", value: 100, idempotencyKey: "read-paths-100" });
-      const empty = Option.getOrNull(yield* entitlements.query(Subscription.ref(account)));
+      const empty = Option.getOrNull(yield* entitlements.get(Subscription.ref(account)));
       expect(empty?.features.messages?.allowed).toBe(false);
       expect(empty?.features.messages?.remaining).toBe(0);
       expect((yield* check({ featureId: "messages", requiredBalance: 1 })).allowed).toBe(false);
@@ -240,13 +240,13 @@ describe("the read model answers what check() answers", () => {
         }),
       );
 
-      yield* entitlements.query(Subscription.ref(account), { atLeast: receipt });
+      yield* entitlements.get(Subscription.ref(account), { atLeast: receipt });
       yield* (yield* TrackUsage(account))({
         featureId: "messages",
         value: 2000,
         idempotencyKey: "read-paths-2000",
       });
-      const view = Option.getOrNull(yield* entitlements.query(Subscription.ref(account)));
+      const view = Option.getOrNull(yield* entitlements.get(Subscription.ref(account)));
       expect(view?.features.messages?.remaining).toBe(0);
       expect(view?.features.messages?.allowed).toBe(true);
       expect((yield* check({ featureId: "messages", requiredBalance: 1 })).allowed).toBe(true);

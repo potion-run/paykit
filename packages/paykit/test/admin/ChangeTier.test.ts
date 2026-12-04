@@ -89,7 +89,7 @@ it.live("quotes a tier change without recording it", () =>
     expect(quote.proration?.due).toBe(8000);
 
     const subscription = yield* Subscription;
-    const state = yield* subscription.state(Subscription.ref(account));
+    const state = yield* subscription.get(Subscription.ref(account));
     expect(state._tag === "Subscribed" ? planIdOf(state) : "").toBe("pro");
   }).pipe(run),
 );
@@ -117,7 +117,7 @@ it.live("applies only the proration the operator confirmed", () =>
     expect(applied.proration?.due).toBe(8000);
 
     const subscription = yield* Subscription;
-    const state = yield* subscription.state(Subscription.ref(account));
+    const state = yield* subscription.get(Subscription.ref(account));
     expect(state._tag === "Subscribed" ? planIdOf(state) : "").toBe("scale");
   }).pipe(run),
 );
@@ -141,7 +141,7 @@ it.live("returns a requote instead of applying a different amount", () =>
     expect(answer.proration?.due).toBe(8000);
 
     const subscription = yield* Subscription;
-    const state = yield* subscription.state(Subscription.ref(account));
+    const state = yield* subscription.get(Subscription.ref(account));
     expect(state._tag === "Subscribed" ? planIdOf(state) : "").toBe("pro");
   }).pipe(run),
 );

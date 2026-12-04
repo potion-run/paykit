@@ -155,7 +155,7 @@ const apiWorld = Layer.mergeAll(
 const stateOf = Effect.gen(function* () {
   const subscription = yield* Subscription;
 
-  return yield* subscription.state(ref);
+  return yield* subscription.get(ref);
 });
 
 const planRowOf = Effect.gen(function* () {
@@ -211,7 +211,7 @@ describe("a custom plan", () => {
       expect(balance.remaining).toBe(40_000);
 
       const entitlements = yield* Entitlements;
-      const view = Option.getOrNull(yield* entitlements.query(ref));
+      const view = Option.getOrNull(yield* entitlements.get(ref));
 
       expect(view?.features.messages?.included).toBe(40_000);
       expect(view?.features.sso?.kind).toBe("flag");

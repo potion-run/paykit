@@ -169,7 +169,7 @@ describe("the provider set a world builds", () => {
         // comes from the router.
         yield* (yield* subscribe(account))({ tier: "pro" });
 
-        const state = yield* (yield* Subscription).state(Subscription.ref(account));
+        const state = yield* (yield* Subscription).get(Subscription.ref(account));
 
         expect(Object.keys(state.refs)).toEqual(["first"]);
       }).pipe(

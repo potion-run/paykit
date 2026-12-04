@@ -540,18 +540,6 @@ export class Entitlements extends Domain.View("Entitlements", {
   version: 1,
   middleware: [Session],
   rejects: [Forbidden],
-  validate: Effect.fn(function* ({ key }) {
-    const actor = yield* Actor;
-
-    if (!mayActOn(actor, key.id)) {
-      return yield* new Forbidden({
-        account: key.id,
-        actor: actor.id,
-        kind: actor.kind,
-        scope: "account",
-      });
-    }
-  }),
   evolve: {
     // An entity is a partition of this read model: its lifecycle is one entry,
     // and its rows are what a scoped `Balance` reads (ADR 0040 §2).
@@ -1827,6 +1815,32 @@ export class Entitlements extends Domain.View("Entitlements", {
       withAccount({ ...view, prorationInvoice: event.invoiceId }, context),
   },
 }) {}
+
+/**
+ * Who may read one account's entitlements: the account itself, or an admin.
+ * The check runs on the view's own Layer, so the engine applies it to every
+ * read of a key.
+ */
+export const EntitlementsLive = Entitlements.toLayer(
+  Effect.succeed(
+    Effect.fn("Entitlements.validate")(function* ({
+      key,
+    }: {
+      readonly key: { readonly id: string };
+    }) {
+      const actor = yield* Actor;
+
+      if (!mayActOn(actor, key.id)) {
+        return yield* new Forbidden({
+          account: key.id,
+          actor: actor.id,
+          kind: actor.kind,
+          scope: "account",
+        });
+      }
+    }),
+  ),
+);
 
 /**
  * Move the shared pool, and with it every credit-priced feature's `remaining`.

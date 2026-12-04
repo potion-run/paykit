@@ -14,6 +14,7 @@ export default defineMeta({
     "polar-providers",
     "polar-webhook",
     "product",
+    "resolve-polar-product-id",
     "retired-products",
     "webhook-endpoint",
   ],

@@ -232,7 +232,7 @@ export const previewOperation = Effect.fn("Paykit.Preview")(function* () {
 
   return Effect.fn("Paykit.Preview.decide")(function* (input: PreviewInput) {
     const now = DateTime.makeUnsafe(yield* Clock.currentTimeMillis);
-    const state = yield* subscription.state(Subscription.ref(input.account));
+    const state = yield* subscription.get(Subscription.ref(input.account));
     const built = commandOf(catalog, input.command, state, now);
 
     if (built === null) {
