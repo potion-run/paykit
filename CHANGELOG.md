@@ -1,3 +1,15 @@
+## v0.3.0
+
+### &nbsp;&nbsp;&nbsp;🚨 Breaking Changes
+
+- **paykit**:
+  - Port to Alchemy 2.0.0-beta.88 &nbsp;-&nbsp; by **nafees nazik** [<samp>(69fd5)</samp>](https://github.com/potion-run/paykit/commit/69fd577)
+  - Declare providers as tags and compose deployments in one layer &nbsp;-&nbsp; by **nafees nazik** [<samp>(90ece)</samp>](https://github.com/potion-run/paykit/commit/90ecea8)
+
+##### &nbsp;&nbsp;&nbsp;&nbsp;[View changes on GitHub](https://github.com/potion-run/paykit/compare/v0.2.0...v0.3.0)
+
+---
+
 ## v0.2.0
 
 ### &nbsp;&nbsp;&nbsp;🚨 Breaking Changes
