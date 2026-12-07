@@ -1,5 +1,6 @@
 import * as Domain from "@alchemy.run/domain";
 import type * as Output from "alchemy/Output";
+import type { RuntimeContext } from "alchemy/RuntimeContext";
 import * as Context from "effect/Context";
 import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -197,35 +198,39 @@ export interface PaymentsService {
     readonly tier: string;
     /** A subscription opens a period; a one-off pack is a single payment. */
     readonly kind: TierKind;
-  }) => Effect.Effect<{ readonly url: string; readonly reference?: string }, PaymentError>;
+  }) => Effect.Effect<
+    { readonly url: string; readonly reference?: string },
+    PaymentError,
+    RuntimeContext
+  >;
   readonly createInvoice: (args: {
     readonly account: string;
     readonly amount: number;
     readonly currency: string;
     /** Stable across retries; a provider that can dedupe must use it. */
     readonly commandId?: string;
-  }) => Effect.Effect<{ readonly invoiceId: string }, PaymentError>;
+  }) => Effect.Effect<{ readonly invoiceId: string }, PaymentError, RuntimeContext>;
   readonly charge: (args: {
     readonly account: string;
     readonly amount: number;
     readonly currency: string;
     /** Stable across retries; a provider that can dedupe must use it. */
     readonly commandId?: string;
-  }) => Effect.Effect<{ readonly chargeId: string }, PaymentError>;
+  }) => Effect.Effect<{ readonly chargeId: string }, PaymentError, RuntimeContext>;
   readonly refund: (args: {
     readonly chargeId: string;
     readonly amount: number;
     /** Stable across retries; a provider that can dedupe must use it. */
     readonly commandId?: string;
-  }) => Effect.Effect<{ readonly refundId: string }, PaymentError>;
+  }) => Effect.Effect<{ readonly refundId: string }, PaymentError, RuntimeContext>;
   readonly createPortal: (args: {
     readonly account: string;
-  }) => Effect.Effect<{ readonly url: string }, PaymentError>;
+  }) => Effect.Effect<{ readonly url: string }, PaymentError, RuntimeContext>;
   readonly setupPayment: (args: {
     readonly account: string;
     /** Stable across retries; a provider that can dedupe must use it. */
     readonly commandId?: string;
-  }) => Effect.Effect<{ readonly url: string }, PaymentError>;
+  }) => Effect.Effect<{ readonly url: string }, PaymentError, RuntimeContext>;
   readonly reportUsage: (args: {
     readonly account: string;
     readonly periodStart: DateTime.Utc;
@@ -233,7 +238,7 @@ export interface PaymentsService {
     /** The billable units, one line per price they were recorded at. */
     readonly lines: ReadonlyArray<UsageLine>;
     readonly commandId: string;
-  }) => Effect.Effect<{}, PaymentError>;
+  }) => Effect.Effect<{}, PaymentError, RuntimeContext>;
   readonly setQuantity: (args: {
     readonly account: string;
     /** The vendor subscription the quantity belongs to. */
@@ -246,7 +251,7 @@ export interface PaymentsService {
     readonly proration: "immediate" | "none";
     /** Stable across retries; a provider that can dedupe must use it. */
     readonly commandId: string;
-  }) => Effect.Effect<{ readonly invoiceId?: string }, PaymentError>;
+  }) => Effect.Effect<{ readonly invoiceId?: string }, PaymentError, RuntimeContext>;
 }
 
 /** The provider behind the `Payments` service: its name and declared ops. */

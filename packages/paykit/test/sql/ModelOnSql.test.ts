@@ -105,8 +105,8 @@ describe("the model hosted on SQL", () => {
       yield* Effect.gen(function* () {
         const subscription = yield* Subscription;
         yield* subscription.send(
-          account,
           new Subscribe({
+            account: account.id,
             credits: 0,
             creditsExpire: "period",
             rates: {},
@@ -133,8 +133,8 @@ describe("the model hosted on SQL", () => {
         const subscription = yield* Subscription;
 
         const receipt = yield* subscription.send(
-          account,
           new Subscribe({
+            account: account.id,
             credits: 0,
             creditsExpire: "period",
             rates: {},
@@ -180,8 +180,8 @@ describe("the model hosted on SQL", () => {
         const subscription = yield* Subscription;
 
         const first = yield* subscription.send(
-          account,
           new Subscribe({
+            account: account.id,
             credits: 0,
             creditsExpire: "period",
             rates: {},
@@ -192,8 +192,8 @@ describe("the model hosted on SQL", () => {
         );
 
         const again = yield* subscription.send(
-          account,
           new Subscribe({
+            account: account.id,
             credits: 0,
             creditsExpire: "period",
             rates: {},
@@ -217,8 +217,8 @@ describe("the model hosted on SQL", () => {
         const entitlements = yield* Entitlements;
 
         const receipt = yield* subscription.send(
-          account,
           new Subscribe({
+            account: account.id,
             credits: 0,
             creditsExpire: "period",
             rates: {},
@@ -231,8 +231,7 @@ describe("the model hosted on SQL", () => {
         yield* entitlements.get(account, { atLeast: receipt });
 
         const tracked = yield* subscription.send(
-          account,
-          new TrackUsage({ feature: "messages", amount: 30 }),
+          new TrackUsage({ account: account.id, feature: "messages", amount: 30 }),
           { commandId: "track-1" } as never,
         );
 
@@ -265,8 +264,8 @@ describe("the model hosted on SQL", () => {
         const entitlements = yield* Entitlements;
 
         const subscribed = yield* subscription.send(
-          account,
           new Subscribe({
+            account: account.id,
             credits: 0,
             creditsExpire: "period",
             rates: {},
@@ -283,8 +282,7 @@ describe("the model hosted on SQL", () => {
         seedForeignBacklog(sql, 150);
 
         const tracked = yield* subscription.send(
-          account,
-          new TrackUsage({ feature: "messages", amount: 5 }),
+          new TrackUsage({ account: account.id, feature: "messages", amount: 5 }),
           { commandId: "track-1" } as never,
         );
 
@@ -312,8 +310,8 @@ describe("the model hosted on SQL", () => {
         const entitlements = yield* Entitlements;
 
         const subscribed = yield* subscription.send(
-          account,
           new Subscribe({
+            account: account.id,
             credits: 0,
             creditsExpire: "period",
             rates: {},
@@ -326,8 +324,7 @@ describe("the model hosted on SQL", () => {
         yield* entitlements.get(account, { atLeast: subscribed });
 
         const tracked = yield* subscription.send(
-          account,
-          new TrackUsage({ feature: "messages", amount: 10 }),
+          new TrackUsage({ account: account.id, feature: "messages", amount: 10 }),
           { commandId: "track-1" } as never,
         );
 
@@ -381,8 +378,8 @@ describe("the model hosted on SQL", () => {
         const entitlements = yield* Entitlements;
 
         const receipt = yield* subscription.send(
-          account,
           new Subscribe({
+            account: account.id,
             credits: 0,
             creditsExpire: "period",
             rates: {},
@@ -395,8 +392,7 @@ describe("the model hosted on SQL", () => {
         yield* entitlements.get(account, { atLeast: receipt });
 
         const tracked = yield* subscription.send(
-          account,
-          new TrackUsage({ feature: "messages", amount: 12 }),
+          new TrackUsage({ account: account.id, feature: "messages", amount: 12 }),
           { commandId: "track-1" } as never,
         );
 
@@ -434,8 +430,8 @@ describe("the model hosted on SQL", () => {
       yield* Effect.gen(function* () {
         const subscription = yield* Subscription;
         yield* subscription.send(
-          account,
           new Subscribe({
+            account: account.id,
             credits: 0,
             creditsExpire: "period",
             rates: {},
@@ -444,9 +440,12 @@ describe("the model hosted on SQL", () => {
           }),
           { commandId: "subscribe-1" } as never,
         );
-        yield* subscription.send(account, new TrackUsage({ feature: "messages", amount: 7 }), {
-          commandId: "track-1",
-        } as never);
+        yield* subscription.send(
+          new TrackUsage({ account: account.id, feature: "messages", amount: 7 }),
+          {
+            commandId: "track-1",
+          } as never,
+        );
       }).pipe(Effect.provide(hosted(platform)));
 
       wipeConsumers(sql);
@@ -481,8 +480,8 @@ describe("the model hosted on SQL", () => {
         const entitlements = yield* Entitlements;
 
         const receipt = yield* subscription.send(
-          account,
           new Subscribe({
+            account: account.id,
             credits: 0,
             creditsExpire: "period",
             rates: {},
@@ -495,8 +494,7 @@ describe("the model hosted on SQL", () => {
         yield* entitlements.get(account, { atLeast: receipt });
 
         const tracked = yield* subscription.send(
-          account,
-          new TrackUsage({ feature: "messages", amount: 12 }),
+          new TrackUsage({ account: account.id, feature: "messages", amount: 12 }),
           { commandId: "track-1" } as never,
         );
 

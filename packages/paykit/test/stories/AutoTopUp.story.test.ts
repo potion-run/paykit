@@ -112,8 +112,8 @@ const subscribed = [
   Story.provide(Actor, system("test")),
   Story.clock(start),
   Story.when(
-    account,
     new Subscribe({
+      account: account.id,
       tier: "plan",
       allowances: terms,
       price,
@@ -150,8 +150,8 @@ const subscribedPlain = [
   Story.provide(Actor, system("test")),
   Story.clock(start),
   Story.when(
-    account,
     new Subscribe({
+      account: account.id,
       tier: "plain",
       allowances: plainTerms,
       price,
@@ -184,8 +184,8 @@ const subscribedRetrying = [
   Story.provide(Actor, system("test")),
   Story.clock(start),
   Story.when(
-    account,
     new Subscribe({
+      account: account.id,
       tier: "retrying",
       allowances: retryingTerms,
       price,
@@ -247,7 +247,7 @@ it.effect("buys the pack when a spend takes the pool across the threshold", () =
   return storyWith(PaymentsMemory(), { pack: "pack" })(
     ...subscribed,
     // 2,000 credits spend down to 500: from above the threshold to below it.
-    Story.when(account, new TrackUsage({ feature: "ai", amount: 1_500 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "ai", amount: 1_500 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -292,7 +292,7 @@ it.effect("buys once per crossing, not once per spend below the threshold", () =
   return storyWith(PaymentsMemory(), { pack: "pack_small" })(
     ...subscribed,
     // 2,000 -> 900 crosses the line once.
-    Story.when(account, new TrackUsage({ feature: "ai", amount: 1_100 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "ai", amount: 1_100 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -325,7 +325,7 @@ it.effect("buys once per crossing, not once per spend below the threshold", () =
         prepaidAfter: 100,
       }),
     ),
-    Story.when(account, new TrackUsage({ feature: "ai", amount: 100 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "ai", amount: 100 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -351,7 +351,7 @@ it.effect("defers a crossing inside the cooldown, then buys when the deadline cl
     ...subscribed,
     // 2,000 -> 500 crosses the line and buys a pack, which opens a 30-minute
     // cooldown recorded on the event that bought it.
-    Story.when(account, new TrackUsage({ feature: "ai", amount: 1_500 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "ai", amount: 1_500 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -389,7 +389,7 @@ it.effect("defers a crossing inside the cooldown, then buys when the deadline cl
     // A second crossing inside the window is deferred: the pool is spent down
     // again and nothing is invoiced, because the pack is not the only bound.
     Story.clock(laterTen),
-    Story.when(account, new TrackUsage({ feature: "ai", amount: 5_000 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "ai", amount: 5_000 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -434,7 +434,7 @@ it.effect("defers a crossing inside the cooldown, then buys when the deadline cl
 it.effect("buys nothing when the pool recovered before the cooldown ended", () =>
   storyWith(PaymentsMemory(), { pack: "pack", cooldown: halfHour })(
     ...subscribed,
-    Story.when(account, new TrackUsage({ feature: "ai", amount: 1_500 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "ai", amount: 1_500 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -469,7 +469,7 @@ it.effect("buys nothing when the pool recovered before the cooldown ended", () =
     // A crossing inside the window, then a grant that lifts the pool back over
     // the line before the deadline: the deferred refill is no longer needed.
     Story.clock(laterTen),
-    Story.when(account, new TrackUsage({ feature: "ai", amount: 5_000 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "ai", amount: 5_000 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -481,7 +481,7 @@ it.effect("buys nothing when the pool recovered before the cooldown ended", () =
         remainingAfter: 500,
       }),
     ),
-    Story.when(account, new GrantCredits({ amount: 1_000 })),
+    Story.when(new GrantCredits({ account: account.id, amount: 1_000 })),
     Story.then(account, new CreditsGranted({ amount: 1_000, balanceAfter: 1_500 })),
     Story.clock(cooldownEnds),
     Story.then(account, new TopUpCooldownCleared()),
@@ -495,7 +495,7 @@ it.effect("invoices the pack when the provider has no saved method to charge", (
   // `charge`, so the crossing takes the invoice path and nothing changes.
   storyWith(PaymentsManual(), { pack: "pack" })(
     ...subscribed,
-    Story.when(account, new TrackUsage({ feature: "ai", amount: 1_500 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "ai", amount: 1_500 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -548,7 +548,7 @@ it.effect("falls back to the invoice when the saved method is declined", () => {
 
   return storyWith(processor, { pack: "pack" })(
     ...subscribed,
-    Story.when(account, new TrackUsage({ feature: "ai", amount: 1_500 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "ai", amount: 1_500 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -610,7 +610,7 @@ it.effect(
 
     return storyWith(processor, { pack: "pack" })(
       ...subscribed,
-      Story.when(account, new TrackUsage({ feature: "ai", amount: 1_500 })),
+      Story.when(new TrackUsage({ account: account.id, feature: "ai", amount: 1_500 })),
       Story.then(
         account,
         new UsageRecorded({
@@ -669,7 +669,7 @@ it.effect("does nothing for a tier that states no top-up line", () =>
   // to refill: the line is the tier's, not the deployment's.
   storyWith(PaymentsMemory(), { pack: "pack" })(
     ...subscribedPlain,
-    Story.when(account, new TrackUsage({ feature: "ai", amount: 1_500 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "ai", amount: 1_500 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -692,8 +692,8 @@ it.effect("does nothing for a pool with no standing to read a line from", () =>
     Story.provide(Actor, system("test")),
     Story.clock(start),
     Story.when(
-      account,
       new PurchaseCredits({
+        account: account.id,
         tier: "pack",
         amount: 5_000,
         price: pack.price!,
@@ -711,7 +711,7 @@ it.effect("does nothing for a pool with no standing to read a line from", () =>
         prepaidAfter: 5_000,
       }),
     ),
-    Story.when(account, new TrackUsage({ feature: "ai", amount: 4_600 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "ai", amount: 4_600 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -732,7 +732,7 @@ it.effect("does nothing when the deployment never opted in", () => {
 
   return story(
     ...subscribed,
-    Story.when(account, new TrackUsage({ feature: "ai", amount: 1_500 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "ai", amount: 1_500 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -763,7 +763,7 @@ it.effect("refuses to grant credits when the provider cannot open an invoice", (
     // never recorded, because the invoice that would price it cannot be opened.
     const reason = yield* story(
       ...subscribed,
-      Story.when(account, new TrackUsage({ feature: "ai", amount: 1_500 })),
+      Story.when(new TrackUsage({ account: account.id, feature: "ai", amount: 1_500 })),
       Story.then(
         account,
         new UsageRecorded({
@@ -841,8 +841,8 @@ const subscribedPicky = [
   Story.provide(Actor, system("test")),
   Story.clock(start),
   Story.when(
-    account,
     new Subscribe({
+      account: account.id,
       tier: "picky",
       allowances: pickyTerms,
       price,
@@ -893,7 +893,7 @@ it.effect("buys the pack and honours the bound the tier states, not the deployme
     ),
   })(
     ...subscribedPicky,
-    Story.when(account, new TrackUsage({ feature: "ai", amount: 1_500 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "ai", amount: 1_500 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -958,7 +958,7 @@ it.effect("retries a refused refill on the tier's budget, and the retry lands", 
 
   return storyWith(processor, { pack: "pack" })(
     ...subscribedRetrying,
-    Story.when(account, new TrackUsage({ feature: "ai", amount: 1_500 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "ai", amount: 1_500 })),
     Story.then(
       account,
       new UsageRecorded({

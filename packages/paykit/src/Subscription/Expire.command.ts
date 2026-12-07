@@ -11,7 +11,9 @@ export class SubscriptionExpired extends Domain.Event("SubscriptionExpired", {
 
 /** End a standing that is in grace. From expired it is a no-op. */
 export class Expire extends Domain.Command("Expire", {
-  target: AccountId,
+  input: {
+    account: AccountId,
+  },
   events: [SubscriptionExpired],
   rejects: [NotInGrace],
   middleware: [Admin],

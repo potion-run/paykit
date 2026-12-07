@@ -1,6 +1,8 @@
+import type { RuntimeContext } from "alchemy/RuntimeContext";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import { atModel } from "./HostRuntime.ts";
 import {
   Payments,
   type MoneyProvider,
@@ -101,7 +103,7 @@ const declared = <A>(options: {
   /** The port operation a refusal must name. */
   readonly operation: PaymentOperation;
   /** The call to make, with the provider's services in hand. */
-  readonly run: (payments: PaymentsService) => Effect.Effect<A, PaymentError>;
+  readonly run: (payments: PaymentsService) => Effect.Effect<A, PaymentError, RuntimeContext>;
   /** Whether an answer is a real one, not an empty string or a zero id. */
   readonly accepts: (value: A) => boolean;
 }): ConformanceCase => ({
@@ -110,7 +112,9 @@ const declared = <A>(options: {
     const expect = expects(options.provider, options.name);
 
     const result = yield* answer(
-      Effect.flatMap(Payments, options.run).pipe(Effect.provide(options.provider.payments)),
+      atModel(
+        Effect.flatMap(Payments, options.run).pipe(Effect.provide(options.provider.payments)),
+      ),
     );
 
     if (!options.provider.capabilities.has(options.capability)) {
@@ -220,8 +224,8 @@ export const paymentsConformance = (provider: MoneyProvider): ReadonlyArray<Conf
           commandId: "conformance:invoice",
         } as const;
 
-        const first = yield* conforms(provider, name)(payments.createInvoice(request));
-        const second = yield* conforms(provider, name)(payments.createInvoice(request));
+        const first = yield* conforms(provider, name)(atModel(payments.createInvoice(request)));
+        const second = yield* conforms(provider, name)(atModel(payments.createInvoice(request)));
 
         yield* expect(
           second.invoiceId === first.invoiceId,
@@ -254,8 +258,8 @@ export const paymentsConformance = (provider: MoneyProvider): ReadonlyArray<Conf
           commandId: "conformance:charge",
         } as const;
 
-        const first = yield* conforms(provider, name)(payments.charge(request));
-        const second = yield* conforms(provider, name)(payments.charge(request));
+        const first = yield* conforms(provider, name)(atModel(payments.charge(request)));
+        const second = yield* conforms(provider, name)(atModel(payments.charge(request)));
 
         yield* expect(
           second.chargeId === first.chargeId,

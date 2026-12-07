@@ -57,8 +57,8 @@ export class CreditsPurchased extends Domain.Event("CreditsPurchased", {
  * started is the same record as one a buyer completed.
  */
 export class PurchaseCredits extends Domain.Command("PurchaseCredits", {
-  target: AccountId,
   input: {
+    account: AccountId,
     /** The one-off tier being paid for, kept as evidence in the log. */
     tier: Schema.String,
     /** Credits to grant: the catalog's `credits` for that tier. */

@@ -42,7 +42,7 @@ it.effect(
     return story(
       Story.provide(Actor, system("test")),
       Story.clock(start),
-      Story.when(account, new Subscribe(input)),
+      Story.when(new Subscribe({ ...input, account: account.id })),
       Story.then(
         account,
         new SubscriptionActivated({

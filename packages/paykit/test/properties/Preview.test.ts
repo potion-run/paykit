@@ -23,6 +23,7 @@ import {
   start,
   testCatalog,
   TierName,
+  propertyAccount,
 } from "./Arbitraries.ts";
 
 const World = bindingsWorld({
@@ -51,7 +52,7 @@ describe("preview", () => {
           const terms = planTermsOf(testCatalog, startTier);
 
           if (terms === null) return false;
-          yield* subscription.send(ref, new Subscribe({ tier: startTier, ...terms }));
+          yield* subscription.send(new Subscribe({ account: ref.id, tier: startTier, ...terms }));
           const state = yield* subscription.get(ref);
 
           if (state._tag !== "Subscribed") return false;
@@ -63,12 +64,14 @@ describe("preview", () => {
 
           const pureCommand =
             kind === "cancel"
-              ? new ScheduleCancellation()
+              ? new ScheduleCancellation({ account: propertyAccount })
               : kind === "subscribe"
                 ? (() => {
                     const next = planTermsOf(testCatalog, nextTier);
 
-                    return next === null ? null : new Subscribe({ tier: nextTier, ...next });
+                    return next === null
+                      ? null
+                      : new Subscribe({ account: propertyAccount, tier: nextTier, ...next });
                   })()
                 : commandOf({ _tag: "ChangeTier", tier: nextTier }, state, now);
 

@@ -76,8 +76,8 @@ const subscribed = (tierId: string) => {
     Story.provide(Actor, system("test")),
     Story.clock(start),
     Story.when(
-      account,
       new Subscribe({
+        account: account.id,
         tier: tierId,
         allowances,
         price,
@@ -155,7 +155,7 @@ it.effect("bills up to the ceiling and refuses the unit past it", () =>
   story(
     ...subscribed("capped"),
     // One unit below the ceiling.
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 119 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 119 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -168,7 +168,7 @@ it.effect("bills up to the ceiling and refuses the unit past it", () =>
       }),
     ),
     // The unit that reaches it is still billed.
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 1 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 1 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -181,7 +181,7 @@ it.effect("bills up to the ceiling and refuses the unit past it", () =>
       }),
     ),
     // One more would pass `included + cap`.
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 1 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 1 })),
     Story.rejected(
       new SpendCapExceeded({ feature: "messages", cap: 20, used: 120, reserved: 0, requested: 1 }),
     ),
@@ -194,7 +194,7 @@ it.effect("bills up to the ceiling and refuses the unit past it", () =>
 it.effect("counts a hold against the ceiling", () =>
   story(
     ...subscribed("capped"),
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 100 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 100 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -207,7 +207,9 @@ it.effect("counts a hold against the ceiling", () =>
       }),
     ),
     // 20 units of headroom: the hold takes them all.
-    Story.when(account, new Hold({ holdId: "hold_cap", feature: "messages", amount: 20 })),
+    Story.when(
+      new Hold({ account: account.id, holdId: "hold_cap", feature: "messages", amount: 20 }),
+    ),
     Story.then(
       account,
       new UsageReserved({
@@ -222,12 +224,14 @@ it.effect("counts a hold against the ceiling", () =>
       }),
     ),
     // A hold is a promise to bill, so the tracked unit beside it is refused.
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 1 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 1 })),
     Story.rejected(
       new SpendCapExceeded({ feature: "messages", cap: 20, used: 100, reserved: 20, requested: 1 }),
     ),
     // And so is a hold past the ceiling.
-    Story.when(account, new Hold({ holdId: "hold_over", feature: "messages", amount: 1 })),
+    Story.when(
+      new Hold({ account: account.id, holdId: "hold_over", feature: "messages", amount: 1 }),
+    ),
     Story.rejected(
       new SpendCapExceeded({ feature: "messages", cap: 20, used: 100, reserved: 20, requested: 1 }),
     ),
@@ -237,7 +241,7 @@ it.effect("counts a hold against the ceiling", () =>
 it.effect("a period close frees the headroom again", () =>
   story(
     ...subscribed("capped"),
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 120 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 120 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -265,7 +269,7 @@ it.effect("a period close frees the headroom again", () =>
       new CreditsExpired({ amount: 0, balanceAfter: 0 }),
     ),
     // `used` reset, so the ceiling is 120 units away again.
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 120 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 120 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -283,7 +287,7 @@ it.effect("a period close frees the headroom again", () =>
 it.effect("an uncapped billed allowance is unchanged", () =>
   story(
     ...subscribed("open"),
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 500 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 500 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -327,8 +331,8 @@ it.live("check() refuses at the ceiling while the standing stays good, on every 
     const ref = Subscription.ref(account.id);
 
     const receipt = yield* subscription.send(
-      ref,
       new Subscribe({
+        account: ref.id,
         tier: "capped",
         allowances: planItemsOf(testCatalog, "capped")!,
         price,

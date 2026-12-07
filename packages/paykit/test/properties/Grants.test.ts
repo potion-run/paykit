@@ -16,7 +16,14 @@ import { Subscribe } from "../../src/Subscription/Subscribe.command.ts";
 import { grantTotalOf, grantsOf } from "../../src/Subscription/Subscription.state.ts";
 import { TrackUsage } from "../../src/Subscription/TrackUsage.command.ts";
 import { tier } from "../../src/Tier.ts";
-import { decideAt, evolveAt, isAccepted, start, subscribedIn } from "./Arbitraries.ts";
+import {
+  decideAt,
+  evolveAt,
+  isAccepted,
+  start,
+  subscribedIn,
+  propertyAccount,
+} from "./Arbitraries.ts";
 
 const ai = feature({ id: "ai", name: "AI", creditRates: { default: 1 } });
 const seats = feature({ id: "seats", name: "Seats", kind: "non_consumable" });
@@ -59,7 +66,7 @@ describe("standalone grants", () => {
 
     const granted = decideAt(
       opened,
-      new GrantBalance({ feature: "messages", granted: 5 }),
+      new GrantBalance({ account: propertyAccount, feature: "messages", granted: 5 }),
       start,
       "grant:1",
     );
@@ -84,7 +91,7 @@ describe("standalone grants", () => {
     // Twelve units: ten from the plan, then two from the grant.
     const spend = decideAt(
       afterGrant,
-      new TrackUsage({ feature: "messages", amount: 12 }),
+      new TrackUsage({ account: propertyAccount, feature: "messages", amount: 12 }),
       start,
       "use",
     );
@@ -113,7 +120,7 @@ describe("standalone grants", () => {
 
     const granted = decideAt(
       opened,
-      new GrantBalance({ feature: "messages", granted: 5 }),
+      new GrantBalance({ account: propertyAccount, feature: "messages", granted: 5 }),
       start,
       "grant:1",
     );
@@ -125,7 +132,7 @@ describe("standalone grants", () => {
 
     const closed = decideAt(
       withGrantValue,
-      new ClosePeriod({ periodEnd: withGrantValue.period.end }),
+      new ClosePeriod({ account: propertyAccount, periodEnd: withGrantValue.period.end }),
       withGrantValue.period.end,
       "close",
     );
@@ -153,7 +160,7 @@ describe("standalone grants", () => {
 
     const changed = decideAt(
       afterClose,
-      new ChangeTier({ tier: "pro", ...terms }),
+      new ChangeTier({ account: propertyAccount, tier: "pro", ...terms }),
       afterClose.period.start,
       "change",
     );
@@ -175,7 +182,7 @@ describe("standalone grants", () => {
 
     const granted = decideAt(
       opened,
-      new GrantBalance({ feature: "messages", granted: 5 }),
+      new GrantBalance({ account: propertyAccount, feature: "messages", granted: 5 }),
       start,
       "grant:1",
     );
@@ -185,7 +192,12 @@ describe("standalone grants", () => {
 
     if (withGrantValue._tag !== "Subscribed") throw new Error("expected a standing");
 
-    const canceled = decideAt(withGrantValue, new CancelImmediately({}), start, "cancel");
+    const canceled = decideAt(
+      withGrantValue,
+      new CancelImmediately({ account: propertyAccount }),
+      start,
+      "cancel",
+    );
 
     expect(isAccepted(canceled)).toBe(true);
 
@@ -203,7 +215,7 @@ describe("standalone grants", () => {
 
     const reactivated = decideAt(
       afterCancel,
-      new Subscribe({ tier: "free", ...terms }),
+      new Subscribe({ account: propertyAccount, tier: "free", ...terms }),
       start,
       "reactivate",
     );
@@ -225,7 +237,7 @@ describe("standalone grants", () => {
 
     const granted = decideAt(
       opened,
-      new GrantBalance({ feature: "messages", granted: 5 }),
+      new GrantBalance({ account: propertyAccount, feature: "messages", granted: 5 }),
       start,
       "grant:1",
     );
@@ -238,6 +250,7 @@ describe("standalone grants", () => {
     const held = decideAt(
       state,
       new Hold({
+        account: propertyAccount,
         holdId: "hold_1",
         feature: "messages",
         amount: 12,
@@ -267,7 +280,7 @@ describe("standalone grants", () => {
     // Ten ran, two return. The plan paid for the ten; the grant comes back.
     const settled = decideAt(
       afterHold,
-      new SettleHold({ holdId: "hold_1", amount: 10 }),
+      new SettleHold({ account: propertyAccount, holdId: "hold_1", amount: 10 }),
       start,
       "settle",
     );
@@ -289,7 +302,7 @@ describe("standalone grants", () => {
 
     const granted = decideAt(
       opened,
-      new GrantBalance({ feature: "messages", granted: 5 }),
+      new GrantBalance({ account: propertyAccount, feature: "messages", granted: 5 }),
       start,
       "grant:1",
     );
@@ -302,6 +315,7 @@ describe("standalone grants", () => {
     const held = decideAt(
       state,
       new Hold({
+        account: propertyAccount,
         holdId: "hold_1",
         feature: "messages",
         amount: 12,
@@ -316,7 +330,12 @@ describe("standalone grants", () => {
 
     if (afterHold._tag !== "Subscribed") throw new Error("expected a standing");
 
-    const released = decideAt(afterHold, new ReleaseHold({ holdId: "hold_1" }), start, "release");
+    const released = decideAt(
+      afterHold,
+      new ReleaseHold({ account: propertyAccount, holdId: "hold_1" }),
+      start,
+      "release",
+    );
 
     expect(isAccepted(released)).toBe(true);
 
@@ -336,7 +355,7 @@ describe("standalone grants", () => {
 
     const granted = decideAt(
       opened,
-      new GrantBalance({ feature: "extra", granted: 5 }),
+      new GrantBalance({ account: propertyAccount, feature: "extra", granted: 5 }),
       start,
       "grant:extra",
     );
@@ -354,7 +373,7 @@ describe("standalone grants", () => {
 
     const spend = decideAt(
       state,
-      new TrackUsage({ feature: "extra", amount: 2 }),
+      new TrackUsage({ account: propertyAccount, feature: "extra", amount: 2 }),
       start,
       "use:extra",
     );
@@ -374,7 +393,7 @@ describe("standalone grants", () => {
     // keeps the source and its remaining units.
     const closed = decideAt(
       afterSpend,
-      new ClosePeriod({ periodEnd: afterSpend.period.end }),
+      new ClosePeriod({ account: propertyAccount, periodEnd: afterSpend.period.end }),
       afterSpend.period.end,
       "close:extra",
     );
@@ -397,7 +416,7 @@ describe("standalone grants", () => {
 
     const changed = decideAt(
       afterClose,
-      new ChangeTier({ tier: "pro", ...terms }),
+      new ChangeTier({ account: propertyAccount, tier: "pro", ...terms }),
       afterClose.period.start,
       "change:extra",
     );
@@ -420,6 +439,7 @@ describe("standalone grants", () => {
     const expiring = decideAt(
       opened,
       new GrantBalance({
+        account: propertyAccount,
         feature: "messages",
         granted: 5,
         expiresAt: DateTime.add(start, { days: 1 }),
@@ -435,7 +455,7 @@ describe("standalone grants", () => {
 
     const expired = decideAt(
       state,
-      new ExpireGrant({ feature: "messages", grantId: "grant:expiring" }),
+      new ExpireGrant({ account: propertyAccount, feature: "messages", grantId: "grant:expiring" }),
       DateTime.add(start, { days: 2 }),
       "expire",
     );
@@ -461,16 +481,44 @@ describe("standalone grants", () => {
     const opened = subscribedIn(grantCatalog, "free");
 
     expect(
-      tagOf(decideAt(opened, new GrantBalance({ feature: "ai", granted: 1 }), start, "credit")),
+      tagOf(
+        decideAt(
+          opened,
+          new GrantBalance({ account: propertyAccount, feature: "ai", granted: 1 }),
+          start,
+          "credit",
+        ),
+      ),
     ).toBe("FeaturePricedInCredits");
     expect(
-      tagOf(decideAt(opened, new GrantBalance({ feature: "seats", granted: 1 }), start, "seat")),
+      tagOf(
+        decideAt(
+          opened,
+          new GrantBalance({ account: propertyAccount, feature: "seats", granted: 1 }),
+          start,
+          "seat",
+        ),
+      ),
     ).toBe("FeatureNotConsumable");
     expect(
-      tagOf(decideAt(opened, new GrantBalance({ feature: "sso", granted: 1 }), start, "flag")),
+      tagOf(
+        decideAt(
+          opened,
+          new GrantBalance({ account: propertyAccount, feature: "sso", granted: 1 }),
+          start,
+          "flag",
+        ),
+      ),
     ).toBe("FeatureNotMetered");
     expect(
-      tagOf(decideAt(opened, new GrantBalance({ feature: "unlimited", granted: 1 }), start, "inf")),
+      tagOf(
+        decideAt(
+          opened,
+          new GrantBalance({ account: propertyAccount, feature: "unlimited", granted: 1 }),
+          start,
+          "inf",
+        ),
+      ),
     ).toBe("FeatureNotCounted");
   });
 });

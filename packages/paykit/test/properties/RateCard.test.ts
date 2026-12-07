@@ -21,7 +21,14 @@ import { priceOf } from "../../src/Subscription/Subscription.state.ts";
 import { TrackUsage, UsageRecorded } from "../../src/Subscription/TrackUsage.command.ts";
 import { tier } from "../../src/Tier.ts";
 import { assertProperty } from "../support/Property.ts";
-import { decideAt, evolveAt, isAccepted, start, subscribedIn } from "./Arbitraries.ts";
+import {
+  decideAt,
+  evolveAt,
+  isAccepted,
+  start,
+  subscribedIn,
+  propertyAccount,
+} from "./Arbitraries.ts";
 
 const Rate = Schema.Int.pipe(Schema.check(Schema.isBetween({ minimum: 1, maximum: 20 })));
 const Factor = Schema.Finite.pipe(Schema.check(Schema.isBetween({ minimum: 0.1, maximum: 3 })));
@@ -266,6 +273,7 @@ describe("the rate an event was priced at is the rate it records", () => {
         const held = decideAt(
           opened,
           new Hold({
+            account: propertyAccount,
             holdId: "hold-rate",
             feature: "ai",
             amount,
@@ -302,6 +310,7 @@ describe("the rate an event was priced at is the rate it records", () => {
         const change = decideAt(
           withHold,
           new ChangeTier({
+            account: propertyAccount,
             tier: "b",
             ...next,
             ...(proration === undefined ? {} : { proration }),
@@ -317,7 +326,11 @@ describe("the rate an event was priced at is the rate it records", () => {
 
         const settle = decideAt(
           changed,
-          new SettleHold({ holdId: "hold-rate", amount: Math.min(billed, amount) }),
+          new SettleHold({
+            account: propertyAccount,
+            holdId: "hold-rate",
+            amount: Math.min(billed, amount),
+          }),
           start,
           "settle",
         );
@@ -359,7 +372,7 @@ describe("the rate an event was priced at is the rate it records", () => {
 
         const decision = decideAt(
           opened,
-          new TrackUsage({ feature: "ai", amount, ...askOf(ask) }),
+          new TrackUsage({ account: propertyAccount, feature: "ai", amount, ...askOf(ask) }),
           start,
           "use",
         );

@@ -76,6 +76,7 @@ const testCatalog = Effect.runSync(
 );
 
 const account = "acct_controls" as AccountId;
+const accountId = account;
 
 const Model = PaykitModel.layer(PaykitHandlers)
   .pipe(Layer.provideMerge(MemoryBillingReadStore))
@@ -416,12 +417,13 @@ it.live("records a controls write once when the same object is sent twice", () =
     const subscription = yield* Subscription;
 
     const command = new SetBillingControlsCommand({
+      account: accountId,
       billingControls: { spendLimits: [{ featureId: "requests", amount: 10 }] },
       features: { requests: { priced: true } },
     });
 
-    const first = yield* asSystem(subscription.send(Subscription.ref(account), command));
-    const second = yield* asSystem(subscription.send(Subscription.ref(account), command));
+    const first = yield* asSystem(subscription.send(command));
+    const second = yield* asSystem(subscription.send(command));
 
     expect(first.events.map((event) => event._tag)).toEqual(["BillingControlsSet"]);
     expect(second.events).toEqual([]);
@@ -435,17 +437,23 @@ it.live("records one CustomerCreated, and refuses a different identity without o
     const ref = Subscription.ref(account);
 
     const first = yield* asSystem(
-      subscription.send(ref, new CreateCustomerCommand({ name: "Ada", email: "ada@example.com" }), {
-        commandId: "create-ada-1",
-      }),
+      subscription.send(
+        new CreateCustomerCommand({ account: ref.id, name: "Ada", email: "ada@example.com" }),
+        {
+          commandId: "create-ada-1",
+        },
+      ),
     );
 
     // A different command id, so the second write reaches `decide` instead of
     // being deduped by the store.
     const second = yield* asSystem(
-      subscription.send(ref, new CreateCustomerCommand({ name: "Ada", email: "ada@example.com" }), {
-        commandId: "create-ada-2",
-      }),
+      subscription.send(
+        new CreateCustomerCommand({ account: ref.id, name: "Ada", email: "ada@example.com" }),
+        {
+          commandId: "create-ada-2",
+        },
+      ),
     );
 
     expect(second.events).toEqual([]);
@@ -453,8 +461,7 @@ it.live("records one CustomerCreated, and refuses a different identity without o
     const refused = yield* Effect.flip(
       asSystem(
         subscription.send(
-          ref,
-          new CreateCustomerCommand({ name: "Grace", email: "grace@example.com" }),
+          new CreateCustomerCommand({ account: ref.id, name: "Grace", email: "grace@example.com" }),
           { commandId: "create-grace" },
         ),
       ),
@@ -551,7 +558,6 @@ const identityNow = DateTime.makeUnsafe("2030-01-01T00:00:00Z");
 /** The aggregate's own `decide` and `evolve`, without a platform. */
 const predict = (state: SubscriptionState, command: object, now = identityNow) =>
   Subscription.predict(state, command as never, {
-    id: Subscription.ref(account).id,
     now,
     context: Context.make(Actor, system()),
   }) as
@@ -574,7 +580,7 @@ const accepted = (state: SubscriptionState, command: object, now = identityNow) 
 it("keeps the identity a plan activation and a close leave behind", () => {
   const created = accepted(
     initialSubscriptionState,
-    new CreateCustomerCommand({ name: "Ada", email: "ada@example.com" }),
+    new CreateCustomerCommand({ account: accountId, name: "Ada", email: "ada@example.com" }),
   );
 
   expect(created.state.customer).toEqual({
@@ -592,6 +598,7 @@ it("keeps the identity a plan activation and a close leave behind", () => {
   const activated = accepted(
     created.state,
     new SubscribeCommand({
+      account: accountId,
       tier: "team",
       allowances: terms,
       credits: 0,
@@ -606,7 +613,7 @@ it("keeps the identity a plan activation and a close leave behind", () => {
 
   const closed = accepted(
     activated.state,
-    new ClosePeriod({ periodEnd: activated.state.period.end }),
+    new ClosePeriod({ account: accountId, periodEnd: activated.state.period.end }),
     activated.state.period.end,
   );
 

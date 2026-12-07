@@ -43,8 +43,8 @@ it.effect("a daily allowance resets at its own boundary, not the period's", () =
     Story.provide(Actor, system("test")),
     Story.clock(start),
     Story.when(
-      account,
       new Subscribe({
+        account: account.id,
         credits: 0,
         creditsExpire: "period",
         rates: terms.rates,
@@ -74,7 +74,7 @@ it.effect("a daily allowance resets at its own boundary, not the period's", () =
         statusAfter: "active",
       }),
     ),
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 4 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 4 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -87,7 +87,7 @@ it.effect("a daily allowance resets at its own boundary, not the period's", () =
       }),
     ),
     Story.clock(dayLater),
-    Story.when(account, new ResetAllowance({ feature: "messages", at: dayLater })),
+    Story.when(new ResetAllowance({ account: account.id, feature: "messages", at: dayLater })),
     Story.then(
       account,
       new PlanItemReset({

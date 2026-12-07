@@ -36,6 +36,7 @@ import {
   start,
   subscribedIn,
   testCatalog,
+  propertyAccount,
 } from "./Arbitraries.ts";
 
 const Step = Schema.Union([
@@ -57,6 +58,7 @@ const commandFor = (step: Step) => {
   switch (step._tag) {
     case "Hold":
       return new Hold({
+        account: propertyAccount,
         holdId: step.holdId,
         feature: "messages",
         amount: step.amount,
@@ -65,11 +67,12 @@ const commandFor = (step: Step) => {
       });
     case "Settle":
       return new SettleHold({
+        account: propertyAccount,
         holdId: step.holdId,
         ...(step.amount === undefined ? {} : { amount: step.amount }),
       });
     case "Release":
-      return new ReleaseHold({ holdId: step.holdId });
+      return new ReleaseHold({ account: propertyAccount, holdId: step.holdId });
   }
 };
 
@@ -301,6 +304,7 @@ describe("holds", () => {
         const first = decideAt(
           state,
           new Hold({
+            account: propertyAccount,
             holdId: "hold-a",
             feature: "messages",
             amount: input.first,
@@ -316,6 +320,7 @@ describe("holds", () => {
         const second = decideAt(
           state,
           new Hold({
+            account: propertyAccount,
             holdId: "hold-b",
             feature: "messages",
             amount: input.second,
@@ -331,7 +336,7 @@ describe("holds", () => {
         if (input.settled > input.first) {
           const tooMuch = decideAt(
             state,
-            new SettleHold({ holdId: "hold-a", amount: input.settled }),
+            new SettleHold({ account: propertyAccount, holdId: "hold-a", amount: input.settled }),
             start,
             "settle-over",
           );
@@ -341,7 +346,7 @@ describe("holds", () => {
 
         const settle = decideAt(
           state,
-          new SettleHold({ holdId: "hold-a", amount: input.settled }),
+          new SettleHold({ account: propertyAccount, holdId: "hold-a", amount: input.settled }),
           start,
           "settle-a",
         );
@@ -365,7 +370,13 @@ describe("holds", () => {
 
     const placed = decideAt(
       state,
-      new Hold({ holdId: "hold-expiring", feature: "messages", amount: 10, expiresAt }),
+      new Hold({
+        account: propertyAccount,
+        holdId: "hold-expiring",
+        feature: "messages",
+        amount: 10,
+        expiresAt,
+      }),
       start,
       "hold-expiring",
     );
@@ -376,7 +387,7 @@ describe("holds", () => {
     // Firing before the deadline leaves the hold alone.
     const early = decideAt(
       state,
-      new HoldElapsed({ holdId: "hold-expiring" }),
+      new HoldElapsed({ account: propertyAccount, holdId: "hold-expiring" }),
       DateTime.add(start, { minutes: 14 }),
       "sweep-early",
     );
@@ -387,7 +398,7 @@ describe("holds", () => {
     // deadline is already past.
     const late = decideAt(
       state,
-      new SettleHold({ holdId: "hold-expiring" }),
+      new SettleHold({ account: propertyAccount, holdId: "hold-expiring" }),
       expiresAt,
       "settle-late",
     );
@@ -395,7 +406,12 @@ describe("holds", () => {
     expect(!isAccepted(late) && late._tag).toBe("HoldExpired");
 
     // The sweep records the same cleanup a caller's release would.
-    const swept = decideAt(state, new HoldElapsed({ holdId: "hold-expiring" }), expiresAt, "sweep");
+    const swept = decideAt(
+      state,
+      new HoldElapsed({ account: propertyAccount, holdId: "hold-expiring" }),
+      expiresAt,
+      "sweep",
+    );
 
     if (!isAccepted(swept)) throw new Error("the sweep refused an open expired hold");
     expect(swept.map((event) => event._tag)).toEqual(["UsageReleased"]);
@@ -407,7 +423,7 @@ describe("holds", () => {
     // sweep is a replay.
     const settledAfter = decideAt(
       released,
-      new SettleHold({ holdId: "hold-expiring" }),
+      new SettleHold({ account: propertyAccount, holdId: "hold-expiring" }),
       expiresAt,
       "settle-after",
     );
@@ -416,7 +432,7 @@ describe("holds", () => {
 
     const again = decideAt(
       released,
-      new HoldElapsed({ holdId: "hold-expiring" }),
+      new HoldElapsed({ account: propertyAccount, holdId: "hold-expiring" }),
       expiresAt,
       "sweep-again",
     );
@@ -442,6 +458,7 @@ describe("holds", () => {
         const placed = decideAt(
           state,
           new Hold({
+            account: propertyAccount,
             holdId: "hold-swept",
             feature: "messages",
             amount,
@@ -459,8 +476,8 @@ describe("holds", () => {
         if (before !== "none") {
           const command =
             before === "settle"
-              ? new SettleHold({ holdId: "hold-swept" })
-              : new ReleaseHold({ holdId: "hold-swept" });
+              ? new SettleHold({ account: propertyAccount, holdId: "hold-swept" })
+              : new ReleaseHold({ account: propertyAccount, holdId: "hold-swept" });
 
           const decision = decideAt(state, command, start, before);
 
@@ -471,7 +488,13 @@ describe("holds", () => {
         }
 
         const at = DateTime.add(start, { minutes: elapsedMinutes });
-        const sweep = decideAt(state, new HoldElapsed({ holdId: "hold-swept" }), at, "sweep");
+
+        const sweep = decideAt(
+          state,
+          new HoldElapsed({ account: propertyAccount, holdId: "hold-swept" }),
+          at,
+          "sweep",
+        );
 
         // A closed hold and a deadline that has not arrived record nothing.
         if (before !== "none" || elapsedMinutes < 15) {
@@ -493,7 +516,12 @@ describe("holds", () => {
         if ((released.usage.messages ?? 0) !== 0) return false;
 
         // A second deadline for the same hold is a replay.
-        const again = decideAt(released, new HoldElapsed({ holdId: "hold-swept" }), at, "again");
+        const again = decideAt(
+          released,
+          new HoldElapsed({ account: propertyAccount, holdId: "hold-swept" }),
+          at,
+          "again",
+        );
 
         return isAccepted(again) && again.length === 0;
       },
@@ -554,7 +582,7 @@ describe("a hold's captured rate", () => {
 
         const openedState = decideAt(
           initialSubscriptionState,
-          new Subscribe({ tier: "pro", ...terms }),
+          new Subscribe({ account: propertyAccount, tier: "pro", ...terms }),
           start,
           "open",
         );
@@ -571,6 +599,7 @@ describe("a hold's captured rate", () => {
         const reserved = decideAt(
           state,
           new Hold({
+            account: propertyAccount,
             holdId: "repriced",
             feature: "ai",
             amount: held,
@@ -604,6 +633,7 @@ describe("a hold's captured rate", () => {
         const changed = decideAt(
           state,
           new ChangeTier({
+            account: propertyAccount,
             tier: "pro",
             ...repriced,
             ...(proration === null ? {} : { proration }),
@@ -622,7 +652,7 @@ describe("a hold's captured rate", () => {
 
         const settle = decideAt(
           state,
-          new SettleHold({ holdId: "repriced", amount: settled }),
+          new SettleHold({ account: propertyAccount, holdId: "repriced", amount: settled }),
           start,
           "settle",
         );

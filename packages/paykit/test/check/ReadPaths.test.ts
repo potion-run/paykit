@@ -35,6 +35,7 @@ const testCatalog = Effect.runSync(catalog({ features: [messages], tiers: [freeT
 const free = planItemsOf(testCatalog, "free")!;
 const pro = planItemsOf(testCatalog, "pro")!;
 const account = "acct_paths";
+const accountId = Subscription.ref(account).id;
 
 /**
  * The tenant bundle, plus the two read paths a `Check` can take instead of the
@@ -54,8 +55,8 @@ const subscribeFree = Effect.gen(function* () {
   const store = yield* BillingReadStore;
 
   const receipt = yield* subscription.send(
-    Subscription.ref(account),
     new Subscribe({
+      account: accountId,
       credits: 0,
       creditsExpire: "period",
       rates: {},
@@ -230,8 +231,8 @@ describe("the read model answers what check() answers", () => {
       const check = yield* Check(account);
 
       const receipt = yield* subscription.send(
-        Subscription.ref(account),
         new Subscribe({
+          account: accountId,
           credits: 0,
           creditsExpire: "period",
           rates: {},

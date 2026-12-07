@@ -22,6 +22,7 @@ import {
   start,
   subscribedIn,
   testCatalog,
+  propertyAccount,
 } from "./Arbitraries.ts";
 
 const AnswerCodec = Schema.toCodecJson(PreviewAnswer);
@@ -61,9 +62,9 @@ const acceptedPreview = (move: Move): PreviewResult | null => {
 
   const command =
     move.kind === "subscribe"
-      ? new Subscribe({ tier: move.startTier, ...terms })
+      ? new Subscribe({ account: propertyAccount, tier: move.startTier, ...terms })
       : move.kind === "cancel"
-        ? new ScheduleCancellation()
+        ? new ScheduleCancellation({ account: propertyAccount })
         : commandOf({ _tag: "ChangeTier", tier: move.nextTier }, state, start);
 
   const decision = decideAt(state, command, start, "preview-answer");

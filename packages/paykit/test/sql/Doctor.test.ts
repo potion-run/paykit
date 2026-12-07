@@ -13,6 +13,7 @@ import { Subscribe } from "../../src/Subscription/Subscribe.command.ts";
 import { Subscription } from "../../src/Subscription/Subscription.aggregate.ts";
 import { initialSubscriptionState } from "../../src/Subscription/Subscription.state.ts";
 import { tier } from "../../src/Tier.ts";
+import { propertyAccount } from "../properties/Arbitraries.ts";
 import { Script, walk } from "../properties/Arbitraries.ts";
 import { assertProperty } from "../support/Property.ts";
 import { sqliteExecutor } from "../support/Sqlite.ts";
@@ -35,6 +36,7 @@ const opened = (account = "acct_doctor") =>
     const events = Subscription.definition.decide.Subscribe(
       initialSubscriptionState,
       new Subscribe({
+        account: propertyAccount,
         credits: 0,
         creditsExpire: "period",
         rates: {},

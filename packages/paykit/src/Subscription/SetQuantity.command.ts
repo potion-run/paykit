@@ -88,8 +88,8 @@ export class QuantityProrationAlreadyBilled extends Domain.Rejection(
  * the key already owns that change and possibly its invoice.
  */
 export class SetQuantity extends Domain.Command("SetQuantity", {
-  target: AccountId,
   input: {
+    account: AccountId,
     feature: Schema.String,
     /** The total quantity to hold, including the free grant. */
     quantity: Schema.Int.pipe(Schema.check(Schema.isGreaterThanOrEqualTo(0))),

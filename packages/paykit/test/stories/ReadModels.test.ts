@@ -41,8 +41,8 @@ it.effect("appends every subscription event to AccountEvents", () =>
     Story.provide(Actor, system()),
     Story.clock(start),
     Story.when(
-      account,
       new Subscribe({
+        account: account.id,
         credits: 0,
         creditsExpire: "period",
         rates: {},
@@ -83,7 +83,7 @@ it.effect("appends every subscription event to AccountEvents", () =>
         statusAfter: "active",
       }),
     ),
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 12 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 12 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -118,8 +118,8 @@ it.live("BillingRead serves a cross-account row after the projection catches up"
     const ref = Subscription.ref("acct_read_live");
 
     const receipt = yield* subscription.send(
-      ref,
       new Subscribe({
+        account: ref.id,
         credits: 0,
         creditsExpire: "period",
         rates: {},
@@ -137,8 +137,7 @@ it.live("BillingRead serves a cross-account row after the projection catches up"
     yield* waitForProjection(store, "acct_read_live", view);
 
     const named = yield* subscription.send(
-      ref,
-      new CreateCustomer({ name: "Ada Lovelace", email: "ada@example.com" }),
+      new CreateCustomer({ account: ref.id, name: "Ada Lovelace", email: "ada@example.com" }),
     );
 
     const namedView = Option.getOrNull(yield* state.get(ref, { atLeast: named }));

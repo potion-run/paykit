@@ -20,6 +20,7 @@ import { ScheduleTierChange } from "../Subscription/ScheduleTierChange.command.t
 import { SetQuantity } from "../Subscription/SetQuantity.command.ts";
 import { Subscribe } from "../Subscription/Subscribe.command.ts";
 import { Subscription } from "../Subscription/Subscription.aggregate.ts";
+import { AccountId } from "../Subscription/Subscription.id.ts";
 import type { SubscriptionState } from "../Subscription/Subscription.state.ts";
 import { currencyOf } from "../Subscription/Subscription.state.ts";
 import { WithdrawTierChange } from "../Subscription/WithdrawTierChange.command.ts";
@@ -119,13 +120,14 @@ type BuiltCommand =
  */
 const commandOf = (
   catalog: Catalog,
+  account: AccountId,
   input: PreviewCommand,
   state: SubscriptionState,
   now: DateTime.Utc,
 ): BuiltCommand => {
-  if (input.kind === "cancel") return { command: new ScheduleCancellation() };
+  if (input.kind === "cancel") return { command: new ScheduleCancellation({ account }) };
 
-  if (input.kind === "resume") return { command: new Resume() };
+  if (input.kind === "resume") return { command: new Resume({ account }) };
 
   if (input.kind === "cancelGroup") {
     const fallback = defaultPlanFor(
@@ -136,6 +138,7 @@ const commandOf = (
 
     return {
       command: new CancelGroup({
+        account,
         group: input.group,
         ...(fallback === undefined ? {} : { fallback }),
       }),
@@ -143,12 +146,13 @@ const commandOf = (
   }
 
   if (input.kind === "uncancelGroup") {
-    return { command: new UncancelGroup({ group: input.group }) };
+    return { command: new UncancelGroup({ account, group: input.group }) };
   }
 
   if (input.kind === "setQuantity") {
     return {
       command: new SetQuantity({
+        account,
         feature: input.feature,
         quantity: input.quantity,
         ...(input.entityId === undefined ? {} : { entity: input.entityId }),
@@ -157,7 +161,7 @@ const commandOf = (
     };
   }
 
-  if (input.kind === "withdrawTierChange") return { command: new WithdrawTierChange() };
+  if (input.kind === "withdrawTierChange") return { command: new WithdrawTierChange({ account }) };
 
   if (input.kind === "subscribe") {
     const subscribed = subscribeInputOf(catalog, input.tier);
@@ -166,7 +170,7 @@ const commandOf = (
     const granted = withGrants(catalog, subscribed, input.grants, input.price);
 
     return granted.mismatch === null
-      ? { command: new Subscribe(granted.input) }
+      ? { command: new Subscribe({ ...granted.input, account }) }
       : { mismatch: granted.mismatch };
   }
 
@@ -181,7 +185,7 @@ const commandOf = (
     const granted = withGrants(catalog, scheduled, input.grants, input.price);
 
     return granted.mismatch === null
-      ? { command: new ScheduleTierChange(granted.input) }
+      ? { command: new ScheduleTierChange({ ...granted.input, account }) }
       : { mismatch: granted.mismatch };
   }
 
@@ -193,6 +197,7 @@ const commandOf = (
   return granted.mismatch === null
     ? {
         command: new ChangeTier({
+          account,
           ...granted.input,
           ...(input.entityId === undefined ? {} : { entity: input.entityId }),
         }),
@@ -233,7 +238,7 @@ export const previewOperation = Effect.fn("Paykit.Preview")(function* () {
   return Effect.fn("Paykit.Preview.decide")(function* (input: PreviewInput) {
     const now = DateTime.makeUnsafe(yield* Clock.currentTimeMillis);
     const state = yield* subscription.get(Subscription.ref(input.account));
-    const built = commandOf(catalog, input.command, state, now);
+    const built = commandOf(catalog, Subscription.ref(input.account).id, input.command, state, now);
 
     if (built === null) {
       return yield* new PlanNotInCatalog({
@@ -250,7 +255,6 @@ export const previewOperation = Effect.fn("Paykit.Preview")(function* () {
     const actor = Option.getOrElse(yield* Effect.serviceOption(Actor), () => system("preview"));
 
     const prediction = Subscription.predict(state, command, {
-      id: Subscription.ref(input.account).id,
       now,
       context: Context.make(Actor, actor),
     });

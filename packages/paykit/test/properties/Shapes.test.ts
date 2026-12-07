@@ -21,7 +21,15 @@ import {
 import { FeatureNotMetered, TrackUsage } from "../../src/Subscription/TrackUsage.command.ts";
 import { tier } from "../../src/Tier.ts";
 import { assertProperty } from "../support/Property.ts";
-import { Amount, decideAt, evolveAt, isAccepted, start, subscribedIn } from "./Arbitraries.ts";
+import {
+  Amount,
+  decideAt,
+  evolveAt,
+  isAccepted,
+  start,
+  subscribedIn,
+  propertyAccount,
+} from "./Arbitraries.ts";
 
 const sso = feature({ id: "sso", name: "SSO", kind: "flag" });
 
@@ -81,13 +89,18 @@ describe("spend cap", () => {
             step._tag === "Track"
               ? decideAt(
                   state,
-                  new TrackUsage({ feature: "messages", amount: step.amount }),
+                  new TrackUsage({
+                    account: propertyAccount,
+                    feature: "messages",
+                    amount: step.amount,
+                  }),
                   start,
                   `cap-${index}`,
                 )
               : decideAt(
                   state,
                   new Hold({
+                    account: propertyAccount,
                     holdId: `cap-hold-${index}`,
                     feature: "messages",
                     amount: step.amount,
@@ -135,7 +148,7 @@ describe("a scope's own cap", () => {
 
         const attach = decideAt(
           state,
-          new AttachEntity({ entityId: entity }),
+          new AttachEntity({ account: propertyAccount, entityId: entity }),
           start,
           "entity-attach",
         );
@@ -149,7 +162,7 @@ describe("a scope's own cap", () => {
 
         const plan = decideAt(
           state,
-          new ChangeTier({ tier: "capped", ...terms, entity }),
+          new ChangeTier({ account: propertyAccount, tier: "capped", ...terms, entity }),
           start,
           "entity-plan",
         );
@@ -162,7 +175,7 @@ describe("a scope's own cap", () => {
 
           const decision = decideAt(
             state,
-            new TrackUsage({ feature: "messages", amount, entity }),
+            new TrackUsage({ account: propertyAccount, feature: "messages", amount, entity }),
             start,
             `entity-cap-${index}`,
           );
@@ -205,7 +218,7 @@ describe("flags", () => {
         for (const [index, amount] of amounts.entries()) {
           const track = decideAt(
             state,
-            new TrackUsage({ feature: "sso", amount }),
+            new TrackUsage({ account: propertyAccount, feature: "sso", amount }),
             start,
             `flag-track-${index}`,
           );
@@ -215,6 +228,7 @@ describe("flags", () => {
           const hold = decideAt(
             state,
             new Hold({
+              account: propertyAccount,
               holdId: `flag-hold-${index}`,
               feature: "sso",
               amount,

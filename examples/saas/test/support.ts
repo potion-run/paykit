@@ -53,7 +53,12 @@ export const subscribeInput = (plan: Plan) =>
 export const activate = (plan: Plan) =>
   Effect.gen(function* () {
     const tenant = yield* BillingApi.clientInProcess;
-    const receipt = yield* tenant.Subscribe(account.id, yield* subscribeInput(plan), asAccount);
+
+    const receipt = yield* tenant.Subscribe(
+      { account: account.id, ...(yield* subscribeInput(plan)) },
+      asAccount,
+    );
+
     const entitlements = yield* Entitlements;
 
     yield* entitlements.get(account, { atLeast: receipt });

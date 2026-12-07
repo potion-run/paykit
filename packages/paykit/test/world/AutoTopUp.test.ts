@@ -63,7 +63,7 @@ const crossing = (options: { readonly install: boolean }) =>
 
       if (input === null) throw new Error("pro is not a subscription tier");
 
-      yield* tenant.Subscribe(account.id, input, asAccount);
+      yield* tenant.Subscribe({ account: account.id, ...input }, asAccount);
 
       const consume = yield* ConsumeCredits(account.id);
       yield* consume({ amount: 1_500, dedupeKey: "spend-1" });

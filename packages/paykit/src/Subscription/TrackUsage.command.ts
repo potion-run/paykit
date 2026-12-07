@@ -150,8 +150,8 @@ export class UsageRecorded extends Domain.Event("UsageRecorded", {
  * the allowance. A `block` allowance refuses before anything is written.
  */
 export class TrackUsage extends Domain.Command("TrackUsage", {
-  target: AccountId,
   input: {
+    account: AccountId,
     feature: Schema.String,
     amount: Schema.Int,
     /** Which rate prices this usage. Omitted means the card's `"default"`. */

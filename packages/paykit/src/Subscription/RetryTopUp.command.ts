@@ -24,8 +24,8 @@ export class TopUpRetryDue extends Domain.Event("TopUpRetryDue", {
  * charge a card (ADR 0031).
  */
 export class RetryTopUp extends Domain.Command("RetryTopUp", {
-  target: AccountId,
   input: {
+    account: AccountId,
     /** The attempt this rung would become. */
     attempt: Schema.Int,
   },

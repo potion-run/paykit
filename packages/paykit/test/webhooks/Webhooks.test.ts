@@ -309,7 +309,7 @@ describe("webhook edge", () => {
 
       if (before._tag !== "Subscribed") throw new Error("the checkout did not activate");
       yield* subscription
-        .send(ref, new TrackUsage({ feature: "messages", amount: 10 }), {
+        .send(new TrackUsage({ account: ref.id, feature: "messages", amount: 10 }), {
           commandId: "track-reset",
         })
         .pipe(Effect.provideService(Actor, system("test")));

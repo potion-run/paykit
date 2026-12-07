@@ -26,8 +26,10 @@ export class GraceEntered extends Domain.Event("GraceEntered", {
 
 /** Put an account in grace without a payment failure, e.g. from the console. */
 export class EnterGrace extends Domain.Command("EnterGrace", {
-  target: AccountId,
-  input: { graceUntil: Schema.DateTimeUtc },
+  input: {
+    account: AccountId,
+    graceUntil: Schema.DateTimeUtc,
+  },
   events: [GraceEntered],
   rejects: [AlreadyInGrace, NotSubscribed, NotInGrace, GraceDeadlineNotLater],
   middleware: [Admin],

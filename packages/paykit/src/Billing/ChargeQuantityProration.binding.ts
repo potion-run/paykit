@@ -154,8 +154,7 @@ export const chargeQuantityProrationOperation = Effect.fn("Paykit.ChargeQuantity
           ? Effect.void
           : asSystem(
               subscription.send(
-                ref,
-                new ApplyQuantityCredit({ prorationId: request.prorationId }),
+                new ApplyQuantityCredit({ account: ref.id, prorationId: request.prorationId }),
                 { commandId: `quantity-credit:${commandId}` },
               ),
             );
@@ -193,8 +192,8 @@ export const chargeQuantityProrationOperation = Effect.fn("Paykit.ChargeQuantity
 
         yield* asSystem(
           subscription.send(
-            ref,
             new RecordQuantityProrationInvoice({
+              account: ref.id,
               prorationId: request.prorationId,
               invoiceId,
               amount: owed,

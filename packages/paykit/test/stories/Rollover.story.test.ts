@@ -73,8 +73,8 @@ const subscribed = (tierId: string, allowances: typeof carrying) =>
     Story.provide(Actor, system("test")),
     Story.clock(start),
     Story.when(
-      account,
       new Subscribe({
+        account: account.id,
         credits: 0,
         creditsExpire: "period",
         rates: {},
@@ -145,7 +145,7 @@ const viewFeature = (over: {
 it.effect("carries what the period did not spend into the next one", () =>
   story(
     ...subscribed("carrying", carrying),
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 520 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 520 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -177,7 +177,7 @@ it.effect("carries what the period did not spend into the next one", () =>
       },
     }),
     // The carry is spendable, not just visible.
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 3_480 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 3_480 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -228,7 +228,7 @@ it.effect("caps the carry at one period's worth", () =>
 it.effect("resets an allowance that does not carry to what it includes", () =>
   story(
     ...subscribed("plain", plain),
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 520 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 520 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -263,7 +263,7 @@ it.effect("resets an allowance that does not carry to what it includes", () =>
 it.effect("carries nothing when the period ended over its allowance", () =>
   story(
     ...subscribed("overdraw", overdraw),
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 150 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 150 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -301,7 +301,7 @@ it.effect("carries nothing when the period ended over its allowance", () =>
 it.effect("an unlimited allowance closes to no count and carries nothing", () =>
   story(
     ...subscribed("unlimited", unlimited),
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 5 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 5 })),
     Story.then(
       account,
       new UsageRecorded({

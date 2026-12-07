@@ -113,11 +113,15 @@ describe("the auth-gated billing app", () => {
         // The account id is the Better Auth user id. It is not a parameter the
         // caller may choose: a session for this user can only act for itself.
         const free = yield* subscribeInput(freePlan);
-        yield* tenant.Subscribe(account, free, asUser);
+        yield* tenant.Subscribe({ account: account, ...free }, asUser);
 
         const receipt = yield* tenant.TrackUsage(
-          account,
-          { feature: messages.id, amount: 5, dedupeKey: "first" },
+          {
+            account,
+            feature: messages.id,
+            amount: 5,
+            dedupeKey: "first",
+          },
           asUser,
         );
 
@@ -126,7 +130,7 @@ describe("the auth-gated billing app", () => {
 
         // A request with no session never reaches the model.
         const anonymous = yield* Effect.exit(
-          tenant.TrackUsage(account, { feature: messages.id, amount: 1, dedupeKey: "anon" }),
+          tenant.TrackUsage({ account, feature: messages.id, amount: 1, dedupeKey: "anon" }),
         );
 
         expect(anonymous._tag).toBe("Failure");
@@ -135,8 +139,12 @@ describe("the auth-gated billing app", () => {
         // A signed-in account may not act on another account.
         const other = yield* Effect.exit(
           tenant.TrackUsage(
-            accountOf("someone-else"),
-            { feature: messages.id, amount: 1, dedupeKey: "other" },
+            {
+              account: accountOf("someone-else"),
+              feature: messages.id,
+              amount: 1,
+              dedupeKey: "other",
+            },
             asUser,
           ),
         );
@@ -159,18 +167,29 @@ describe("the auth-gated billing app", () => {
         const admin = yield* BillingAdminApi.clientInProcess;
 
         const free = yield* subscribeInput(freePlan);
-        yield* tenant.Subscribe(account, free, { headers: { cookie: user.cookie } });
+        yield* tenant.Subscribe(
+          { account: account, ...free },
+          { headers: { cookie: user.cookie } },
+        );
 
         const refused = yield* Effect.exit(
-          admin.GrantCredits(account, { amount: 500 }, { headers: { cookie: user.cookie } }),
+          admin.GrantCredits(
+            {
+              account,
+              amount: 500,
+            },
+            { headers: { cookie: user.cookie } },
+          ),
         );
 
         expect(refused._tag).toBe("Failure");
         expect(String(refused)).toContain("Forbidden");
 
         const granted = yield* admin.GrantCredits(
-          account,
-          { amount: 500 },
+          {
+            account,
+            amount: 500,
+          },
           { headers: { cookie: operator.cookie } },
         );
 

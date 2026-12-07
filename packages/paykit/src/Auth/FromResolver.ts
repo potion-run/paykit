@@ -112,10 +112,19 @@ const methodOf = Effect.map(
   Option.match({ onNone: () => null, onSome: (request) => request.method }),
 );
 
-/** The target a payload acts on, when it carries one. */
+/**
+ * The account a payload acts on, when it carries one. A read names it as
+ * `target`; a command carries it in its input, beside everything `decide`
+ * reads, since 2.0.0-beta.88.
+ */
 const targetOf = (payload: unknown): string | null => {
   // SAFETY: the payload is an untrusted request body; the guard reads its target before any schema decode.
-  const target = (payload as { readonly target?: unknown } | null)?.target;
+  const envelope = payload as {
+    readonly target?: unknown;
+    readonly input?: { readonly account?: unknown };
+  } | null;
+
+  const target = envelope?.target ?? envelope?.input?.account;
 
   return typeof target === "string" ? target : null;
 };
@@ -164,6 +173,7 @@ export const SessionFrom = <E, R>(
           const actor = yield* resolve(request).pipe(Effect.provideContext(context), Effect.orDie);
 
           if (actor === null) return yield* new Unauthenticated({ source });
+
           const target = targetOf(request.payload);
 
           if (target !== null && !mayActOn(actor, target)) {

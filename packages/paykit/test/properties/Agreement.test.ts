@@ -291,6 +291,7 @@ const agree = (
   const tracked = decideAt(
     state,
     new TrackUsage({
+      account: propertyAccount,
       feature: probe.feature,
       amount: probe.amount,
       ...("dimension" in input ? { dimension: input.dimension } : {}),
@@ -308,6 +309,7 @@ const agree = (
   const held = decideAt(
     state,
     new Hold({
+      account: propertyAccount,
       holdId: "probe-hold",
       feature: probe.feature,
       amount: probe.amount,
@@ -566,7 +568,12 @@ const scopeAgrees = (
 
   const tracked = decideAt(
     state,
-    new TrackUsage({ feature: probe.feature, amount: probe.amount, entity: entityId }),
+    new TrackUsage({
+      account: propertyAccount,
+      feature: probe.feature,
+      amount: probe.amount,
+      entity: entityId,
+    }),
     now,
     `scope-probe-${entityId}`,
   );

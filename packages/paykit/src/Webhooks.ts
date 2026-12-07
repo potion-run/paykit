@@ -231,7 +231,9 @@ export const webhookOperation = Effect.fn("Paykit.Webhook")(function* () {
         }
 
         yield* asSystem(
-          subscription.send(ref, new PurchaseCredits(purchase), { commandId: event.id }),
+          subscription.send(new PurchaseCredits({ ...purchase, account: ref.id }), {
+            commandId: event.id,
+          }),
         );
 
         return "purchased" as const satisfies WebhookAction;
@@ -304,7 +306,9 @@ export const webhookOperation = Effect.fn("Paykit.Webhook")(function* () {
         // hook: the command refuses to reset an open standing, and the provider
         // does not need to retry it.
         return yield* asSystem(
-          subscription.send(ref, new SubscribeCommand(activation), { commandId: event.id }),
+          subscription.send(new SubscribeCommand({ ...activation, account: ref.id }), {
+            commandId: event.id,
+          }),
         ).pipe(
           Effect.as("activated" as const satisfies WebhookAction),
           Effect.catchTag("AlreadySubscribed", () =>
@@ -343,8 +347,8 @@ export const webhookOperation = Effect.fn("Paykit.Webhook")(function* () {
 
           yield* asSystem(
             subscription.send(
-              ref,
               new RecordPayment({
+                account: ref.id,
                 amount: event.amount,
                 currency: event.currency,
                 ...(event.chargeId === undefined ? {} : { chargeId: event.chargeId }),
@@ -360,8 +364,8 @@ export const webhookOperation = Effect.fn("Paykit.Webhook")(function* () {
           const now = DateTime.makeUnsafe(yield* Clock.currentTimeMillis);
           yield* asSystem(
             subscription.send(
-              ref,
               new RecordPaymentFailure({
+                account: ref.id,
                 reason: event.reason ?? "payment_failed",
                 graceUntil: event.graceUntil ?? DateTime.add(now, { days: 7 }),
               }),
@@ -377,7 +381,9 @@ export const webhookOperation = Effect.fn("Paykit.Webhook")(function* () {
           // one: a customer may cancel while in grace or on a trial. Allowing
           // it there is what lets a failure and a cancellation commute.
           return yield* asSystem(
-            subscription.send(ref, new ScheduleCancellation(), { commandId: event.id }),
+            subscription.send(new ScheduleCancellation({ account: ref.id }), {
+              commandId: event.id,
+            }),
           ).pipe(
             Effect.as("canceled" as const satisfies WebhookAction),
             Effect.catchTag("AlreadyCanceled", () =>

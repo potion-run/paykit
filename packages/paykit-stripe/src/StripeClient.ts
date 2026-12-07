@@ -52,9 +52,12 @@ export const distilledStripeClient = (config: StripeClientConfig): StripeClient 
 
   const live = Layer.mergeAll(
     Stripe.credentials({ apiKey: config.secretKey, apiBaseUrl }),
-    Stripe.StripeProtocol,
     FetchHttpClient.layer,
   );
+
+  /** Stripe's idempotency key is a request field in this SDK generation. */
+  const idempotentKey = (key: string | undefined) =>
+    key === undefined ? {} : { idempotencyKey: key };
 
   return {
     createCheckoutSession: (request) =>
@@ -97,11 +100,8 @@ export const distilledStripeClient = (config: StripeClientConfig): StripeClient 
         client_reference_id: request.customerExternalId,
         success_url: request.successUrl,
         cancel_url: request.cancelUrl,
+        ...idempotentKey(request.commandId),
       }).pipe(
-        (session) =>
-          request.commandId === undefined
-            ? session
-            : session.pipe(Stripe.withRequestOptions({ idempotencyKey: request.commandId })),
         Effect.map((session) => ({ url: String(session.url) })),
         Effect.mapError(declined("createSetupSession")),
         Effect.provide(live),
@@ -117,23 +117,17 @@ export const distilledStripeClient = (config: StripeClientConfig): StripeClient 
         // finalization, so each call gets its own key derived from the change.
         // Sharing one key across all three would be an idempotency conflict:
         // Stripe keys a request by its key and its parameters.
-        const idempotent = <A, E, R>(step: string, effect: Effect.Effect<A, E, R>) =>
-          request.commandId === undefined
-            ? effect
-            : effect.pipe(
-                Stripe.withRequestOptions({
-                  idempotencyKey: `${request.commandId}:${step}`,
-                }),
-              );
+        const key = (step: string) =>
+          idempotentKey(
+            request.commandId === undefined ? undefined : `${request.commandId}:${step}`,
+          );
 
-        const draft = yield* idempotent(
-          "draft",
-          CreateInvoice({
-            customer: request.customerExternalId,
-            collection_method: "charge_automatically",
-            auto_advance: false,
-          }),
-        );
+        const draft = yield* CreateInvoice({
+          customer: request.customerExternalId,
+          collection_method: "charge_automatically",
+          auto_advance: false,
+          ...key("draft"),
+        });
 
         if (draft.id === undefined) {
           return yield* new PaymentDeclined({
@@ -143,24 +137,20 @@ export const distilledStripeClient = (config: StripeClientConfig): StripeClient 
           });
         }
 
-        yield* idempotent(
-          "item",
-          CreateInvoiceitem({
-            customer: request.customerExternalId,
-            invoice: draft.id,
-            amount: request.amount,
-            currency: request.currency,
-            description: request.description,
-          }),
-        );
+        yield* CreateInvoiceitem({
+          customer: request.customerExternalId,
+          invoice: draft.id,
+          amount: request.amount,
+          currency: request.currency,
+          description: request.description,
+          ...key("item"),
+        });
 
-        const finalized = yield* idempotent(
-          "finalize",
-          CreateInvoiceFinalize({
-            invoice: draft.id,
-            auto_advance: true,
-          }),
-        );
+        const finalized = yield* CreateInvoiceFinalize({
+          invoice: draft.id,
+          auto_advance: true,
+          ...key("finalize"),
+        });
 
         if (finalized.id === undefined) {
           return yield* new PaymentDeclined({
@@ -191,13 +181,13 @@ export const distilledStripeClient = (config: StripeClientConfig): StripeClient 
         Effect.provide(live),
       ),
     createRefund: (request) =>
-      CreateRefund({ charge: request.chargeId, amount: request.amount }).pipe(
+      CreateRefund({
+        charge: request.chargeId,
+        amount: request.amount,
         // The operator's dedupe key is the vendor's idempotency key, so a retry
         // is the refund Stripe already took.
-        (refund) =>
-          request.commandId === undefined
-            ? refund
-            : refund.pipe(Stripe.withRequestOptions({ idempotencyKey: request.commandId })),
+        ...idempotentKey(request.commandId),
+      }).pipe(
         Effect.provide(live),
         Effect.mapError(declined("createRefund")),
         Effect.flatMap((refund) =>
@@ -264,15 +254,12 @@ export const distilledStripeClient = (config: StripeClientConfig): StripeClient 
           });
         }
 
-        const update = UpdateSubscription({
+        const updated = yield* UpdateSubscription({
           subscription_exposed_id: request.subscription,
           items: [{ id: item.id, quantity: request.quantity }],
           proration_behavior: request.proration === "immediate" ? "always_invoice" : "none",
+          ...idempotentKey(request.commandId),
         });
-
-        const updated = yield* request.commandId === undefined
-          ? update
-          : update.pipe(Stripe.withRequestOptions({ idempotencyKey: request.commandId }));
 
         const latest = updated.latest_invoice;
         const invoiceId = typeof latest === "string" ? latest : latest?.id;

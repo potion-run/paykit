@@ -63,8 +63,8 @@ export class BillingControlsSet extends Domain.Event("BillingControlsSet", {
  * `UsageAlertFired` once per period and moves no counter.
  */
 export class SetBillingControls extends Domain.Command("SetBillingControls", {
-  target: AccountId,
   input: {
+    account: AccountId,
     billingControls: Schema.optionalKey(BillingControls),
     /** Keyed by feature id: one entry per feature the object names. */
     features: Schema.Record(Schema.String, ControlFeature),

@@ -63,8 +63,8 @@ const seed = Effect.gen(function* () {
     const ref = Subscription.ref(id);
 
     yield* subscription.send(
-      ref,
       new Subscribe({
+        account: ref.id,
         credits: 0,
         creditsExpire: "period",
         rates: {},
@@ -74,9 +74,12 @@ const seed = Effect.gen(function* () {
       { commandId: `subscribe:${id}` } as never,
     );
 
-    yield* subscription.send(ref, new TrackUsage({ feature: "messages", amount: index + 1 }), {
-      commandId: `track:${id}`,
-    } as never);
+    yield* subscription.send(
+      new TrackUsage({ account: ref.id, feature: "messages", amount: index + 1 }),
+      {
+        commandId: `track:${id}`,
+      } as never,
+    );
   }
 });
 

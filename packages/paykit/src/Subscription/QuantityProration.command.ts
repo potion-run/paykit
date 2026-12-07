@@ -82,8 +82,10 @@ export class QuantityCreditApplied extends Domain.Event("QuantityCreditApplied",
  * bill (ADR 0042).
  */
 export class ApplyQuantityCredit extends Domain.Command("ApplyQuantityCredit", {
-  target: AccountId,
-  input: { prorationId: Schema.String },
+  input: {
+    account: AccountId,
+    prorationId: Schema.String,
+  },
   events: [QuantityCreditApplied],
   rejects: [NoQuantityProrationDue, QuantityProrationNotBillable],
 }) {}
@@ -98,8 +100,8 @@ export class ApplyQuantityCredit extends Domain.Command("ApplyQuantityCredit", {
 export class RecordQuantityProrationInvoice extends Domain.Command(
   "RecordQuantityProrationInvoice",
   {
-    target: AccountId,
     input: {
+      account: AccountId,
       prorationId: Schema.String,
       invoiceId: Schema.String,
       amount: Schema.Int,

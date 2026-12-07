@@ -206,8 +206,8 @@ describe("Polar, from checkout to check()", () => {
         }) ?? undefined;
 
       yield* subscription.send(
-        ref,
         new ChangeTierCommand({
+          account: ref.id,
           credits: 0,
           creditsExpire: "period",
           rates: {},

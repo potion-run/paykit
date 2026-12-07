@@ -78,7 +78,7 @@ interface Predicted {
 }
 
 const predict = (state: SubscribedState, command: object, now = start) =>
-  Subscription.predict(state, command as never, { id, now, context }) as
+  Subscription.predict(state, command as never, { now, context }) as
     | Predicted
     | { readonly _tag: "Rejected"; readonly rejection: { readonly _tag: string } }
     | { readonly _tag: "Unpredictable" };
@@ -104,10 +104,7 @@ const accepted = (state: SubscribedState, command: object, now = start): Subscri
 const attach = (state: SubscribedState, entityId: EntityId, name?: string) =>
   accepted(
     state,
-    new AttachEntity({
-      entityId,
-      ...(name === undefined ? {} : { name }),
-    }),
+    new AttachEntity({ account: id, entityId, ...(name === undefined ? {} : { name }) }),
   );
 
 const twoEntities = (overrides: Partial<SubscribedState> = {}): SubscribedState =>
@@ -121,6 +118,7 @@ const entityScenario = () => {
   // carry `pooled` exactly as a deploy's would (ADR 0040 §3-4).
   traced.step(
     new ChangeTier({
+      account: id,
       tier: "pool",
       addOn: true,
       allowances: { messages: allowance(messages, { included: 1_000, pooled: true }) },
@@ -129,8 +127,8 @@ const entityScenario = () => {
       rates: {},
     }),
   );
-  traced.step(new AttachEntity({ entityId: entA, name: "A" }));
-  traced.step(new AttachEntity({ entityId: entB, name: "B" }));
+  traced.step(new AttachEntity({ account: id, entityId: entA, name: "A" }));
+  traced.step(new AttachEntity({ account: id, entityId: entB, name: "B" }));
 
   return traced;
 };
@@ -140,6 +138,7 @@ const attachPlan = (state: SubscribedState, entityId: EntityId, planId: string, 
   accepted(
     state,
     new ChangeTier({
+      account: id,
       tier: planId,
       allowances: { messages: allowance(messages, { included }) },
       credits: 0,
@@ -153,6 +152,7 @@ const track = (state: SubscribedState, entityId: EntityId, amount: number, now =
   run(
     state,
     new TrackUsage({
+      account: id,
       feature: "messages",
       amount,
       entity: entityId,
@@ -225,6 +225,7 @@ describe("two entities, two plan sets", () => {
     const refusal = run(
       twoEntities(),
       new ChangeTier({
+        account: id,
         tier: "pool",
         allowances: { messages: allowance(messages, { included: 500, pooled: true }) },
         credits: 0,
@@ -244,6 +245,7 @@ describe("a pooled grant is one source", () => {
 
     traced.step(
       new ChangeTier({
+        account: id,
         tier: "team",
         allowances: { messages: allowance(messages, { included: 50 }) },
         credits: 0,
@@ -253,7 +255,9 @@ describe("a pooled grant is one source", () => {
       }),
     );
 
-    const result = traced.step(new TrackUsage({ feature: "messages", amount: 180, entity: entA }));
+    const result = traced.step(
+      new TrackUsage({ account: id, feature: "messages", amount: 180, entity: entA }),
+    );
 
     const event = (result as { events: ReadonlyArray<unknown> }).events[0] as
       | { _tag: string; remainingAfter: number; poolAfter?: number }
@@ -280,7 +284,7 @@ describe("a pooled grant is one source", () => {
 
   it("reports the pool once on the customer and once per entity, with the same source id", () => {
     const traced = entityScenario();
-    traced.step(new TrackUsage({ feature: "messages", amount: 10, entity: entA }));
+    traced.step(new TrackUsage({ account: id, feature: "messages", amount: 10, entity: entA }));
 
     const entity = balanceOfEntity(traced.view(), "ent_a", "messages");
     const pooled = entity?.breakdown.find((row) => row.pooled === true);
@@ -296,24 +300,28 @@ describe("the entity lifecycle", () => {
   it("refuses an unknown id, a second attach and a write after the archive", () => {
     expect(
       (
-        run(twoEntities(), new UpdateEntity({ entityId: EntityId.make("ent_x") })) as {
+        run(twoEntities(), new UpdateEntity({ account: id, entityId: EntityId.make("ent_x") })) as {
           _tag: string;
         }
       )._tag,
     ).toBe("EntityUnknown");
     expect(
-      (run(twoEntities(), new AttachEntity({ entityId: entA })) as { _tag: string })._tag,
+      (run(twoEntities(), new AttachEntity({ account: id, entityId: entA })) as { _tag: string })
+        ._tag,
     ).toBe("EntityExists");
 
-    const archived = accepted(twoEntities(), new ArchiveEntity({ entityId: entB }));
+    const archived = accepted(twoEntities(), new ArchiveEntity({ account: id, entityId: entB }));
 
     expect((track(archived, entB, 1) as { _tag: string })._tag).toBe("EntityArchived");
-    expect((run(archived, new ArchiveEntity({ entityId: entB })) as { _tag: string })._tag).toBe(
-      "EntityArchived",
-    );
+    expect(
+      (run(archived, new ArchiveEntity({ account: id, entityId: entB })) as { _tag: string })._tag,
+    ).toBe("EntityArchived");
     expect(
       (
-        run(archived, new GrantBalance({ feature: "messages", granted: 1, entity: entB })) as {
+        run(
+          archived,
+          new GrantBalance({ account: id, feature: "messages", granted: 1, entity: entB }),
+        ) as {
           _tag: string;
         }
       )._tag,
@@ -322,11 +330,15 @@ describe("the entity lifecycle", () => {
 
   it("renames without moving a balance and records nothing for an equal name", () => {
     const state = attach(subscribed(), entA, "A");
-    const renamed = accepted(state, new UpdateEntity({ entityId: entA, name: "Support EU" }));
+
+    const renamed = accepted(
+      state,
+      new UpdateEntity({ account: id, entityId: entA, name: "Support EU" }),
+    );
 
     expect(entityOf(renamed, entA)?.name).toBe("Support EU");
     expect(
-      eventsOf(renamed, new UpdateEntity({ entityId: entA, name: "Support EU" })),
+      eventsOf(renamed, new UpdateEntity({ account: id, entityId: entA, name: "Support EU" })),
     ).toHaveLength(0);
   });
 
@@ -336,6 +348,7 @@ describe("the entity lifecycle", () => {
     const seated = accepted(
       state,
       new ChangeTier({
+        account: id,
         tier: "team",
         allowances: { seats: allowance(seats, { included: 2 }) },
         credits: 0,
@@ -345,17 +358,23 @@ describe("the entity lifecycle", () => {
       }),
     );
 
-    const inUse = accepted(seated, new SetUsage({ feature: "seats", usage: 1, entity: entA }));
-
-    expect((run(inUse, new ArchiveEntity({ entityId: entA })) as { _tag: string })._tag).toBe(
-      "EntityHasOccupancy",
+    const inUse = accepted(
+      seated,
+      new SetUsage({ account: id, feature: "seats", usage: 1, entity: entA }),
     );
 
-    const zeroed = accepted(inUse, new SetUsage({ feature: "seats", usage: 0, entity: entA }));
+    expect(
+      (run(inUse, new ArchiveEntity({ account: id, entityId: entA })) as { _tag: string })._tag,
+    ).toBe("EntityHasOccupancy");
 
-    expect((run(zeroed, new ArchiveEntity({ entityId: entA })) as { _tag: string })._tag).not.toBe(
-      "EntityHasOccupancy",
+    const zeroed = accepted(
+      inUse,
+      new SetUsage({ account: id, feature: "seats", usage: 0, entity: entA }),
     );
+
+    expect(
+      (run(zeroed, new ArchiveEntity({ account: id, entityId: entA })) as { _tag: string })._tag,
+    ).not.toBe("EntityHasOccupancy");
   });
 
   it("returns the entity's own sources to the customer and holds nothing afterwards", () => {
@@ -363,12 +382,12 @@ describe("the entity lifecycle", () => {
 
     const granted = accepted(
       state,
-      new GrantBalance({ feature: "messages", granted: 25, entity: entA }),
+      new GrantBalance({ account: id, feature: "messages", granted: 25, entity: entA }),
     );
 
     const before = remainingOf(scopeStateOf(granted), "messages") ?? 0;
 
-    const events = eventsOf(granted, new ArchiveEntity({ entityId: entA }));
+    const events = eventsOf(granted, new ArchiveEntity({ account: id, entityId: entA }));
 
     const archive = events.find((event) => event._tag === "EntityArchived") as
       | { returned: ReadonlyArray<{ feature: string; kind: string; amount: number }> }
@@ -384,7 +403,7 @@ describe("the entity lifecycle", () => {
       expect.objectContaining({ feature: "messages", kind: "grant", amount: 25 }),
     );
 
-    const archived = accepted(granted, new ArchiveEntity({ entityId: entA }));
+    const archived = accepted(granted, new ArchiveEntity({ account: id, entityId: entA }));
     const record = entityOf(archived, entA);
 
     expect(record?.status).toBe("archived");
@@ -401,10 +420,14 @@ describe("the close", () => {
 
     const granted = accepted(
       state,
-      new GrantBalance({ feature: "messages", granted: 40, entity: entA }),
+      new GrantBalance({ account: id, feature: "messages", granted: 40, entity: entA }),
     );
 
-    const closed = accepted(granted, new ClosePeriod({ periodEnd: monthLater }), monthLater);
+    const closed = accepted(
+      granted,
+      new ClosePeriod({ account: id, periodEnd: monthLater }),
+      monthLater,
+    );
 
     // The plan source restarted at 50; the lifetime grant is still 40.
     expect(remainingOf(scopeStateOf(closed, entA), "messages")).toBe(90);
@@ -419,6 +442,7 @@ describe("a read for one scope", () => {
 
     traced.step(
       new ChangeTier({
+        account: id,
         tier: "team",
         allowances: { messages: allowance(messages, { included: 50 }) },
         credits: 0,
@@ -427,7 +451,7 @@ describe("a read for one scope", () => {
         entity: entA,
       }),
     );
-    traced.step(new TrackUsage({ feature: "messages", amount: 10, entity: entA }));
+    traced.step(new TrackUsage({ account: id, feature: "messages", amount: 10, entity: entA }));
 
     const balance = balanceOfEntity(traced.view(), "ent_a", "messages");
 
@@ -440,8 +464,8 @@ describe("a read for one scope", () => {
 
   it("answers an archived entity with an empty balance, not the sibling's", () => {
     const traced = entityScenario();
-    traced.step(new ArchiveEntity({ entityId: entA }));
-    traced.step(new ClosePeriod({ periodEnd: monthLater }), monthLater);
+    traced.step(new ArchiveEntity({ account: id, entityId: entA }));
+    traced.step(new ClosePeriod({ account: id, periodEnd: monthLater }), monthLater);
 
     expect(balanceOfEntity(traced.view(), "ent_a", "messages")?.breakdown).toEqual([]);
     // The close re-grants the customer's pooled source; the sibling still sees
@@ -458,7 +482,7 @@ describe("the catalog surface", () => {
   });
 
   it("declares the entity vocabulary the rest of the slice names", () => {
-    expect(new AttachEntity({ entityId: entA })._tag).toBe("AttachEntity");
+    expect(new AttachEntity({ account: id, entityId: entA })._tag).toBe("AttachEntity");
     expect(typeof feature).toBe("function");
   });
 });
@@ -486,9 +510,11 @@ describe("a pooled item that bills", () => {
 
   it("prices a child scope's draw with the pool's terms, not the scope's", () => {
     const traced = scenario(billedPool());
-    traced.step(new AttachEntity({ entityId: entA, name: "A" }));
+    traced.step(new AttachEntity({ account: id, entityId: entA, name: "A" }));
 
-    const result = traced.step(new TrackUsage({ feature: "messages", amount: 150, entity: entA }));
+    const result = traced.step(
+      new TrackUsage({ account: id, feature: "messages", amount: 150, entity: entA }),
+    );
 
     const event =
       result._tag === "Accepted"
@@ -516,11 +542,13 @@ describe("a pooled item that bills", () => {
 
   it("starts the pool's spent count over at the boundary", () => {
     const traced = scenario(billedPool());
-    traced.step(new AttachEntity({ entityId: entA, name: "A" }));
-    traced.step(new TrackUsage({ feature: "messages", amount: 150, entity: entA }));
-    traced.step(new ClosePeriod({ periodEnd: monthLater }), monthLater);
+    traced.step(new AttachEntity({ account: id, entityId: entA, name: "A" }));
+    traced.step(new TrackUsage({ account: id, feature: "messages", amount: 150, entity: entA }));
+    traced.step(new ClosePeriod({ account: id, periodEnd: monthLater }), monthLater);
 
-    const result = traced.step(new TrackUsage({ feature: "messages", amount: 50, entity: entA }));
+    const result = traced.step(
+      new TrackUsage({ account: id, feature: "messages", amount: 50, entity: entA }),
+    );
 
     const event =
       result._tag === "Accepted"
@@ -541,11 +569,11 @@ describe("a pooled item that bills", () => {
       billedPool({ billingControls: { spendLimits: [{ featureId: "messages", amount: 100 }] } }),
     );
 
-    traced.step(new AttachEntity({ entityId: entA, name: "A" }));
-    traced.step(new TrackUsage({ feature: "messages", amount: 150, entity: entA }));
+    traced.step(new AttachEntity({ account: id, entityId: entA, name: "A" }));
+    traced.step(new TrackUsage({ account: id, feature: "messages", amount: 150, entity: entA }));
 
     const refused = traced.step(
-      new TrackUsage({ feature: "messages", amount: 10, entity: entA }),
+      new TrackUsage({ account: id, feature: "messages", amount: 10, entity: entA }),
     ) as { readonly _tag: string; readonly rejection?: { readonly _tag: string } };
 
     // The ceiling is the customer's, and it judged the pool's spend from a
@@ -579,6 +607,7 @@ describe("a split draw is one money total", () => {
 
     traced.step(
       new ChangeTier({
+        account: id,
         tier: "pool",
         addOn: true,
         allowances: {
@@ -597,10 +626,11 @@ describe("a split draw is one money total", () => {
       }),
     );
 
-    traced.step(new AttachEntity({ entityId: entA, name: "A" }));
+    traced.step(new AttachEntity({ account: id, entityId: entA, name: "A" }));
 
     traced.step(
       new ChangeTier({
+        account: id,
         tier: "team",
         allowances: {
           messages: allowance(messages, {
@@ -619,12 +649,15 @@ describe("a split draw is one money total", () => {
     );
 
     if ((input.poolGrant ?? 0) > 0) {
-      traced.step(new GrantBalance({ feature: "messages", granted: input.poolGrant ?? 0 }));
+      traced.step(
+        new GrantBalance({ account: id, feature: "messages", granted: input.poolGrant ?? 0 }),
+      );
     }
 
     if ((input.ownGrant ?? 0) > 0) {
       traced.step(
         new GrantBalance({
+          account: id,
           feature: "messages",
           granted: input.ownGrant ?? 0,
           entity: entA,
@@ -635,6 +668,7 @@ describe("a split draw is one money total", () => {
     if (input.spendLimit !== undefined) {
       traced.step(
         new SetBillingControls({
+          account: id,
           billingControls: {
             spendLimits: [{ featureId: "messages", amount: input.spendLimit }],
           },
@@ -658,7 +692,7 @@ describe("a split draw is one money total", () => {
     const recorded = traced.events.length;
 
     const refused = traced.step(
-      new TrackUsage({ feature: "messages", amount: 5, entity: entA }),
+      new TrackUsage({ account: id, feature: "messages", amount: 5, entity: entA }),
     ) as TrackedRefusal;
 
     expect(refused._tag).toBe("Rejected");
@@ -680,7 +714,7 @@ describe("a split draw is one money total", () => {
     });
 
     const result = traced.step(
-      new TrackUsage({ feature: "messages", amount: 4, entity: entA }),
+      new TrackUsage({ account: id, feature: "messages", amount: 4, entity: entA }),
     ) as {
       readonly _tag: string;
       readonly events: ReadonlyArray<{
@@ -711,7 +745,7 @@ describe("a split draw is one money total", () => {
     });
 
     const refused = traced.step(
-      new TrackUsage({ feature: "messages", amount: 5, entity: entA }),
+      new TrackUsage({ account: id, feature: "messages", amount: 5, entity: entA }),
     ) as TrackedRefusal;
 
     expect(refused._tag).toBe("Rejected");
@@ -730,7 +764,7 @@ describe("a split draw is one money total", () => {
     });
 
     const result = accepted.step(
-      new TrackUsage({ feature: "messages", amount: 3, entity: entA }),
+      new TrackUsage({ account: id, feature: "messages", amount: 3, entity: entA }),
     ) as {
       readonly _tag: string;
       readonly events: ReadonlyArray<{ readonly _tag: string; readonly charge?: number }>;
@@ -744,7 +778,9 @@ describe("a split draw is one money total", () => {
       poolMoneyCap: 100,
       ownGrant: 4,
       poolGrant: 10,
-    }).step(new TrackUsage({ feature: "messages", amount: 4, entity: entA })) as TrackedRefusal;
+    }).step(
+      new TrackUsage({ account: id, feature: "messages", amount: 4, entity: entA }),
+    ) as TrackedRefusal;
 
     expect(refused._tag).toBe("Rejected");
     expect(refused.rejection?._tag).toBe("MoneyCapExceeded");
@@ -760,7 +796,7 @@ describe("a split draw is one money total", () => {
     });
 
     const result = accepted.step(
-      new TrackUsage({ feature: "messages", amount: 3, entity: entA }),
+      new TrackUsage({ account: id, feature: "messages", amount: 3, entity: entA }),
     ) as {
       readonly _tag: string;
       readonly events: ReadonlyArray<{ readonly _tag: string; readonly charge?: number }>;
@@ -773,7 +809,9 @@ describe("a split draw is one money total", () => {
       ownMoneyCap: 2,
       poolMoneyCap: 8,
       poolGrant: 10,
-    }).step(new TrackUsage({ feature: "messages", amount: 5, entity: entA })) as TrackedRefusal;
+    }).step(
+      new TrackUsage({ account: id, feature: "messages", amount: 5, entity: entA }),
+    ) as TrackedRefusal;
 
     expect(refused._tag).toBe("Rejected");
     expect(refused.rejection?._tag).toBe("MoneyCapExceeded");
@@ -803,7 +841,7 @@ describe("a split draw is one money total", () => {
     ).toBe(false);
 
     const refused = traced.step(
-      new TrackUsage({ feature: "messages", amount: 5, entity: entA }),
+      new TrackUsage({ account: id, feature: "messages", amount: 5, entity: entA }),
     ) as TrackedRefusal;
 
     expect(refused._tag).toBe("Rejected");

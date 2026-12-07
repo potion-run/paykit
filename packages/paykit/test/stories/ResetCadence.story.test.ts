@@ -57,8 +57,8 @@ it.effect("a never-reset allowance keeps its usage across a period close", () =>
     Story.provide(Actor, system("test")),
     Story.clock(start),
     Story.when(
-      account,
       new Subscribe({
+        account: account.id,
         credits: 0,
         creditsExpire: "period",
         rates: {},
@@ -85,7 +85,7 @@ it.effect("a never-reset allowance keeps its usage across a period close", () =>
         statusAfter: "active",
       }),
     ),
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 20 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 20 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -97,7 +97,7 @@ it.effect("a never-reset allowance keeps its usage across a period close", () =>
         remainingAfter: 80,
       }),
     ),
-    Story.when(account, new TrackUsage({ feature: "seats", amount: 2 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "seats", amount: 2 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -165,8 +165,8 @@ it.effect(
       Story.provide(Actor, system("test")),
       Story.clock(start),
       Story.when(
-        account,
         new Subscribe({
+          account: account.id,
           credits: 0,
           creditsExpire: "period",
           rates: {},
@@ -193,7 +193,9 @@ it.effect(
           statusAfter: "active",
         }),
       ),
-      Story.when(account, new Hold({ holdId: "msg-hold", feature: "messages", amount: 20 })),
+      Story.when(
+        new Hold({ account: account.id, holdId: "msg-hold", feature: "messages", amount: 20 }),
+      ),
       Story.then(
         account,
         new UsageReserved({
@@ -208,8 +210,8 @@ it.effect(
         }),
       ),
       Story.when(
-        account,
         new Hold({
+          account: account.id,
           holdId: "seat-hold",
           feature: "seats",
           amount: 2,

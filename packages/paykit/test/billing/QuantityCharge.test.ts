@@ -41,8 +41,8 @@ const subscribed = (provider: string) =>
     const ref = Subscription.ref(account);
     yield* asSystem(
       subscription.send(
-        ref,
         new Subscribe({
+          account: ref.id,
           credits: 0,
           creditsExpire: "period",
           rates: terms.rates,
@@ -54,8 +54,8 @@ const subscribed = (provider: string) =>
     );
     yield* asSystem(
       subscription.send(
-        ref,
         new AttachProviderRef({
+          account: ref.id,
           provider,
           refs: { customer: "cus_1", subscription: "sub_1" },
         }),

@@ -181,7 +181,6 @@ const { test } = Test.make({
   providers: WebhookEndpointProvider().pipe(
     Layer.provideMerge(
       Layer.mergeAll(
-        DistilledPolar.PolarProtocol,
         polar.layer,
         Layer.succeed(
           DistilledPolar.Credentials,

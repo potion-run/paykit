@@ -34,7 +34,15 @@ import {
 import { UsageRecorded } from "../../src/Subscription/TrackUsage.command.ts";
 import { withSoldPlan } from "../support/Plans.ts";
 import { assertProperty } from "../support/Property.ts";
-import { commandOf, decideAt, evolveAt, isAccepted, start, subscribedAt } from "./Arbitraries.ts";
+import {
+  commandOf,
+  decideAt,
+  evolveAt,
+  isAccepted,
+  start,
+  subscribedAt,
+  propertyAccount,
+} from "./Arbitraries.ts";
 
 const Credits = Schema.Int.pipe(Schema.check(Schema.isBetween({ minimum: 0, maximum: 20_000 })));
 const Rate = Schema.Int.pipe(Schema.check(Schema.isBetween({ minimum: 0, maximum: 20 })));
@@ -192,7 +200,13 @@ describe("the top-up cooldown deadline", () => {
         const until = DateTime.addDuration(start, Duration.minutes(cooldownMinutes));
         const state = { ...subscribedAt("pro"), topUpCooldownUntil: until };
         const now = DateTime.addDuration(start, Duration.minutes(elapsedMinutes));
-        const decision = decideAt(state, new TopUpCooldownElapsed(), now, "deadline");
+
+        const decision = decideAt(
+          state,
+          new TopUpCooldownElapsed({ account: propertyAccount }),
+          now,
+          "deadline",
+        );
 
         if (!isAccepted(decision)) return false;
         const cleared = decision.length === 1 && decision[0]!._tag === "TopUpCooldownCleared";
@@ -211,11 +225,17 @@ describe("the top-up cooldown deadline", () => {
       Arbitrary.schema(Deadline),
       ({ elapsedMinutes }) => {
         const now = DateTime.addDuration(start, Duration.minutes(elapsedMinutes));
-        const cleared = decideAt(subscribedAt("pro"), new TopUpCooldownElapsed(), now, "deadline");
+
+        const cleared = decideAt(
+          subscribedAt("pro"),
+          new TopUpCooldownElapsed({ account: propertyAccount }),
+          now,
+          "deadline",
+        );
 
         const unopened = decideAt(
           initialSubscriptionState,
-          new TopUpCooldownElapsed(),
+          new TopUpCooldownElapsed({ account: propertyAccount }),
           now,
           "deadline",
         );
@@ -358,6 +378,7 @@ describe("the purchase records the money it was given", () => {
             : DateTime.addDuration(start, Duration.minutes(cooldownMinutes));
 
         const command = new PurchaseCredits({
+          account: propertyAccount,
           tier: "pack",
           amount,
           ...(money._tag === "Invoice" ? { invoiceId: money.id } : {}),
@@ -435,6 +456,7 @@ describe("the pack and the bound a standing's line selects", () => {
     const state = subscribedAt("pro");
 
     const failure = new RecordTopUpFailure({
+      account: propertyAccount,
       tier: "pack",
       price: { amount: 4_900, currency: "usd", interval: "month" },
       provider: "stripe",
@@ -470,6 +492,7 @@ describe("the pack and the bound a standing's line selects", () => {
       const bought = decideAt(
         failed,
         new PurchaseCredits({
+          account: propertyAccount,
           tier: "pack",
           amount: 100,
           price: { amount: 4_900, currency: "usd", interval: "month" },
@@ -526,7 +549,7 @@ describe("the retry budget", () => {
   it("records a rung only while the attempt it names is still the standing's", () => {
     const live = decideAt(
       standing({ topUpAttempts: 1 }),
-      new RetryTopUp({ attempt: 1 }),
+      new RetryTopUp({ account: propertyAccount, attempt: 1 }),
       start,
       "rung",
     );
@@ -536,7 +559,7 @@ describe("the retry budget", () => {
     // A success or a newer failure moved the count, so the rung is stale.
     const stale = decideAt(
       standing({ topUpAttempts: 2 }),
-      new RetryTopUp({ attempt: 1 }),
+      new RetryTopUp({ account: propertyAccount, attempt: 1 }),
       start,
       "rung",
     );
@@ -547,7 +570,7 @@ describe("the retry budget", () => {
   it("records nothing for a pool that recovered, a cooldown, or no line", () => {
     const recovered = decideAt(
       standing({ credits: 5_000 }),
-      new RetryTopUp({ attempt: 0 }),
+      new RetryTopUp({ account: propertyAccount, attempt: 0 }),
       start,
       "rung",
     );
@@ -556,14 +579,19 @@ describe("the retry budget", () => {
 
     const cooling = decideAt(
       standing({ topUpCooldownUntil: hour }),
-      new RetryTopUp({ attempt: 0 }),
+      new RetryTopUp({ account: propertyAccount, attempt: 0 }),
       start,
       "rung",
     );
 
     expect(isAccepted(cooling) && cooling).toEqual([]);
 
-    const noLine = decideAt(standing({}, null), new RetryTopUp({ attempt: 0 }), start, "rung");
+    const noLine = decideAt(
+      standing({}, null),
+      new RetryTopUp({ account: propertyAccount, attempt: 0 }),
+      start,
+      "rung",
+    );
 
     expect(isAccepted(noLine) && noLine).toEqual([]);
   });

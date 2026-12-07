@@ -15,6 +15,7 @@ import {
   type StandingTransition,
 } from "../../src/Subscription/StandingPhase.ts";
 import { initialSubscriptionState } from "../../src/Subscription/Subscription.state.ts";
+import { propertyAccount } from "../properties/Arbitraries.ts";
 import {
   Script,
   type CommandPlan,
@@ -196,6 +197,7 @@ describe("standingConditionsOf", () => {
       const state = subscribedAt("free");
 
       const command = new Hold({
+        account: propertyAccount,
         holdId: "hold-phase",
         feature: "messages",
         amount: 10,

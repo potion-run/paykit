@@ -43,8 +43,8 @@ export class CustomerCreated extends Domain.Event("CustomerCreated", {
  * @provides Paykit.CreateCustomer
  */
 export class CreateCustomer extends Domain.Command("CreateCustomer", {
-  target: AccountId,
   input: {
+    account: AccountId,
     name: Schema.optionalKey(Schema.String),
     email: Schema.optionalKey(Schema.String),
   },

@@ -15,8 +15,8 @@ export class PaymentRecorded extends Domain.Event("PaymentRecorded", {
 
 /** Record a payment that recovers an account in grace. */
 export class RecordPayment extends Domain.Command("RecordPayment", {
-  target: AccountId,
   input: {
+    account: AccountId,
     amount: Schema.Int,
     currency: Schema.String,
     chargeId: Schema.optionalKey(Schema.String),

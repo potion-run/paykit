@@ -104,33 +104,38 @@ const targetOf = (step: EntityStep): EntityPlanIdType | null => {
 const commandFor = (step: EntityStep, state: SubscriptionState, index: number) => {
   switch (step._tag) {
     case "Attach":
-      return new AttachEntity({ entityId: entityIdOf(step.entityId) });
+      return new AttachEntity({ account: propertyAccount, entityId: entityIdOf(step.entityId) });
     case "Plan":
       return new ChangeTier({
+        account: propertyAccount,
         tier: "team",
         ...termsOf("team"),
         entity: entityIdOf(step.entityId),
       });
     case "Grant":
       return new GrantBalance({
+        account: propertyAccount,
         feature: "messages",
         granted: step.amount,
         entity: entityIdOf(step.entityId),
       });
     case "Spend":
       return new TrackUsage({
+        account: propertyAccount,
         feature: "messages",
         amount: step.amount,
         entity: entityIdOf(step.entityId),
       });
     case "Seat":
       return new SetUsage({
+        account: propertyAccount,
         feature: "seats",
         usage: step.usage,
         entity: entityIdOf(step.entityId),
       });
     case "Quantity":
       return new SetQuantity({
+        account: propertyAccount,
         feature: "seats",
         quantity: step.quantity,
         dedupeKey: `quantity-${index}`,
@@ -138,15 +143,17 @@ const commandFor = (step: EntityStep, state: SubscriptionState, index: number) =
       });
     case "Transfer":
       return new TransferBalance({
+        account: propertyAccount,
         from: { kind: "entity", entityId: entityIdOf(step.from) },
         to: { kind: "entity", entityId: entityIdOf(step.to) },
         feature: "messages",
         amount: step.amount,
       });
     case "Archive":
-      return new ArchiveEntity({ entityId: entityIdOf(step.entityId) });
+      return new ArchiveEntity({ account: propertyAccount, entityId: entityIdOf(step.entityId) });
     case "Close":
       return new ClosePeriod({
+        account: propertyAccount,
         periodEnd: state._tag === "Subscribed" ? state.period.end : start,
       });
   }
@@ -218,13 +225,21 @@ const seededWithView = (): {
     view = foldView(view, decision);
   };
 
-  step(new Subscribe({ tier: "base", ...termsOf("base") }), "seed-open");
-  step(new ChangeTier({ tier: "pool", ...termsOf("pool") }), "seed-pool");
+  step(new Subscribe({ account: propertyAccount, tier: "base", ...termsOf("base") }), "seed-open");
+  step(new ChangeTier({ account: propertyAccount, tier: "pool", ...termsOf("pool") }), "seed-pool");
 
   for (const id of entityIds) {
-    step(new AttachEntity({ entityId: entityIdOf(id) }), `seed-attach-${id}`);
     step(
-      new ChangeTier({ tier: "team", ...termsOf("team"), entity: entityIdOf(id) }),
+      new AttachEntity({ account: propertyAccount, entityId: entityIdOf(id) }),
+      `seed-attach-${id}`,
+    );
+    step(
+      new ChangeTier({
+        account: propertyAccount,
+        tier: "team",
+        ...termsOf("team"),
+        entity: entityIdOf(id),
+      }),
       `seed-plan-${id}`,
     );
   }
@@ -288,25 +303,33 @@ const noSpendAfterArchive = (state: SubscriptionState, id: EntityPlanIdType): vo
   };
 
   const commands: ReadonlyArray<{ readonly _tag: string }> = [
-    new AttachEntity({ entityId: entity }),
-    new ChangeTier({ tier: "team", ...termsOf("team"), entity }),
-    new GrantBalance({ feature: "messages", granted: 1, entity }),
-    new TrackUsage({ feature: "messages", amount: 1, entity }),
-    new SetUsage({ feature: "seats", usage: 1, entity }),
-    new SetQuantity({ feature: "seats", quantity: 1, dedupeKey: `probe-${id}`, entity }),
+    new AttachEntity({ account: propertyAccount, entityId: entity }),
+    new ChangeTier({ account: propertyAccount, tier: "team", ...termsOf("team"), entity }),
+    new GrantBalance({ account: propertyAccount, feature: "messages", granted: 1, entity }),
+    new TrackUsage({ account: propertyAccount, feature: "messages", amount: 1, entity }),
+    new SetUsage({ account: propertyAccount, feature: "seats", usage: 1, entity }),
+    new SetQuantity({
+      account: propertyAccount,
+      feature: "seats",
+      quantity: 1,
+      dedupeKey: `probe-${id}`,
+      entity,
+    }),
     new TransferBalance({
+      account: propertyAccount,
       from: { kind: "entity", entityId: entity },
       to: { kind: "entity", entityId: other },
       feature: "messages",
       amount: 1,
     }),
     new TransferBalance({
+      account: propertyAccount,
       from: { kind: "entity", entityId: other },
       to: { kind: "entity", entityId: entity },
       feature: "messages",
       amount: 1,
     }),
-    new ArchiveEntity({ entityId: entity }),
+    new ArchiveEntity({ account: propertyAccount, entityId: entity }),
   ];
 
   for (const command of commands) {
@@ -519,7 +542,12 @@ describe("the entity invariants, pinned", () => {
 
     const decision = decideAt(
       state,
-      new TrackUsage({ feature: "messages", amount: 80, entity: entityIdOf("ent-a") }),
+      new TrackUsage({
+        account: propertyAccount,
+        feature: "messages",
+        amount: 80,
+        entity: entityIdOf("ent-a"),
+      }),
       start,
       "pooled-draw",
     );
@@ -549,6 +577,7 @@ describe("the entity invariants, pinned", () => {
     const decision = decideAt(
       state,
       new TransferBalance({
+        account: propertyAccount,
         from: { kind: "entity", entityId: entityIdOf("ent-a") },
         to: { kind: "entity", entityId: entityIdOf("ent-b") },
         feature: "messages",
@@ -587,6 +616,7 @@ describe("the entity invariants, pinned", () => {
     const granted = decideAt(
       state,
       new GrantBalance({
+        account: propertyAccount,
         feature: "messages",
         granted: 10,
         entity: entityIdOf("ent-a"),
@@ -601,7 +631,7 @@ describe("the entity invariants, pinned", () => {
 
     const archived = decideAt(
       state,
-      new ArchiveEntity({ entityId: entityIdOf("ent-a") }),
+      new ArchiveEntity({ account: propertyAccount, entityId: entityIdOf("ent-a") }),
       start,
       "archive-pinned",
     );

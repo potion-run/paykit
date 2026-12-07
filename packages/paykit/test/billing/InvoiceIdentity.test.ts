@@ -22,6 +22,7 @@ import {
 } from "../../src/Subscription/SetQuantity.command.ts";
 import { chargedOf, type SubscribedState } from "../../src/Subscription/Subscription.state.ts";
 import { tier } from "../../src/Tier.ts";
+import { propertyAccount } from "../properties/Arbitraries.ts";
 import {
   type Decision,
   type TierName,
@@ -74,6 +75,7 @@ const changeTo = (state: SubscribedState, tierId: TierName, now: DateTime.Utc) =
   return decideAt(
     state,
     new ChangeTier({
+      account: propertyAccount,
       tier: tierId,
       ...terms,
       proration: prorationFor(state, tierId, now),
@@ -114,6 +116,7 @@ describe("a tier proration invoice names the change it settles", () => {
     const stale = decideAt(
       unlimited,
       new RecordProrationInvoice({
+        account: propertyAccount,
         prorationId: "1",
         invoiceId: "in_old",
         amount: 8_000,
@@ -140,6 +143,7 @@ describe("a tier proration invoice names the change it settles", () => {
     const wrongAmount = decideAt(
       unlimited,
       new RecordProrationInvoice({
+        account: propertyAccount,
         prorationId: "2",
         invoiceId: "in_arbitrary",
         amount: 999_999,
@@ -155,6 +159,7 @@ describe("a tier proration invoice names the change it settles", () => {
     const wrongCurrency = decideAt(
       unlimited,
       new RecordProrationInvoice({
+        account: propertyAccount,
         prorationId: "2",
         invoiceId: "in_arbitrary",
         amount: 10_000,
@@ -174,6 +179,7 @@ describe("a tier proration invoice names the change it settles", () => {
     const invoice = decideAt(
       unlimited,
       new RecordProrationInvoice({
+        account: propertyAccount,
         prorationId: "2",
         invoiceId: "in_new",
         amount: 10_000,
@@ -199,6 +205,7 @@ describe("a tier proration invoice names the change it settles", () => {
     const replay = decideAt(
       invoiced,
       new RecordProrationInvoice({
+        account: propertyAccount,
         prorationId: "2",
         invoiceId: "in_again",
         amount: 10_000,
@@ -217,7 +224,12 @@ describe("a quantity proration invoice settles exactly its change", () => {
   const opened = () => subscribedIn(seatsCatalog, "team");
 
   const setQuantity = (state: SubscribedState, quantity: number, key: string) =>
-    decideAt(state, new SetQuantity({ feature: "seats", quantity, dedupeKey: key }), at, key);
+    decideAt(
+      state,
+      new SetQuantity({ account: propertyAccount, feature: "seats", quantity, dedupeKey: key }),
+      at,
+      key,
+    );
 
   const changed = (state: SubscribedState, quantity: number, key: string) =>
     subscribed(evolveAt(state, accepted(setQuantity(state, quantity, key)), at, key));
@@ -237,6 +249,7 @@ describe("a quantity proration invoice settles exactly its change", () => {
     const wrongAmount = decideAt(
       state,
       new RecordQuantityProrationInvoice({
+        account: propertyAccount,
         prorationId: "seats:add",
         invoiceId: "in_quantity",
         amount: entry.proration.due + 1,
@@ -252,6 +265,7 @@ describe("a quantity proration invoice settles exactly its change", () => {
     const wrongCurrency = decideAt(
       state,
       new RecordQuantityProrationInvoice({
+        account: propertyAccount,
         prorationId: "seats:add",
         invoiceId: "in_quantity",
         amount: entry.proration.due,
@@ -278,6 +292,7 @@ describe("a quantity proration invoice settles exactly its change", () => {
     const invoice = decideAt(
       state,
       new RecordQuantityProrationInvoice({
+        account: propertyAccount,
         prorationId: "seats:add",
         invoiceId: "in_quantity",
         amount: entry.proration.due,
@@ -310,6 +325,7 @@ describe("a quantity proration invoice settles exactly its change", () => {
       const invoice = decideAt(
         reduced,
         new RecordQuantityProrationInvoice({
+          account: propertyAccount,
           prorationId: "seats:drop",
           invoiceId: "in_credit",
           amount,
@@ -339,6 +355,7 @@ describe("a quantity proration invoice settles exactly its change", () => {
           decideAt(
             raised,
             new RecordQuantityProrationInvoice({
+              account: propertyAccount,
               prorationId: "seats:key",
               invoiceId: "in_first",
               amount: entry.proration.due,

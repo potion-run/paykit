@@ -60,8 +60,11 @@ const referred = (account: string, provider: string) =>
   Effect.gen(function* () {
     const subscription = yield* Subscription;
     yield* subscription.send(
-      Subscription.ref(account),
-      new AttachProviderRef({ provider, refs: { checkout: `ref_${provider}` } }),
+      new AttachProviderRef({
+        account: Subscription.ref(account).id,
+        provider,
+        refs: { checkout: `ref_${provider}` },
+      }),
     );
   });
 

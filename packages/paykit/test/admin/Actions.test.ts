@@ -403,37 +403,41 @@ const commandFor = (
 
   switch (action) {
     case "GrantCredits":
-      return new GrantCredits({ amount: 250 });
+      return new GrantCredits({ account: propertyAccount, amount: 250 });
     case "ExtendTrial":
-      return new ExtendTrial({ trialEndsAt: extended });
+      return new ExtendTrial({ account: propertyAccount, trialEndsAt: extended });
     case "EnterGrace":
-      return new EnterGrace({ graceUntil: soon });
+      return new EnterGrace({ account: propertyAccount, graceUntil: soon });
     case "RecordPayment":
-      return new RecordPayment({ amount: 100, currency: "usd" });
+      return new RecordPayment({ account: propertyAccount, amount: 100, currency: "usd" });
     case "RecordPaymentFailure":
-      return new RecordPaymentFailure({ reason: "card_declined", graceUntil: soon });
+      return new RecordPaymentFailure({
+        account: propertyAccount,
+        reason: "card_declined",
+        graceUntil: soon,
+      });
     case "Recover":
-      return new Recover();
+      return new Recover({ account: propertyAccount });
     case "Expire":
-      return new Expire();
+      return new Expire({ account: propertyAccount });
     case "ScheduleCancellation":
-      return new ScheduleCancellation();
+      return new ScheduleCancellation({ account: propertyAccount });
     case "Resume":
-      return new Resume();
+      return new Resume({ account: propertyAccount });
     case "WithdrawTierChange":
-      return new WithdrawTierChange();
+      return new WithdrawTierChange({ account: propertyAccount });
     case "ChangeTier": {
       if (tierId === null) return null;
       const plan = planChangeTier(generatedCatalog, tierId, state, now);
 
-      return plan === null ? null : new ChangeTier(plan.input);
+      return plan === null ? null : new ChangeTier({ ...plan.input, account: propertyAccount });
     }
 
     case "ScheduleTierChange": {
       if (tierId === null) return null;
       const input = scheduleTierChangeInputOf(generatedCatalog, tierId);
 
-      return input === null ? null : new ScheduleTierChange(input);
+      return input === null ? null : new ScheduleTierChange({ ...input, account: propertyAccount });
     }
 
     case "Refund":
@@ -458,7 +462,6 @@ describe("offered actions", () => {
         const billing = foldBilling(events);
         const entitlements = foldEntitlements(events);
         const context = Context.make(Actor, admin("ops_property"));
-        const id = Subscription.ref(propertyAccount).id;
         const offered = actionsFor(billing, { catalog: generatedCatalog, entitlements });
 
         for (const descriptor of offered) {
@@ -480,7 +483,6 @@ describe("offered actions", () => {
             if (command === null) return false;
 
             const prediction = Subscription.predict(state, command, {
-              id,
               now,
               context,
             });

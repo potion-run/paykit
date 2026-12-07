@@ -3,6 +3,7 @@ import * as Arbitrary from "effect/Arbitrary";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import { planItemsOf } from "../../src/Catalog.ts";
+import { Subscription } from "../../src/Subscription/Subscription.aggregate.ts";
 import {
   allowancesOf,
   initialSubscriptionState,
@@ -23,6 +24,7 @@ import {
 } from "./Arbitraries.ts";
 
 const account = "acct_property";
+const accountId = Subscription.ref(account).id;
 
 const UsageStep = Schema.Struct({ amount: Amount, dedupeKey: DedupeKey });
 
@@ -52,6 +54,7 @@ const activated = (tier: TierName): SubscribedState => {
 
 const track = (amount: number, dedupeKey?: string) =>
   new TrackUsage({
+    account: accountId,
     feature: "messages",
     amount,
     ...(dedupeKey === undefined ? {} : { dedupeKey }),

@@ -187,8 +187,11 @@ export const DunningLive = Dunning.toLayer(
           Effect.flatMap(() =>
             asSystem(
               subscriptions.send(
-                key,
-                new RecordPayment({ amount: event.amount, currency: event.currency }),
+                new RecordPayment({
+                  account: key.id,
+                  amount: event.amount,
+                  currency: event.currency,
+                }),
                 { commandId: paymentCommandId(key.id, event.startedAt, event.attempt) },
               ),
             ).pipe(Effect.catchTag("NotInGrace", () => Effect.void)),
@@ -197,11 +200,7 @@ export const DunningLive = Dunning.toLayer(
             PaymentDeclined: (declined) =>
               asSystem(
                 subscriptions.send(
-                  key,
-                  new RecordPaymentFailure({
-                    reason: declined.code,
-                    graceUntil,
-                  }),
+                  new RecordPaymentFailure({ account: key.id, reason: declined.code, graceUntil }),
                   { commandId: failureCommandId(key.id, event.startedAt, event.attempt) },
                 ),
               ).pipe(Effect.asVoid),
@@ -214,7 +213,7 @@ export const DunningLive = Dunning.toLayer(
 
       if (standing.status !== "grace" || standing.graceUntil === undefined) return;
 
-      yield* subscriptions.schedule(key, new GraceElapsed(), {
+      yield* subscriptions.schedule(new GraceElapsed({ account: key.id }), {
         at: standing.graceUntil,
         commandId: `grace-elapsed:${standing.graceUntil.epochMilliseconds}`,
       });
@@ -235,11 +234,17 @@ export const DunningLive = Dunning.toLayer(
         // A rung at or past the deadline is not a retry; `GraceElapsed` acts there.
         if (DateTime.toEpochMillis(retryAt) >= graceMillis) continue;
         const afterAttempt = index + 1;
-        yield* subscriptions.schedule(key, new DunningRetry({ afterAttempt, startedAt }), {
-          at: retryAt,
-          commandId: dunningRetryCommandId(key.id, startedAt, afterAttempt),
-        });
+        yield* subscriptions.schedule(
+          new DunningRetry({ account: key.id, afterAttempt, startedAt }),
+          {
+            at: retryAt,
+            commandId: dunningRetryCommandId(key.id, startedAt, afterAttempt),
+          },
+        );
       }
     });
-  }),
+  }).pipe(
+    // SAFETY: the implementation is the binding's shape; only the host runtime differs.
+    Effect.map((handler) => handler as never),
+  ),
 );

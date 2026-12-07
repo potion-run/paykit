@@ -26,8 +26,9 @@ export class TierChangeWithdrawn extends Domain.Event("TierChangeWithdrawn", {
  * records the abandoned intent and nothing else changes.
  */
 export class WithdrawTierChange extends Domain.Command("WithdrawTierChange", {
-  target: AccountId,
-  input: {},
+  input: {
+    account: AccountId,
+  },
   events: [TierChangeWithdrawn],
   rejects: [NotSubscribed, NoTierChangeScheduled],
   middleware: [Session],

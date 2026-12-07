@@ -30,6 +30,7 @@ import {
   TierChangeWithdrawn,
   WithdrawTierChange,
 } from "../../src/Subscription/WithdrawTierChange.command.ts";
+import { propertyAccount } from "../properties/Arbitraries.ts";
 import { planPhase, soldPlan } from "../support/Plans.ts";
 
 const start = DateTime.makeUnsafe("2030-01-01T00:00:00Z");
@@ -71,6 +72,7 @@ const subscribed = (overrides: Partial<SubscribedState> = {}): SubscribedState =
 
 const schedule = (over: Partial<ConstructorParameters<typeof ScheduleTierChange>[0]> = {}) =>
   new ScheduleTierChange({
+    account: id,
     tier: "small",
     allowances: { messages: small },
     credits: 0,
@@ -84,10 +86,11 @@ const closeOf = (state: SubscribedState, now: DateTime.Utc) =>
   Subscription.predict(
     state,
     new ClosePeriod({
+      account: id,
       periodEnd: state.period.end,
       input: { periodEnd: state.period.end },
     } as never),
-    { id, now, context },
+    { now, context },
   );
 
 const accepted = (verdict: ReturnType<typeof closeOf>): SubscribedState => {
@@ -98,7 +101,7 @@ const accepted = (verdict: ReturnType<typeof closeOf>): SubscribedState => {
 
 describe("a plan change scheduled for an instant", () => {
   it("is recorded on the standing, not applied now", () => {
-    const verdict = Subscription.predict(subscribed(), schedule(), { id, now: start, context });
+    const verdict = Subscription.predict(subscribed(), schedule(), { now: start, context });
     expect(verdict._tag).toBe("Accepted");
 
     if (verdict._tag !== "Accepted") return;
@@ -196,7 +199,7 @@ describe("a plan change scheduled for an instant", () => {
       schedule: [planPhase("small", monthLater, { allowances: { messages: small } })],
     });
 
-    const verdict = Subscription.predict(state, schedule(), { id, now: start, context });
+    const verdict = Subscription.predict(state, schedule(), { now: start, context });
     expect(verdict._tag).toBe("Accepted");
 
     if (verdict._tag !== "Accepted") return;
@@ -213,13 +216,14 @@ describe("a move supersedes the phase it overlaps", () => {
     const verdict = Subscription.predict(
       state,
       new ChangeTier({
+        account: id,
         tier: "pro",
         allowances: { messages: pro },
         credits: 0,
         creditsExpire: "period",
         rates: {},
       }),
-      { id, now: start, context },
+      { now: start, context },
     );
 
     expect(verdict._tag).toBe("Accepted");
@@ -247,13 +251,14 @@ describe("a top-up line on the plan", () => {
     const verdict = Subscription.predict(
       state,
       new ChangeTier({
+        account: id,
         tier: "pro",
         allowances: { messages: pro },
         credits: 0,
         creditsExpire: "period",
         rates: {},
       }),
-      { id, now: start, context },
+      { now: start, context },
     );
 
     expect(verdict._tag).toBe("Accepted");
@@ -293,11 +298,14 @@ describe("withdrawing a scheduled phase", () => {
   it("records the intent it abandoned and leaves the standing where it is", () => {
     const state = subscribed(pending());
 
-    const verdict = Subscription.predict(state, new WithdrawTierChange(), {
-      id,
-      now: start,
-      context,
-    });
+    const verdict = Subscription.predict(
+      state,
+      new WithdrawTierChange({ account: propertyAccount }),
+      {
+        now: start,
+        context,
+      },
+    );
 
     expect(verdict._tag).toBe("Accepted");
 
@@ -320,11 +328,14 @@ describe("withdrawing a scheduled phase", () => {
   it("then closes the period on the plan the account is on", () => {
     const state = subscribed(pending());
 
-    const verdict = Subscription.predict(state, new WithdrawTierChange(), {
-      id,
-      now: start,
-      context,
-    });
+    const verdict = Subscription.predict(
+      state,
+      new WithdrawTierChange({ account: propertyAccount }),
+      {
+        now: start,
+        context,
+      },
+    );
 
     expect(verdict._tag).toBe("Accepted");
 
@@ -340,11 +351,14 @@ describe("withdrawing a scheduled phase", () => {
   });
 
   it("refuses when nothing is scheduled, rather than recording an empty intent", () => {
-    const verdict = Subscription.predict(subscribed(), new WithdrawTierChange(), {
-      id,
-      now: start,
-      context,
-    });
+    const verdict = Subscription.predict(
+      subscribed(),
+      new WithdrawTierChange({ account: propertyAccount }),
+      {
+        now: start,
+        context,
+      },
+    );
 
     expect(verdict._tag).toBe("Rejected");
 
@@ -355,8 +369,8 @@ describe("withdrawing a scheduled phase", () => {
   it("refuses for an account with no standing", () => {
     const verdict = Subscription.predict(
       { _tag: "Unsubscribed", refs: {} } as never,
-      new WithdrawTierChange(),
-      { id, now: start, context },
+      new WithdrawTierChange({ account: propertyAccount }),
+      { now: start, context },
     );
 
     expect(verdict._tag).toBe("Rejected");
@@ -372,7 +386,6 @@ describe("what a schedule refuses", () => {
     // verbatim: the standing would lose every allowance and take the pack's
     // credits as its pool, having paid for a pack rather than a plan.
     const verdict = Subscription.predict(subscribed(), schedule({ allowances: {} }), {
-      id,
       now: start,
       context,
     });
@@ -387,7 +400,7 @@ describe("what a schedule refuses", () => {
     const verdict = Subscription.predict(
       subscribed(),
       schedule({ price: { amount: 1_900, currency: "eur", interval: "month" } }),
-      { id, now: start, context },
+      { now: start, context },
     );
 
     expect(verdict._tag).toBe("Rejected");
@@ -398,7 +411,6 @@ describe("what a schedule refuses", () => {
 
   it("a phase whose instant is not in the future", () => {
     const verdict = Subscription.predict(subscribed(), schedule({ at: start }), {
-      id,
       now: start,
       context,
     });
@@ -412,7 +424,6 @@ describe("what a schedule refuses", () => {
   it("a phase that names an add-on", () => {
     // A phase replaces a group's plan; an add-on replaces nothing (ADR 0039 §4).
     const verdict = Subscription.predict(subscribed(), schedule({ addOn: true }), {
-      id,
       now: start,
       context,
     });

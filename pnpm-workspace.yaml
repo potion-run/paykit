@@ -31,15 +31,15 @@ allowBuilds:
 # One version per dependency for the whole scope. A package that needs a
 # different line pins it locally and says why.
 catalog:
-  "@alchemy.run/cloudflare": "2.0.0-beta.87"
-  "@alchemy.run/better-auth": "2.0.0-beta.87"
-  "@alchemy.run/domain": "2.0.0-beta.87"
-  "@alchemy.run/sql": "2.0.0-beta.87"
-  "@alchemy.run/stripe": "2.0.0-beta.87"
-  "@alchemy.run/test": "2.0.0-beta.87"
-  "@distilled.cloud/core": "1.0.0-rc.20"
-  "@distilled.cloud/polar": "1.0.0-rc.20"
-  "@distilled.cloud/stripe": "1.0.0-rc.20"
+  "@alchemy.run/cloudflare": "2.0.0-beta.88"
+  "@alchemy.run/better-auth": "2.0.0-beta.88"
+  "@alchemy.run/domain": "2.0.0-beta.88"
+  "@alchemy.run/sql": "2.0.0-beta.88"
+  "@alchemy.run/stripe": "2.0.0-beta.88"
+  "@alchemy.run/test": "2.0.0-beta.88"
+  "@distilled.cloud/core": "1.0.0-rc.23"
+  "@distilled.cloud/polar": "1.0.0-rc.23"
+  "@distilled.cloud/stripe": "1.0.0-rc.23"
   # The Effect line. A caret is deliberate: the catalog is what these packages publish as
   # their peer range, so `^4.2.1` is the honest statement of what a consumer may run. The
   # lockfile pins the resolved 4.2.1, so the workspace still builds against one copy.
@@ -63,7 +63,7 @@ catalog:
   "@types/react": "^19.3.3"
   "@types/react-dom": "^19.3.0"
   "@vitejs/plugin-react": "^6.3.1"
-  alchemy: "2.0.0-beta.87"
+  alchemy: "2.0.0-beta.88"
   blume: "^2.2.7"
   better-auth: "^1.7.29"
   changelogen: "^0.6.2"
@@ -172,5 +172,14 @@ tasks:
   test:
     dependsOn: []
 
+# `@distilled.cloud/*` 1.0.0-rc.23 declares `effect ~4.1.7` (its `devDependencies` range copied
+# into `peerDependencies`), while Alchemy 2.0.0-beta.88 peers `effect ~4.2.0` and pins that same
+# distilled release. No single `effect` satisfies both declarations, so the pair is allowed
+# explicitly: one 4.2.1 copy is installed, rc.23's declarations typecheck against it, and the
+# vendor conformance suite runs it. Remove when a distilled release widens its peer.
+peerDependencyRules:
+  allowedVersions:
+    effect: "4.2.1"
+
 patchedDependencies:
-  "@distilled.cloud/polar@1.0.0-rc.20": patches/@distilled.cloud__polar@1.0.0-rc.20.patch
+  "@distilled.cloud/polar@1.0.0-rc.23": patches/@distilled.cloud__polar@1.0.0-rc.23.patch

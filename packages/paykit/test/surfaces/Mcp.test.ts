@@ -131,8 +131,8 @@ describe("the MCP surface", () => {
         {
           name: "BillingApi_Subscribe_send",
           arguments: {
-            target: account.id,
             input: {
+              account: account.id,
               tier: "free",
               allowances: free,
               credits: 0,
@@ -150,7 +150,7 @@ describe("the MCP surface", () => {
         "tools/call",
         {
           name: "BillingApi_TrackUsage_send",
-          arguments: { target: account.id, input: { feature: "messages", amount: 7 } },
+          arguments: { input: { account: account.id, feature: "messages", amount: 7 } },
         },
         { "x-paykit-actor": account.id },
       );
@@ -184,7 +184,7 @@ describe("the MCP surface", () => {
 
       const refused = yield* mcp.request("tools/call", {
         name: "BillingApi_TrackUsage_send",
-        arguments: { target: account.id, input: { feature: "messages", amount: 1 } },
+        arguments: { input: { account: account.id, feature: "messages", amount: 1 } },
       });
 
       expect(refused!.result.isError).toBe(true);
@@ -204,8 +204,11 @@ describe("the MCP surface", () => {
         {
           name: "BillingApi_TrackUsage_send",
           arguments: {
-            target: Subscription.ref("acct_someone_else").id,
-            input: { feature: "messages", amount: 1 },
+            input: {
+              account: Subscription.ref("acct_someone_else").id,
+              feature: "messages",
+              amount: 1,
+            },
           },
         },
         { "x-paykit-actor": account.id },

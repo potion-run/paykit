@@ -12,6 +12,7 @@ import { catalog } from "../../src/Catalog.ts";
 import { catalogLayer } from "../../src/CatalogService.ts";
 import { paymentsConformance } from "../../src/Conformance.ts";
 import { messages } from "../../src/Feature.ts";
+import { atModel } from "../../src/HostRuntime.ts";
 import { PaykitHandlers, PaykitModel } from "../../src/Paykit.model.ts";
 import {
   defineMoneyProvider,
@@ -92,16 +93,22 @@ describe("Payments conformance", () => {
       const subscription = yield* Subscription;
 
       yield* subscription.send(
-        Subscription.ref("acct_setup_processor"),
-        new AttachProviderRef({ provider: "processor", refs: { customer: "cus_1" } }),
+        new AttachProviderRef({
+          account: Subscription.ref("acct_setup_processor").id,
+          provider: "processor",
+          refs: { customer: "cus_1" },
+        }),
       );
 
       const setup = yield* SetupPaymentBinding("acct_setup_processor");
       expect((yield* setup()).url).toBe("https://processor.test/setup");
 
       yield* subscription.send(
-        Subscription.ref("acct_setup_manual"),
-        new AttachProviderRef({ provider: "manual", refs: { customer: "cus_1" } }),
+        new AttachProviderRef({
+          account: Subscription.ref("acct_setup_manual").id,
+          provider: "manual",
+          refs: { customer: "cus_1" },
+        }),
       );
 
       const manualSetup = yield* SetupPaymentBinding("acct_setup_manual");
@@ -140,8 +147,8 @@ describe("Payments conformance", () => {
 
       yield* Effect.gen(function* () {
         const payments = yield* Payments;
-        yield* payments.reportUsage(args);
-        yield* payments.reportUsage(args);
+        yield* atModel(payments.reportUsage(args));
+        yield* atModel(payments.reportUsage(args));
       }).pipe(Effect.provide(memory.payments));
       expect(memory.reports).toEqual([args]);
     }),

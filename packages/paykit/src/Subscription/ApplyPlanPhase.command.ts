@@ -16,8 +16,8 @@ import { AccountId } from "./Subscription.id.ts";
  * stale for the same reason and records nothing (ADR 0047 §5).
  */
 export class ApplyPlanPhase extends Domain.Command("ApplyPlanPhase", {
-  target: AccountId,
   input: {
+    account: AccountId,
     /** The plan the phase names. */
     planId: Schema.String,
     /** The instant the phase starts; a stale instant records nothing. */

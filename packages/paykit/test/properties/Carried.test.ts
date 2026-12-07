@@ -4,7 +4,14 @@ import * as Schema from "effect/Schema";
 import { ClosePeriod, UsageReset } from "../../src/Subscription/ClosePeriod.command.ts";
 import { availableOf, type SubscriptionState } from "../../src/Subscription/Subscription.state.ts";
 import { TrackUsage } from "../../src/Subscription/TrackUsage.command.ts";
-import { decideAt, evolveAt, isAccepted, start, subscribedAt } from "./Arbitraries.ts";
+import {
+  decideAt,
+  evolveAt,
+  isAccepted,
+  start,
+  subscribedAt,
+  propertyAccount,
+} from "./Arbitraries.ts";
 
 /**
  * The one derived number in a judgment: the write path knows `included`, the
@@ -25,7 +32,12 @@ describe("a capped allowance that carries over", () => {
 
     const first = decideAt(
       state,
-      new TrackUsage({ feature: "messages", amount: 90, dedupeKey: "first" }),
+      new TrackUsage({
+        account: propertyAccount,
+        feature: "messages",
+        amount: 90,
+        dedupeKey: "first",
+      }),
       start,
       "first",
     );
@@ -37,7 +49,7 @@ describe("a capped allowance that carries over", () => {
     // spendable. The ceiling stays `included + cap` = 120 units, not 130.
     const close = decideAt(
       state,
-      new ClosePeriod({ periodEnd: periodEnd(state) }),
+      new ClosePeriod({ account: propertyAccount, periodEnd: periodEnd(state) }),
       periodEnd(state),
       "close",
     );
@@ -52,7 +64,12 @@ describe("a capped allowance that carries over", () => {
 
     const all = decideAt(
       state,
-      new TrackUsage({ feature: "messages", amount: 120, dedupeKey: "all" }),
+      new TrackUsage({
+        account: propertyAccount,
+        feature: "messages",
+        amount: 120,
+        dedupeKey: "all",
+      }),
       periodEnd(state),
       "all",
     );
@@ -64,7 +81,12 @@ describe("a capped allowance that carries over", () => {
     // room here, and would accept this one.
     const past = decideAt(
       state,
-      new TrackUsage({ feature: "messages", amount: 1, dedupeKey: "past" }),
+      new TrackUsage({
+        account: propertyAccount,
+        feature: "messages",
+        amount: 1,
+        dedupeKey: "past",
+      }),
       periodEnd(state),
       "past",
     );

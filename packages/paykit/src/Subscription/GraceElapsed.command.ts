@@ -7,7 +7,9 @@ import { AccountId } from "./Subscription.id.ts";
  * grace. A recovery before the deadline makes this a no-op.
  */
 export class GraceElapsed extends Domain.Command("GraceElapsed", {
-  target: AccountId,
+  input: {
+    account: AccountId,
+  },
   events: [SubscriptionExpired],
   rejects: [],
 }) {}

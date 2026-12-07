@@ -55,7 +55,6 @@ const subscribed = (overrides: Partial<SubscribedState> = {}): SubscribedState =
 
 const run = (state: SubscribedState, command: object, now = start) =>
   Subscription.predict(state, command as never, {
-    id,
     now,
     context,
     commandId: "transfer-1",
@@ -70,12 +69,13 @@ const after = (state: SubscribedState, command: object): SubscribedState => {
 };
 
 const attach = (state: SubscribedState, entityId: EntityId) =>
-  after(state, new AttachEntity({ entityId }));
+  after(state, new AttachEntity({ account: id, entityId }));
 
 const planFor = (state: SubscribedState, entityId: EntityId, included: number) =>
   after(
     state,
     new ChangeTier({
+      account: id,
       tier: "team",
       allowances: { messages: allowance(messages, { included }) },
       credits: 0,
@@ -93,7 +93,7 @@ const transfer = (
   from: typeof customer | typeof a | typeof b,
   to: typeof a | typeof b,
   amount: number,
-) => new TransferBalance({ from, to, feature: "messages", amount });
+) => new TransferBalance({ account: id, from, to, feature: "messages", amount });
 
 const own = (state: SubscribedState, entityId: EntityId) =>
   remainingOf(scopeStateOf(state, entityId), "messages") ?? 0;
@@ -136,6 +136,7 @@ describe("one transfer, one event", () => {
     const granted = after(
       twoScopes(),
       new GrantBalance({
+        account: id,
         feature: "messages",
         granted: 30,
         expiresAt: monthLater,
@@ -214,7 +215,7 @@ describe("what a transfer may not do", () => {
       ).rejection._tag,
     ).toBe("EntityUnknown");
 
-    const archived = after(state, new ArchiveEntity({ entityId: entB }));
+    const archived = after(state, new ArchiveEntity({ account: id, entityId: entB }));
 
     expect(
       (run(archived, transfer(a, b, 1)) as { rejection: { _tag: string } }).rejection._tag,

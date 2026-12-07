@@ -22,8 +22,8 @@ export class PaymentFailed extends Domain.Event("PaymentFailed", {
  * account that never activated, and that is a no-op rather than an error.
  */
 export class RecordPaymentFailure extends Domain.Command("RecordPaymentFailure", {
-  target: AccountId,
   input: {
+    account: AccountId,
     reason: Schema.String,
     graceUntil: Schema.DateTimeUtc,
   },

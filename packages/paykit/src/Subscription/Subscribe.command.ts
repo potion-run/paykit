@@ -54,8 +54,8 @@ export class SubscriptionActivated extends Domain.Event("SubscriptionActivated",
 
 /** Activate a standing for a tier. Provider checkout owns the money side. */
 export class Subscribe extends Domain.Command("Subscribe", {
-  target: AccountId,
   input: {
+    account: AccountId,
     tier: Schema.String,
     /** The catalog generation of the plan's terms this command carries (ADR 0047). */
     version: Schema.optionalKey(PlanVersion),

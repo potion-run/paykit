@@ -404,7 +404,7 @@ export const AutoTopUpLive = AutoTopUp.toLayer(
       // between the two leaves a command that fires against a standing with no
       // cooldown (a no-op), never a cooldown nothing clears.
       if (cooldownUntil !== null) {
-        yield* subscriptions.schedule(key, new TopUpCooldownElapsed(), {
+        yield* subscriptions.schedule(new TopUpCooldownElapsed({ account: key.id }), {
           at: cooldownUntil,
           commandId: topUpCooldownCommandId(key.id, envelope.seq),
         });
@@ -458,8 +458,8 @@ export const AutoTopUpLive = AutoTopUp.toLayer(
         // receipt it already recorded rather than a second pack.
         yield* asSystem(
           subscriptions.send(
-            key,
             new PurchaseCredits({
+              account: key.id,
               tier: pack.tier,
               amount: pack.amount,
               price: pack.price,
@@ -486,8 +486,8 @@ export const AutoTopUpLive = AutoTopUp.toLayer(
       if (Result.isFailure(outcome)) {
         yield* asSystem(
           subscriptions.send(
-            key,
             new RecordTopUpFailure({
+              account: key.id,
               tier: pack.tier,
               price: pack.price,
               provider: chosen.provider.name,
@@ -509,7 +509,7 @@ export const AutoTopUpLive = AutoTopUp.toLayer(
           // The rung is an `Admin` command, so scheduling it is the system
           // acting, exactly as the failure above is.
           yield* asSystem(
-            subscriptions.schedule(key, new RetryTopUp({ attempt }), {
+            subscriptions.schedule(new RetryTopUp({ account: key.id, attempt }), {
               at: DateTime.addDuration(envelope.at, retry.every),
               commandId: topUpRetryCommandId(key.id, envelope.seq),
             }),

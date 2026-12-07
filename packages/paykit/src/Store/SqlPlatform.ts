@@ -17,6 +17,7 @@ import {
 } from "@alchemy.run/domain/Platform";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import { asyncOf, type SqlError, type SqlExecutor } from "./Sql.ts";
 import { type BindableAggregateStore, SqlAggregateStore } from "./SqlAggregateStore.ts";
 import {
@@ -565,6 +566,27 @@ export const SqlPlatform = (
 
   return {
     platform: Platform.of({
+      // paykit's model declares no `Vault` and signs no receipt, so nothing reads these keys.
+      // The host contract still asks for a store; a deployment that starts signing receipts must
+      // replace this with a durable one, since a per-isolate key cannot verify another isolate's.
+      keys: Effect.sync(() => {
+        const keys = new Map<string, string>();
+
+        return {
+          get: (subject: string) => Effect.sync(() => Option.fromNullishOr(keys.get(subject))),
+          create: (subject: string, key: string) =>
+            Effect.sync(() => {
+              const existing = keys.get(subject);
+
+              if (existing !== undefined) return existing;
+
+              keys.set(subject, key);
+
+              return key;
+            }),
+          delete: (subject: string) => Effect.sync(() => void keys.delete(subject)),
+        };
+      }),
       model: ({ modelName }) =>
         Effect.suspend(() => {
           if (hosted !== undefined && hosted !== modelName) {

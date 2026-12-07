@@ -122,7 +122,7 @@ restored state reconciles to the same object, and a vendor id is only a cache. A
 the stack, stage and logical id, never from a UUID, `Date.now()` or a random suffix. A Polar product
 name is capped at 64 characters and `encodeVendorPart` expands non-alphanumerics (`_` becomes
 `_5f_`), so the stage and tier fit that budget together;
-`patches/@distilled.cloud__polar@1.0.0-rc.20.patch` is a type-only correction for `seat_tiers` to
+`patches/@distilled.cloud__polar@1.0.0-rc.23.patch` is a type-only correction for `seat_tiers` to
 remove when a catalog bump lands an SDK that names the current field, with the seat case in
 `test/Prices.live.test.ts` as the check.
 

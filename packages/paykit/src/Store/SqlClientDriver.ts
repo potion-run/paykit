@@ -3,11 +3,26 @@ import type * as SqlClient from "effect/sql/SqlClient";
 import { toPostgresPlaceholders } from "./PostgresDriver.ts";
 import { SqlError, type SqlExecutor, type SqlValue } from "./Sql.ts";
 
-/** A message from an error this boundary does not own, without assuming a class. */
-const describe = (cause: unknown): string =>
-  typeof cause === "object" && cause !== null && "message" in cause
-    ? String(cause.message)
-    : String(cause);
+/**
+ * A message from an error this boundary does not own, without assuming a class.
+ * Effect's `SqlError` carries its message on the reason since 4.2; the older
+ * top-level `message` is still read for a client that sets only that.
+ */
+const describe = (cause: unknown): string => {
+  if (typeof cause === "string") return cause;
+
+  if (typeof cause !== "object" || cause === null) return String(cause);
+
+  const reason = "reason" in cause ? cause.reason : undefined;
+
+  if (typeof reason === "object" && reason !== null && "message" in reason) {
+    if (typeof reason.message === "string") return reason.message;
+  }
+
+  if ("message" in cause && typeof cause.message === "string") return cause.message;
+
+  return JSON.stringify(cause);
+};
 
 /** A failed statement, as paykit's port describes it. */
 const failure = (statement: string, cause: unknown) =>

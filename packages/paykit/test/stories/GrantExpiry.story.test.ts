@@ -48,8 +48,14 @@ const opened = [
   Story.provide(Actor, system("test")),
   Story.clock(start),
   Story.when(
-    account,
-    new Subscribe({ tier: "free", allowances, credits: 0, creditsExpire: "period", rates: {} }),
+    new Subscribe({
+      account: account.id,
+      tier: "free",
+      allowances,
+      credits: 0,
+      creditsExpire: "period",
+      rates: {},
+    }),
     { commandId: "open" },
   ),
   Story.then(account, activated),
@@ -59,8 +65,8 @@ it.effect("an expiring grant leaves the balance at its deadline", () =>
   story(
     ...opened,
     Story.when(
-      account,
       new GrantBalance({
+        account: account.id,
         feature: "messages",
         granted: 5,
         expiresAt: dayLater,
@@ -96,7 +102,7 @@ it.effect("an expiring grant leaves the balance at its deadline", () =>
 it.effect("a lifetime grant has no deadline, so it survives every clock change", () =>
   story(
     ...opened,
-    Story.when(account, new GrantBalance({ feature: "messages", granted: 5 }), {
+    Story.when(new GrantBalance({ account: account.id, feature: "messages", granted: 5 }), {
       commandId: "grant:lifetime",
     }),
     Story.then(

@@ -422,9 +422,10 @@ export const commandOf = (
 
   switch (plan._tag) {
     case "Subscribe":
-      return new Subscribe({ tier: plan.tier, ...termsOf(plan.tier) });
+      return new Subscribe({ account: propertyAccount, tier: plan.tier, ...termsOf(plan.tier) });
     case "StartTrial":
       return new StartTrial({
+        account: propertyAccount,
         tier: plan.tier,
         ...termsOf(plan.tier),
         trialEndsAt: DateTime.add(now, { days: plan.trialDays }),
@@ -437,6 +438,7 @@ export const commandOf = (
         scoped._tag === "Subscribed" ? prorationAt(scoped, plan.tier, now) : undefined;
 
       return new ChangeTier({
+        account: propertyAccount,
         tier: plan.tier,
         ...termsOf(plan.tier),
         ...(entity === undefined ? {} : { entity }),
@@ -448,6 +450,7 @@ export const commandOf = (
       const entity = plan.entityId === undefined ? undefined : scopeIdOf(state, plan.entityId);
 
       return new TrackUsage({
+        account: propertyAccount,
         feature: "messages",
         amount: plan.amount,
         ...(entity === undefined ? {} : { entity }),
@@ -457,12 +460,14 @@ export const commandOf = (
 
     case "TrackCredits":
       return new TrackUsage({
+        account: propertyAccount,
         feature: "ai",
         amount: plan.amount,
         dimension: plan.dimension,
       });
     case "Hold":
       return new Hold({
+        account: propertyAccount,
         holdId: plan.holdId,
         feature: plan.feature ?? "messages",
         amount: plan.amount,
@@ -471,17 +476,19 @@ export const commandOf = (
       });
     case "SettleHold":
       return new SettleHold({
+        account: propertyAccount,
         holdId: plan.holdId,
         ...(plan.amount === undefined ? {} : { amount: plan.amount }),
       });
     case "ReleaseHold":
-      return new ReleaseHold({ holdId: plan.holdId });
+      return new ReleaseHold({ account: propertyAccount, holdId: plan.holdId });
     case "HoldElapsed":
-      return new HoldElapsed({ holdId: plan.holdId });
+      return new HoldElapsed({ account: propertyAccount, holdId: plan.holdId });
     case "GrantBalance": {
       const entity = plan.entityId === undefined ? undefined : scopeIdOf(state, plan.entityId);
 
       return new GrantBalance({
+        account: propertyAccount,
         feature: "messages",
         granted: plan.amount,
         ...(entity === undefined ? {} : { entity }),
@@ -492,6 +499,7 @@ export const commandOf = (
       const entity = plan.entityId === undefined ? undefined : scopeIdOf(state, plan.entityId);
 
       return new SetQuantity({
+        account: propertyAccount,
         feature: "seats",
         quantity: plan.quantity,
         dedupeKey: plan.dedupeKey ?? "qty-a",
@@ -503,6 +511,7 @@ export const commandOf = (
       const entity = plan.entityId === undefined ? undefined : scopeIdOf(state, plan.entityId);
 
       return new SetUsage({
+        account: propertyAccount,
         feature: "seats",
         usage: plan.usage,
         ...(entity === undefined ? {} : { entity }),
@@ -510,59 +519,79 @@ export const commandOf = (
     }
 
     case "GrantCredits":
-      return new GrantCredits({ amount: plan.amount });
+      return new GrantCredits({ account: propertyAccount, amount: plan.amount });
     case "PurchaseCredits":
       return new PurchaseCredits({
+        account: propertyAccount,
         tier: "credits_1k",
         amount: plan.amount,
         rates: creditRatesOf(testCatalog),
       });
     case "ConsumeCredits":
-      return new ConsumeCredits({ amount: plan.amount });
+      return new ConsumeCredits({ account: propertyAccount, amount: plan.amount });
     case "RecordPayment":
-      return new RecordPayment({ amount: plan.amount, currency: "usd" });
+      return new RecordPayment({ account: propertyAccount, amount: plan.amount, currency: "usd" });
     case "RecordPaymentFailure":
-      return new RecordPaymentFailure({ reason: "card_declined", graceUntil });
+      return new RecordPaymentFailure({
+        account: propertyAccount,
+        reason: "card_declined",
+        graceUntil,
+      });
     case "EnterGrace":
-      return new EnterGrace({ graceUntil });
+      return new EnterGrace({ account: propertyAccount, graceUntil });
     case "Recover":
-      return new Recover();
+      return new Recover({ account: propertyAccount });
     case "ScheduleCancellation":
-      return new ScheduleCancellation();
+      return new ScheduleCancellation({ account: propertyAccount });
     case "ScheduleTierChange":
-      return new ScheduleTierChange({ tier: plan.tier, ...termsOf(plan.tier) });
+      return new ScheduleTierChange({
+        account: propertyAccount,
+        tier: plan.tier,
+        ...termsOf(plan.tier),
+      });
     case "WithdrawTierChange":
-      return new WithdrawTierChange();
+      return new WithdrawTierChange({ account: propertyAccount });
     case "Resume":
-      return new Resume();
+      return new Resume({ account: propertyAccount });
     case "ClosePeriod":
       return new ClosePeriod({
+        account: propertyAccount,
         periodEnd: state._tag === "Subscribed" ? state.period.end : now,
       });
     case "PeriodEnded":
       return new PeriodEnded({
+        account: propertyAccount,
         periodEnd: state._tag === "Subscribed" ? state.period.end : now,
       });
     case "Expire":
-      return new Expire();
+      return new Expire({ account: propertyAccount });
     case "ExtendTrial":
-      return new ExtendTrial({ trialEndsAt: DateTime.add(now, { days: plan.trialDays }) });
+      return new ExtendTrial({
+        account: propertyAccount,
+        trialEndsAt: DateTime.add(now, { days: plan.trialDays }),
+      });
     case "GraceElapsed":
-      return new GraceElapsed();
+      return new GraceElapsed({ account: propertyAccount });
     case "DunningRetry": {
       const running = state._tag === "Subscribed" ? state : undefined;
       const startedAt = running?.dunningStartedAt ?? now;
 
       return new DunningRetry({
+        account: propertyAccount,
         afterAttempt: running?.dunningAttempts ?? 0,
         startedAt,
       });
     }
 
     case "AttachProviderRef":
-      return new AttachProviderRef({ provider: "test", refs: { customer: "cus_property" } });
+      return new AttachProviderRef({
+        account: propertyAccount,
+        provider: "test",
+        refs: { customer: "cus_property" },
+      });
     case "SetBillingControls":
       return new SetBillingControls({
+        account: propertyAccount,
         billingControls: {
           autoTopUp: {
             enabled: plan.enabled,
@@ -573,25 +602,29 @@ export const commandOf = (
       });
     case "CreateCustomer":
       return new CreateCustomer({
+        account: propertyAccount,
         name: plan.identity,
         email: `${plan.identity}@example.com`,
       });
     case "AttachEntity":
       return new AttachEntity({
+        account: propertyAccount,
         entityId: entityIdOf(plan.entityId),
         ...(plan.name === undefined ? {} : { name: plan.name }),
       });
     case "UpdateEntity":
       return new UpdateEntity({
+        account: propertyAccount,
         entityId: entityIdOf(plan.entityId),
         ...(plan.name === undefined ? {} : { name: plan.name }),
       });
     case "ArchiveEntity":
-      return new ArchiveEntity({ entityId: entityIdOf(plan.entityId) });
+      return new ArchiveEntity({ account: propertyAccount, entityId: entityIdOf(plan.entityId) });
     case "TransferBalance": {
       const scopes = transferScopes(state, plan);
 
       return new TransferBalance({
+        account: propertyAccount,
         from: { kind: "entity", entityId: scopes.from },
         to: { kind: "entity", entityId: scopes.to },
         feature: "messages",
@@ -603,8 +636,8 @@ export const commandOf = (
 
 const commandId = (index: number) => `cmd-${index}`;
 
-/** The account every generated script runs against. */
-export const propertyAccount = "acct_property";
+/** The account every generated script runs against, branded the way a command carries it. */
+export const propertyAccount = Subscription.ref("acct_property").id;
 
 /** Run one command through the aggregate's pure `decide`. */
 export const decideAt = (
@@ -714,7 +747,7 @@ export const subscribedIn = (
 
   const decision = decideAt(
     initialSubscriptionState,
-    new Subscribe({ tier, ...terms }),
+    new Subscribe({ account: propertyAccount, tier, ...terms }),
     now,
     "open",
   );

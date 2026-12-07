@@ -14,6 +14,7 @@ import {
 } from "../../src/Subscription/PeriodCloseUsage.policy.ts";
 import { ReleaseHold } from "../../src/Subscription/ReleaseHold.command.ts";
 import { SettleHold } from "../../src/Subscription/SettleHold.command.ts";
+import { Subscription } from "../../src/Subscription/Subscription.aggregate.ts";
 import {
   billedOf,
   billableUnitsOf,
@@ -40,6 +41,7 @@ const postpaidTier = tier({
 
 const postpaidCatalog = Effect.runSync(catalog({ features: [messages], tiers: [postpaidTier] }));
 const account = "acct_postpaid";
+const accountId = Subscription.ref(account).id;
 
 const Step = Schema.Union([
   Schema.TaggedStruct("Track", {
@@ -67,9 +69,10 @@ const Script = Schema.Struct({
 const commandFor = (step: Step) => {
   switch (step._tag) {
     case "Track":
-      return new TrackUsage({ feature: "messages", amount: step.amount });
+      return new TrackUsage({ account: accountId, feature: "messages", amount: step.amount });
     case "Hold":
       return new Hold({
+        account: accountId,
         holdId: step.holdId,
         feature: "messages",
         amount: step.amount,
@@ -77,11 +80,12 @@ const commandFor = (step: Step) => {
       });
     case "Settle":
       return new SettleHold({
+        account: accountId,
         holdId: step.holdId,
         ...(step.amount === undefined ? {} : { amount: step.amount }),
       });
     case "Release":
-      return new ReleaseHold({ holdId: step.holdId });
+      return new ReleaseHold({ account: accountId, holdId: step.holdId });
   }
 };
 

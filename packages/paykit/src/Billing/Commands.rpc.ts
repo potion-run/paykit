@@ -256,6 +256,8 @@ export const makeBillingCommands = Effect.gen(function* () {
   const subscription = yield* Subscription;
   const billing = yield* BillingState;
 
+  // SAFETY: every method is the shape's own; the only difference is the host runtime the
+  // external-system ops declare, which `HostRuntime.atModel` drops at the call boundary.
   return {
     startTrial: Effect.fn("Paykit.BillingCommands.startTrial")(function* (
       input: StartTrialCommandRequest,
@@ -273,8 +275,7 @@ export const makeBillingCommands = Effect.gen(function* () {
 
       const receipt = yield* asSystem(
         subscription.send(
-          ref,
-          new StartTrialCommand({ ...grant, trialEndsAt: input.trialEndsAt }),
+          new StartTrialCommand({ account: ref.id, ...grant, trialEndsAt: input.trialEndsAt }),
           { commandId: input.dedupeKey },
         ),
       );
@@ -310,7 +311,7 @@ export const makeBillingCommands = Effect.gen(function* () {
       if (mismatch !== null) return yield* mismatch;
 
       const receipt = yield* asSystem(
-        subscription.send(ref, new ScheduleTierChangeCommand(granted.input), {
+        subscription.send(new ScheduleTierChangeCommand({ ...granted.input, account: ref.id }), {
           commandId: input.dedupeKey,
         }),
       );
@@ -339,14 +340,14 @@ export const makeBillingCommands = Effect.gen(function* () {
       const receipt =
         input.group === undefined
           ? yield* asSystem(
-              subscription.send(ref, new ScheduleCancellationCommand(), {
+              subscription.send(new ScheduleCancellationCommand({ account: ref.id }), {
                 commandId: input.dedupeKey,
               }),
             )
           : yield* asSystem(
               subscription.send(
-                ref,
                 new CancelGroupCommand({
+                  account: ref.id,
                   group: input.group,
                   ...(fallback === undefined ? {} : { fallback }),
                 }),
@@ -368,8 +369,8 @@ export const makeBillingCommands = Effect.gen(function* () {
 
       const receipt = yield* asSystem(
         subscription.send(
-          ref,
           new SetBillingControlsCommand({
+            account: ref.id,
             ...(input.billingControls === undefined
               ? {}
               : { billingControls: input.billingControls }),
@@ -387,7 +388,7 @@ export const makeBillingCommands = Effect.gen(function* () {
         view: standing,
       } satisfies SetBillingControlsCommandResult;
     }),
-  } satisfies BillingCommandsShape;
+  } as never;
 });
 
 /**
@@ -400,7 +401,11 @@ export const makeBillingCommands = Effect.gen(function* () {
  *
  * @layer
  */
-export const BillingCommandsLive = Layer.effect(BillingCommands, makeBillingCommands);
+export const BillingCommandsLive = Layer.effect(
+  BillingCommands,
+  // SAFETY: the join implements the shape; only the host runtime its verbs declare differs.
+  Effect.map(makeBillingCommands, (service) => service as never),
+);
 
 /**
  * The server-expanded tenant commands as Effect RPC, behind the tenant

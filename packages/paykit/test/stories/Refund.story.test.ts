@@ -67,8 +67,8 @@ const subscribed = [
   Story.provide(Actor, system("test")),
   Story.clock(start),
   Story.when(
-    account,
     new Subscribe({
+      account: account.id,
       tier: "pro",
       allowances: pro,
       price,
@@ -100,8 +100,13 @@ const subscribed = [
 /** A bought pack is money charged, which is what a refund is measured against. */
 const bought = [
   Story.when(
-    account,
-    new PurchaseCredits({ tier: "credits_5k", amount: 5_000, price: packPrice, rates: {} }),
+    new PurchaseCredits({
+      account: account.id,
+      tier: "credits_5k",
+      amount: 5_000,
+      price: packPrice,
+      rates: {},
+    }),
   ),
   Story.then(
     account,
@@ -121,8 +126,8 @@ it.effect("records money going back, and leaves the pool alone", () =>
     ...subscribed,
     ...bought,
     Story.when(
-      account,
       new Refund({
+        account: account.id,
         chargeId: "ch_1",
         refundId: "re_1",
         amount: 4_900,
@@ -158,8 +163,13 @@ it.effect("a refund past what the account was charged is refused, and records no
     ...subscribed,
     ...bought,
     Story.when(
-      account,
-      new Refund({ chargeId: "ch_1", refundId: "re_1", amount: 4_000, currency: "usd" }),
+      new Refund({
+        account: account.id,
+        chargeId: "ch_1",
+        refundId: "re_1",
+        amount: 4_000,
+        currency: "usd",
+      }),
     ),
     Story.then(
       account,
@@ -174,8 +184,13 @@ it.effect("a refund past what the account was charged is refused, and records no
     ),
     // 4,000 of 4,900 has gone back: 900 is left, so 901 is too much.
     Story.when(
-      account,
-      new Refund({ chargeId: "ch_1", refundId: "re_2", amount: 901, currency: "usd" }),
+      new Refund({
+        account: account.id,
+        chargeId: "ch_1",
+        refundId: "re_2",
+        amount: 901,
+        currency: "usd",
+      }),
     ),
     Story.rejected(
       new RefundExceedsCharged({
@@ -186,8 +201,13 @@ it.effect("a refund past what the account was charged is refused, and records no
       }),
     ),
     Story.when(
-      account,
-      new Refund({ chargeId: "ch_1", refundId: "re_2", amount: 900, currency: "usd" }),
+      new Refund({
+        account: account.id,
+        chargeId: "ch_1",
+        refundId: "re_2",
+        amount: 900,
+        currency: "usd",
+      }),
     ),
     Story.then(
       account,
@@ -213,8 +233,13 @@ it.effect("counts money per currency, so a currency nothing was charged in refun
     ...bought,
     // The pack was charged in dollars; a euro refund has no ceiling to spend.
     Story.when(
-      account,
-      new Refund({ chargeId: "ch_1", refundId: "re_1", amount: 100, currency: "eur" }),
+      new Refund({
+        account: account.id,
+        chargeId: "ch_1",
+        refundId: "re_1",
+        amount: 100,
+        currency: "eur",
+      }),
     ),
     Story.rejected(
       new RefundExceedsCharged({
@@ -233,8 +258,13 @@ it.effect("records nothing for a non-positive refund", () =>
     ...subscribed,
     ...bought,
     Story.when(
-      account,
-      new Refund({ chargeId: "ch_1", refundId: "re_1", amount: 0, currency: "usd" }),
+      new Refund({
+        account: account.id,
+        chargeId: "ch_1",
+        refundId: "re_1",
+        amount: 0,
+        currency: "usd",
+      }),
     ),
     Story.view(BillingState, account, { charged: { usd: 4_900 } }),
   ),
@@ -245,8 +275,13 @@ it.effect("a reversal puts the headroom back, so the money owed can still go bac
     ...subscribed,
     ...bought,
     Story.when(
-      account,
-      new Refund({ chargeId: "ch_1", refundId: "re_1", amount: 4_900, currency: "usd" }),
+      new Refund({
+        account: account.id,
+        chargeId: "ch_1",
+        refundId: "re_1",
+        amount: 4_900,
+        currency: "usd",
+      }),
     ),
     Story.then(
       account,
@@ -262,8 +297,12 @@ it.effect("a reversal puts the headroom back, so the money owed can still go bac
     // The provider reverses it: the money never left, and the page that says
     // 4,900 went back is now wrong (ADR 0027).
     Story.when(
-      account,
-      new ReverseRefund({ refundId: "re_1", amount: 4_900, reason: "ach_return" }),
+      new ReverseRefund({
+        account: account.id,
+        refundId: "re_1",
+        amount: 4_900,
+        reason: "ach_return",
+      }),
     ),
     Story.then(
       account,
@@ -287,8 +326,13 @@ it.effect("a reversal puts the headroom back, so the money owed can still go bac
     }),
     // The ceiling is the truth again, so the same charge can go back properly.
     Story.when(
-      account,
-      new Refund({ chargeId: "ch_1", refundId: "re_2", amount: 4_900, currency: "usd" }),
+      new Refund({
+        account: account.id,
+        chargeId: "ch_1",
+        refundId: "re_2",
+        amount: 4_900,
+        currency: "usd",
+      }),
     ),
     Story.then(
       account,
@@ -311,8 +355,13 @@ it.effect("a reversal larger than the refund it names is refused", () =>
     ...subscribed,
     ...bought,
     Story.when(
-      account,
-      new Refund({ chargeId: "ch_1", refundId: "re_1", amount: 4_000, currency: "usd" }),
+      new Refund({
+        account: account.id,
+        chargeId: "ch_1",
+        refundId: "re_1",
+        amount: 4_000,
+        currency: "usd",
+      }),
     ),
     Story.then(
       account,
@@ -325,7 +374,7 @@ it.effect("a reversal larger than the refund it names is refused", () =>
         refundedAfter: 4_000,
       }),
     ),
-    Story.when(account, new ReverseRefund({ refundId: "re_1", amount: 4_001 })),
+    Story.when(new ReverseRefund({ account: account.id, refundId: "re_1", amount: 4_001 })),
     Story.rejected(
       new RefundReversalExceedsRefunded({
         refundId: "re_1",
@@ -341,7 +390,7 @@ it.effect("a reversal of a refund the log does not hold is refused", () =>
   story(
     ...subscribed,
     ...bought,
-    Story.when(account, new ReverseRefund({ refundId: "re_missing", amount: 100 })),
+    Story.when(new ReverseRefund({ account: account.id, refundId: "re_missing", amount: 100 })),
     Story.rejected(new RefundNotFound({ refundId: "re_missing" })),
   ),
 );
@@ -351,8 +400,13 @@ it.effect("reverses a refund in two parts, and refuses a third", () =>
     ...subscribed,
     ...bought,
     Story.when(
-      account,
-      new Refund({ chargeId: "ch_1", refundId: "re_1", amount: 1_000, currency: "usd" }),
+      new Refund({
+        account: account.id,
+        chargeId: "ch_1",
+        refundId: "re_1",
+        amount: 1_000,
+        currency: "usd",
+      }),
     ),
     Story.then(
       account,
@@ -365,7 +419,7 @@ it.effect("reverses a refund in two parts, and refuses a third", () =>
         refundedAfter: 1_000,
       }),
     ),
-    Story.when(account, new ReverseRefund({ refundId: "re_1", amount: 400 })),
+    Story.when(new ReverseRefund({ account: account.id, refundId: "re_1", amount: 400 })),
     Story.then(
       account,
       new RefundReversed({
@@ -376,7 +430,7 @@ it.effect("reverses a refund in two parts, and refuses a third", () =>
         commandId: "story:9",
       }),
     ),
-    Story.when(account, new ReverseRefund({ refundId: "re_1", amount: 600 })),
+    Story.when(new ReverseRefund({ account: account.id, refundId: "re_1", amount: 600 })),
     Story.then(
       account,
       new RefundReversed({
@@ -388,7 +442,7 @@ it.effect("reverses a refund in two parts, and refuses a third", () =>
       }),
     ),
     // All 1,000 is back, so there is nothing left of this refund to reverse.
-    Story.when(account, new ReverseRefund({ refundId: "re_1", amount: 1 })),
+    Story.when(new ReverseRefund({ account: account.id, refundId: "re_1", amount: 1 })),
     Story.rejected(
       new RefundReversalExceedsRefunded({
         refundId: "re_1",
@@ -405,8 +459,8 @@ it.effect("refunds and revokes credits in one call, as two facts", () =>
     ...subscribed,
     ...bought,
     Story.when(
-      account,
       new Refund({
+        account: account.id,
         chargeId: "ch_1",
         refundId: "re_1",
         amount: 4_900,
@@ -443,8 +497,8 @@ it.effect("refuses the whole refund when the pool cannot cover the revocation", 
     ...subscribed,
     ...bought,
     Story.when(
-      account,
       new Refund({
+        account: account.id,
         chargeId: "ch_1",
         refundId: "re_1",
         amount: 4_900,

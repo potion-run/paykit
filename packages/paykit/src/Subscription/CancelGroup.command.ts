@@ -59,8 +59,8 @@ export class PlanGroupCanceled extends Domain.Event("PlanGroupCanceled", {
  * every other group are untouched (ADR 0039 §5).
  */
 export class CancelGroup extends Domain.Command("CancelGroup", {
-  target: AccountId,
   input: {
+    account: AccountId,
     /** The group to cancel; absent means the default group. */
     group: Schema.optionalKey(Schema.String),
     /**

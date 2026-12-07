@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@alchemy.run/test";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import { atModel } from "../../src/HostRuntime.ts";
 import { defineMoneyProvider, Payments, ProviderCapabilityMissing } from "../../src/Payments.ts";
 import { PaymentsManual } from "../../src/PaymentsManual.ts";
 import { PaymentsMemory } from "../../src/PaymentsMemory.ts";
@@ -106,11 +107,13 @@ describe("defineMoneyProvider", () => {
 
       const refused = yield* Effect.flip(
         Effect.gen(function* () {
-          return yield* (yield* Payments).createCheckout({
-            account: "acct_1",
-            tier: "pro",
-            kind: "subscription",
-          });
+          return yield* atModel(
+            (yield* Payments).createCheckout({
+              account: "acct_1",
+              tier: "pro",
+              kind: "subscription",
+            }),
+          );
         }).pipe(Effect.provide(provider.payments)),
       );
 

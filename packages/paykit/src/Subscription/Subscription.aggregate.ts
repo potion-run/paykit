@@ -1066,6 +1066,9 @@ export class Subscription extends Domain.Aggregate("Subscription", {
   id: AccountId,
   state: SubscriptionState,
   initial: initialSubscriptionState,
+  // The account is the command's key: every command carries the instance it addresses, and the
+  // binding still refuses a command that names an account it was not bound to.
+  keyOf: (command) => command.account,
   commands: [
     StartTrial,
     Subscribe,

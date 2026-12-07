@@ -24,8 +24,8 @@ export class DunningRetryDue extends Domain.Event("DunningRetryDue", {
  * recovery, a newer failure or a passed grace deadline makes it a no-op.
  */
 export class DunningRetry extends Domain.Command("DunningRetry", {
-  target: AccountId,
   input: {
+    account: AccountId,
     /** The attempt count the ladder scheduled this retry after. */
     afterAttempt: Schema.Int,
     /** The first failure of the run, so an old schedule cannot act on a new one. */

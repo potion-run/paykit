@@ -154,8 +154,8 @@ it.effect("PeriodRollover closes the period on the clock without a manual comman
     Story.provide(Actor, system()),
     Story.clock(start),
     Story.when(
-      account,
       new Subscribe({
+        account: account.id,
         credits: 0,
         creditsExpire: "period",
         rates: {},
@@ -176,8 +176,8 @@ it.effect("a closed period schedules the next rollover, so the chain continues",
     Story.provide(Actor, system()),
     Story.clock(start),
     Story.when(
-      account,
       new Subscribe({
+        account: account.id,
         credits: 0,
         creditsExpire: "period",
         rates: {},
@@ -199,8 +199,8 @@ it.effect("Dunning expires an account when grace elapses", () =>
     Story.provide(Actor, system()),
     Story.clock(start),
     Story.when(
-      account,
       new Subscribe({
+        account: account.id,
         credits: 0,
         creditsExpire: "period",
         rates: {},
@@ -211,8 +211,11 @@ it.effect("Dunning expires an account when grace elapses", () =>
     ),
     Story.then(account, activated),
     Story.when(
-      account,
-      new RecordPaymentFailure({ reason: "card_declined", graceUntil: at("2030-01-08T00:00:00Z") }),
+      new RecordPaymentFailure({
+        account: account.id,
+        reason: "card_declined",
+        graceUntil: at("2030-01-08T00:00:00Z"),
+      }),
     ),
     Story.then(
       account,
@@ -235,8 +238,8 @@ it.effect("a payment before the deadline makes the scheduled expiry a no-op", ()
     Story.provide(Actor, system()),
     Story.clock(start),
     Story.when(
-      account,
       new Subscribe({
+        account: account.id,
         credits: 0,
         creditsExpire: "period",
         rates: {},
@@ -247,8 +250,11 @@ it.effect("a payment before the deadline makes the scheduled expiry a no-op", ()
     ),
     Story.then(account, activated),
     Story.when(
-      account,
-      new RecordPaymentFailure({ reason: "card_declined", graceUntil: at("2030-01-08T00:00:00Z") }),
+      new RecordPaymentFailure({
+        account: account.id,
+        reason: "card_declined",
+        graceUntil: at("2030-01-08T00:00:00Z"),
+      }),
     ),
     Story.then(
       account,
@@ -260,7 +266,7 @@ it.effect("a payment before the deadline makes the scheduled expiry a no-op", ()
         dunningStartedAt: start,
       }),
     ),
-    Story.when(account, new RecordPayment({ amount: 1900, currency: "usd" })),
+    Story.when(new RecordPayment({ account: account.id, amount: 1900, currency: "usd" })),
     Story.then(
       account,
       new PaymentRecorded({ amount: 1900, currency: "usd", statusAfter: "active" }),
@@ -276,8 +282,8 @@ it.effect("a trial closes its period on the trial deadline and becomes active", 
     Story.provide(Actor, system()),
     Story.clock(start),
     Story.when(
-      account,
       new StartTrial({
+        account: account.id,
         tier: "pro",
         credits: 0,
         creditsExpire: "period",
@@ -313,8 +319,8 @@ it.effect("a trial of an annual tier opens an annual period", () =>
     Story.provide(Actor, system()),
     Story.clock(start),
     Story.when(
-      account,
       new StartTrial({
+        account: account.id,
         tier: "pro",
         credits: 0,
         creditsExpire: "period",
@@ -354,8 +360,8 @@ it.effect("extending a trial reschedules its close to the new deadline", () =>
     Story.provide(Actor, system()),
     Story.clock(start),
     Story.when(
-      account,
       new StartTrial({
+        account: account.id,
         tier: "pro",
         credits: 0,
         creditsExpire: "period",
@@ -380,7 +386,7 @@ it.effect("extending a trial reschedules its close to the new deadline", () =>
         statusAfter: "trialing",
       }),
     ),
-    Story.when(account, new ExtendTrial({ trialEndsAt: at("2030-01-22T00:00:00Z") })),
+    Story.when(new ExtendTrial({ account: account.id, trialEndsAt: at("2030-01-22T00:00:00Z") })),
     Story.then(
       account,
       new TrialExtended({
@@ -401,8 +407,8 @@ it.effect("counts payment failures on the billing page, and clears them on recov
     Story.provide(Actor, system()),
     Story.clock(start),
     Story.when(
-      account,
       new Subscribe({
+        account: account.id,
         credits: 0,
         creditsExpire: "period",
         rates: {},
@@ -413,8 +419,11 @@ it.effect("counts payment failures on the billing page, and clears them on recov
     ),
     Story.then(account, activated),
     Story.when(
-      account,
-      new RecordPaymentFailure({ reason: "card_declined", graceUntil: at("2030-01-08T00:00:00Z") }),
+      new RecordPaymentFailure({
+        account: account.id,
+        reason: "card_declined",
+        graceUntil: at("2030-01-08T00:00:00Z"),
+      }),
     ),
     Story.then(
       account,
@@ -429,8 +438,11 @@ it.effect("counts payment failures on the billing page, and clears them on recov
     Story.view(BillingState, account, { status: "grace", dunningAttempts: 1 }),
     // A second failure is the second attempt, not a fresh count.
     Story.when(
-      account,
-      new RecordPaymentFailure({ reason: "card_declined", graceUntil: at("2030-01-15T00:00:00Z") }),
+      new RecordPaymentFailure({
+        account: account.id,
+        reason: "card_declined",
+        graceUntil: at("2030-01-15T00:00:00Z"),
+      }),
     ),
     Story.then(
       account,
@@ -445,7 +457,7 @@ it.effect("counts payment failures on the billing page, and clears them on recov
     Story.view(BillingState, account, { status: "grace", dunningAttempts: 2 }),
     // A failure records the attempt count whether a provider webhook or the
     // dunning policy reported it, and a payment settles the run.
-    Story.when(account, new RecordPayment({ amount: 1900, currency: "usd" })),
+    Story.when(new RecordPayment({ account: account.id, amount: 1900, currency: "usd" })),
     Story.then(
       account,
       new PaymentRecorded({ amount: 1900, currency: "usd", statusAfter: "active" }),
@@ -462,8 +474,8 @@ it.effect("HoldSweep releases a counted hold when its deadline arrives, with no 
     Story.provide(Actor, system()),
     Story.clock(start),
     Story.when(
-      account,
       new Subscribe({
+        account: account.id,
         credits: 0,
         creditsExpire: "period",
         rates: {},
@@ -473,7 +485,9 @@ it.effect("HoldSweep releases a counted hold when its deadline arrives, with no 
       }),
     ),
     Story.then(account, activated),
-    Story.when(account, new Hold({ holdId: "hold_sweep", feature: "messages", amount: 400 })),
+    Story.when(
+      new Hold({ account: account.id, holdId: "hold_sweep", feature: "messages", amount: 400 }),
+    ),
     Story.then(
       account,
       new UsageReserved({
@@ -514,8 +528,8 @@ it.effect("HoldSweep returns a credit hold's credits to the one shared pool", ()
     Story.provide(Actor, system()),
     Story.clock(start),
     Story.when(
-      account,
       new Subscribe({
+        account: account.id,
         credits: creditsTerms.credits,
         creditsExpire: creditsTerms.creditsExpire,
         rates: creditsTerms.rates,
@@ -526,8 +540,13 @@ it.effect("HoldSweep returns a credit hold's credits to the one shared pool", ()
     ),
     Story.then(account, creditsActivated),
     Story.when(
-      account,
-      new Hold({ holdId: "hold_ai", feature: "ai", amount: 100, dimension: "gpt-large" }),
+      new Hold({
+        account: account.id,
+        holdId: "hold_ai",
+        feature: "ai",
+        amount: 100,
+        dimension: "gpt-large",
+      }),
     ),
     Story.then(
       account,
@@ -571,8 +590,8 @@ it.effect("a hold settled before its deadline makes the sweep a no-op", () =>
     Story.provide(Actor, system()),
     Story.clock(start),
     Story.when(
-      account,
       new Subscribe({
+        account: account.id,
         credits: 0,
         creditsExpire: "period",
         rates: {},
@@ -582,7 +601,9 @@ it.effect("a hold settled before its deadline makes the sweep a no-op", () =>
       }),
     ),
     Story.then(account, activated),
-    Story.when(account, new Hold({ holdId: "hold_sweep", feature: "messages", amount: 400 })),
+    Story.when(
+      new Hold({ account: account.id, holdId: "hold_sweep", feature: "messages", amount: 400 }),
+    ),
     Story.then(
       account,
       new UsageReserved({
@@ -597,7 +618,7 @@ it.effect("a hold settled before its deadline makes the sweep a no-op", () =>
       }),
     ),
     // 100 ran: 100 is billed and the other 300 returns in the same command.
-    Story.when(account, new SettleHold({ holdId: "hold_sweep", amount: 100 })),
+    Story.when(new SettleHold({ account: account.id, holdId: "hold_sweep", amount: 100 })),
     Story.then(
       account,
       new UsageRecorded({

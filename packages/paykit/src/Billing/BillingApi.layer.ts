@@ -58,8 +58,8 @@ const BillingApiCore = Layer.mergeAll(
         return Effect.fn("Paykit.TrackUsage.record")(function* (request) {
           const receipt = yield* bound(toTrackUsageError)(
             client.TrackUsage(
-              id,
               {
+                account: id,
                 feature: request.featureId,
                 amount: request.value,
                 ...(request.entityId === undefined ? {} : { entity: request.entityId }),
@@ -92,8 +92,8 @@ const BillingApiCore = Layer.mergeAll(
         return Effect.fn("Paykit.SetQuantity.set")(function* (request) {
           const receipt = yield* bound(toSetQuantityError)(
             client.SetQuantity(
-              id,
               {
+                account: id,
                 feature: request.feature,
                 quantity: request.quantity,
                 ...(request.entityId === undefined ? {} : { entity: request.entityId }),
@@ -141,8 +141,8 @@ const BillingApiCore = Layer.mergeAll(
 
           const receipt = yield* bound(toGrantBalanceError)(
             client.GrantBalance(
-              id,
               {
+                account: id,
                 feature: request.featureId,
                 granted: request.granted,
                 ...(request.entityId === undefined ? {} : { entity: request.entityId }),
@@ -187,8 +187,8 @@ const BillingApiCore = Layer.mergeAll(
 
           const receipt = yield* bound(toSetUsageError)(
             client.SetUsage(
-              id,
               {
+                account: id,
                 feature: request.featureId,
                 usage: request.usage,
                 ...(request.entityId === undefined ? {} : { entity: request.entityId }),
@@ -258,8 +258,8 @@ const BillingApiCore = Layer.mergeAll(
 
           const receipt = yield* bound(toCreateCustomerError)(
             client.CreateCustomer(
-              id,
               {
+                account: id,
                 ...(request.name === undefined ? {} : { name: request.name }),
                 ...(request.email === undefined ? {} : { email: request.email }),
               },
@@ -337,8 +337,8 @@ const BillingApiCore = Layer.mergeAll(
         create: (account, request) =>
           bound(toEntitiesError)(
             client.AttachEntity(
-              Subscription.ref(account).id,
               {
+                account: Subscription.ref(account).id,
                 entityId: request.entityId,
                 ...(request.name === undefined ? {} : { name: request.name }),
               },
@@ -348,8 +348,8 @@ const BillingApiCore = Layer.mergeAll(
         update: (account, request) =>
           bound(toEntitiesError)(
             client.UpdateEntity(
-              Subscription.ref(account).id,
               {
+                account: Subscription.ref(account).id,
                 entityId: request.entityId,
                 ...(request.name === undefined ? {} : { name: request.name }),
               },
@@ -359,8 +359,7 @@ const BillingApiCore = Layer.mergeAll(
         archive: (account, request) =>
           bound(toEntitiesError)(
             client.ArchiveEntity(
-              Subscription.ref(account).id,
-              { entityId: request.entityId },
+              { account: Subscription.ref(account).id, entityId: request.entityId },
               options(request.idempotencyKey),
             ),
           ),
@@ -377,8 +376,8 @@ const BillingApiCore = Layer.mergeAll(
         transfer: (account, request) =>
           bound(toTransferBalanceError)(
             client.TransferBalance(
-              Subscription.ref(account).id,
               {
+                account: Subscription.ref(account).id,
                 from: request.from,
                 to: request.to,
                 feature: request.featureId,
@@ -430,8 +429,8 @@ const BillingApiCore = Layer.mergeAll(
 
           const receipt = yield* bound(toCheckError)(
             client.Hold(
-              id,
               {
+                account: id,
                 holdId: request.idempotencyKey,
                 feature: request.featureId,
                 amount: requiredBalance,
@@ -468,8 +467,8 @@ const BillingApiCore = Layer.mergeAll(
 
           const receipt = yield* bound(toHoldError)(
             client.Hold(
-              id,
               {
+                account: id,
                 holdId,
                 feature: request.feature,
                 amount: request.amount,
@@ -507,8 +506,8 @@ const BillingApiCore = Layer.mergeAll(
         return Effect.fn("Paykit.SettleHold.hold")(function* (request) {
           const receipt = yield* bound(toSettleHoldError)(
             client.SettleHold(
-              id,
               {
+                account: id,
                 holdId: request.holdId,
                 ...(request.amount === undefined ? {} : { amount: request.amount }),
                 dedupeKey: request.dedupeKey,
@@ -548,7 +547,7 @@ const BillingApiCore = Layer.mergeAll(
 
         return Effect.fn("Paykit.ReleaseHold.hold")(function* (request) {
           const receipt = yield* bound(toReleaseHoldError)(
-            client.ReleaseHold(id, { holdId: request.holdId }, options(request.dedupeKey)),
+            client.ReleaseHold({ account: id, holdId: request.holdId }, options(request.dedupeKey)),
           );
 
           // The reply is this command's own answer, and the read is the next
@@ -582,7 +581,10 @@ const BillingApiCore = Layer.mergeAll(
 
         return Effect.fn("Paykit.ConsumeCredits.spend")(function* (request) {
           const receipt = yield* bound(toConsumeCreditsError)(
-            client.ConsumeCredits(id, { amount: request.amount }, options(request.dedupeKey)),
+            client.ConsumeCredits(
+              { account: id, amount: request.amount },
+              options(request.dedupeKey),
+            ),
           );
 
           return receipt.reply;
@@ -630,8 +632,11 @@ const BillingApiCore = Layer.mergeAll(
         return Effect.fn("Paykit.Resume.undo")(function* (request) {
           const receipt = yield* bound(toResumeError)(
             request.group === undefined
-              ? client.Resume(id, {}, options(request.dedupeKey))
-              : client.UncancelGroup(id, { group: request.group }, options(request.dedupeKey)),
+              ? client.Resume({ account: id }, options(request.dedupeKey))
+              : client.UncancelGroup(
+                  { account: id, group: request.group },
+                  options(request.dedupeKey),
+                ),
           );
 
           const view = yield* bound(toResumeError)(
@@ -690,7 +695,7 @@ const BillingApiCore = Layer.mergeAll(
 
         return Effect.fn("Paykit.WithdrawTierChange.take")(function* (request) {
           const receipt = yield* bound(toWithdrawTierChangeError)(
-            client.WithdrawTierChange(id, {}, options(request.dedupeKey)),
+            client.WithdrawTierChange({ account: id }, options(request.dedupeKey)),
           );
 
           const view = yield* bound(toWithdrawTierChangeError)(

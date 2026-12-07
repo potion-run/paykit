@@ -95,7 +95,7 @@ describe("the MySQL dialect", () => {
     expect(dry).toContain("-- 0001_init");
   });
 
-  it("fingerprints differently from the other dialects", () =>
+  it.effect("fingerprints differently from the other dialects", () =>
     Effect.gen(function* () {
       const mysql = yield* schemaFingerprint({ dialect: "mysql" });
 
@@ -108,7 +108,8 @@ describe("the MySQL dialect", () => {
 
       expect(mysql).not.toBe(postgresFingerprint);
       expect(mysql).not.toBe(sqlite);
-    }));
+    }),
+  );
 });
 
 describe("the MySQL upserts", () => {

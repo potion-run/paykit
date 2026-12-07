@@ -70,7 +70,7 @@ it("the CLI is derived from the same Api, not written by hand", () => {
   expect(typeof BillingCli).toBe("object");
 });
 
-it("the tools need the model and the guards, nothing more", () =>
+it.effect("the tools need the model and the guards, nothing more", () =>
   Effect.gen(function* () {
     // A tool call runs the Api in process, so it needs the hosted model and
     // the Api's middleware — the same layers HTTP serving needs.
@@ -79,4 +79,5 @@ it("the tools need the model and the guards, nothing more", () =>
     };
 
     expect(requirements).toBeDefined();
-  }).pipe(Effect.asVoid));
+  }).pipe(Effect.asVoid),
+);

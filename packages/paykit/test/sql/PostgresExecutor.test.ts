@@ -50,7 +50,7 @@ describe("the Postgres executor", () => {
     );
   });
 
-  it("answers a query with the client's rows and the translated statement", () =>
+  it.effect("answers a query with the client's rows and the translated statement", () =>
     Effect.gen(function* () {
       const { client, calls } = fake([{ n: 1 }]);
       const sql = asyncOf(postgresExecutor(client));
@@ -59,18 +59,20 @@ describe("the Postgres executor", () => {
 
       expect(rows).toEqual([{ n: 1 }]);
       expect(calls).toEqual([{ statement: "SELECT $1 AS n", params: [1] }]);
-    }));
+    }),
+  );
 
-  it("reads one row for get, and discards rows for write", () =>
+  it.effect("reads one row for get, and discards rows for write", () =>
     Effect.gen(function* () {
       const { client } = fake([{ n: 1 }]);
       const sql = asyncOf(postgresExecutor(client));
 
       expect(yield* sql.get("SELECT ? AS n", [1])).toEqual({ n: 1 });
       expect(yield* sql.write("UPDATE t SET n = ? WHERE id = ?", [1, 2])).toBe(undefined);
-    }));
+    }),
+  );
 
-  it("runs a batch and an atomic unit through the client's transaction", () =>
+  it.effect("runs a batch and an atomic unit through the client's transaction", () =>
     Effect.gen(function* () {
       const { client, transactions } = fake();
       const sql = asyncOf(postgresExecutor(client));
@@ -81,14 +83,15 @@ describe("the Postgres executor", () => {
 
       expect(unit).toBe(42);
       expect(transactions()).toBe(2);
-    }));
+    }),
+  );
 
-  it("maps an effect SQL error to paykit's SqlError", () =>
+  it.effect("maps an effect SQL error to paykit's SqlError", () =>
     Effect.gen(function* () {
       const failure = new SqlError.SqlError({
         message: "connection reset",
         cause: undefined,
-        reason: new SqlError.ConnectionError({ cause: undefined }),
+        reason: new SqlError.ConnectionError({ cause: undefined, message: "connection reset" }),
       } as never);
 
       const client = {
@@ -101,5 +104,6 @@ describe("the Postgres executor", () => {
       expect(error._tag).toBe("SqlError");
       expect(error.message).toBe("connection reset");
       expect(error.statement).toBe("SELECT ?");
-    }));
+    }),
+  );
 });

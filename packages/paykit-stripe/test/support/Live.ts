@@ -1,5 +1,4 @@
 import * as Stripe from "@alchemy.run/stripe";
-import { StripeProtocol } from "@distilled.cloud/stripe";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
@@ -32,8 +31,4 @@ export const stripeLiveKey = (environment: string | undefined): string | undefin
 
 /** Out-of-band reads, provided the way the vendor package provides them. */
 export const live = (key: string) =>
-  Layer.mergeAll(
-    Stripe.credentials({ apiKey: Redacted.make(key) }),
-    StripeProtocol,
-    FetchHttpClient.layer,
-  );
+  Layer.mergeAll(Stripe.credentials({ apiKey: Redacted.make(key) }), FetchHttpClient.layer);

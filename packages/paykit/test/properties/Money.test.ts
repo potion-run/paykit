@@ -327,7 +327,7 @@ describe("money across a period close", () => {
     };
 
     run(commandOf({ _tag: "Subscribe", tier: "recurring" }, state, now), "open");
-    run(new TrackUsage({ feature: "messages", amount: 25 }), "track");
+    run(new TrackUsage({ account: propertyAccount, feature: "messages", amount: 25 }), "track");
 
     // 25 units, 10 of them included, at 2 minor units each.
     const billed = 30;
@@ -385,7 +385,7 @@ describe("money across a period close", () => {
 
     run(commandOf({ _tag: "Subscribe", tier: "recurring" }, state, now), "open");
     // 11 units, 10 of them included, at 2 minor units each.
-    run(new TrackUsage({ feature: "messages", amount: 11 }), "track");
+    run(new TrackUsage({ account: propertyAccount, feature: "messages", amount: 11 }), "track");
 
     if (billedOf(active(), "messages") !== 2) throw new Error("the track did not bill");
     // `pro` grants `messages` without a `unitPrice`, so the new allowance says
@@ -437,6 +437,7 @@ describe("a refused settle", () => {
         const reserved = decideAt(
           base,
           new Hold({
+            account: propertyAccount,
             holdId: "refused-settle",
             feature: "messages",
             amount: held,
@@ -453,7 +454,7 @@ describe("a refused settle", () => {
         // judged against a ceiling the hold was never sized for.
         const track = decideAt(
           holding,
-          new TrackUsage({ feature: "messages", amount: tracked }),
+          new TrackUsage({ account: propertyAccount, feature: "messages", amount: tracked }),
           start,
           "track",
         );
@@ -465,7 +466,7 @@ describe("a refused settle", () => {
 
         const settle = decideAt(
           before,
-          new SettleHold({ holdId: "refused-settle", amount: held }),
+          new SettleHold({ account: propertyAccount, holdId: "refused-settle", amount: held }),
           start,
           "settle",
         );
@@ -489,7 +490,7 @@ describe("a refused settle", () => {
           // A retry says the same thing, because nothing moved between them.
           const again = decideAt(
             after,
-            new SettleHold({ holdId: "refused-settle", amount: held }),
+            new SettleHold({ account: propertyAccount, holdId: "refused-settle", amount: held }),
             start,
             "settle-again",
           );
@@ -525,7 +526,7 @@ describe("holds and money", () => {
 
         const tracked = decideAt(
           base,
-          new TrackUsage({ feature: "messages", amount: settled }),
+          new TrackUsage({ account: propertyAccount, feature: "messages", amount: settled }),
           start,
           "track",
         );
@@ -533,6 +534,7 @@ describe("holds and money", () => {
         const reserved = decideAt(
           base,
           new Hold({
+            account: propertyAccount,
             holdId: "money-hold",
             feature: "messages",
             amount: held,
@@ -548,7 +550,7 @@ describe("holds and money", () => {
 
         const billed = decideAt(
           settledState,
-          new SettleHold({ holdId: "money-hold", amount: settled }),
+          new SettleHold({ account: propertyAccount, holdId: "money-hold", amount: settled }),
           start,
           "settle",
         );

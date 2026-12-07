@@ -36,7 +36,7 @@ export const PeriodRolloverLive = PeriodRollover.toLayer(
             : undefined;
 
       if (periodEnd === undefined) return;
-      yield* subscriptions.schedule(key, new PeriodEnded({ periodEnd }), {
+      yield* subscriptions.schedule(new PeriodEnded({ account: key.id, periodEnd }), {
         at: periodEnd,
         commandId: `period-ended:${periodEnd.epochMilliseconds}`,
       });

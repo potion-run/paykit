@@ -47,8 +47,8 @@ const subscribed = [
   Story.provide(Actor, system("test")),
   Story.clock(start),
   Story.when(
-    account,
     new Subscribe({
+      account: account.id,
       tier: "plan",
       allowances: terms,
       price,
@@ -131,8 +131,8 @@ it.effect("retries a failed payment on the ladder and records the charge that re
   storyWith(PaymentsMemory(), [Duration.hours(1), Duration.hours(2)])(
     ...subscribed,
     Story.when(
-      account,
       new RecordPaymentFailure({
+        account: account.id,
         reason: "card_declined",
         graceUntil: at("2030-01-01T03:00:00Z"),
       }),
@@ -174,8 +174,8 @@ it.effect("does not charge a rung after the run has moved past its attempt", () 
   storyWith(PaymentsMemory(), [Duration.hours(1)])(
     ...subscribed,
     Story.when(
-      account,
       new RecordPaymentFailure({
+        account: account.id,
         reason: "card_declined",
         graceUntil: at("2030-01-01T03:00:00Z"),
       }),
@@ -186,8 +186,8 @@ it.effect("does not charge a rung after the run has moved past its attempt", () 
     // already at attempt 2, so it must not charge the card.
     Story.clock(at("2030-01-01T00:30:00Z")),
     Story.when(
-      account,
       new RecordPaymentFailure({
+        account: account.id,
         reason: "card_declined",
         graceUntil: at("2030-01-01T03:00:00Z"),
       }),
@@ -217,8 +217,8 @@ it.effect("records each failed rung and expires the standing when grace elapses"
   return storyWith(declining(declined), [Duration.hours(1), Duration.hours(2)])(
     ...subscribed,
     Story.when(
-      account,
       new RecordPaymentFailure({
+        account: account.id,
         reason: "card_declined",
         graceUntil: at("2030-01-01T03:00:00Z"),
       }),
@@ -307,8 +307,8 @@ it.effect("does not retry when the ladder has no rung left", () =>
   storyWith(PaymentsMemory(), [])(
     ...subscribed,
     Story.when(
-      account,
       new RecordPaymentFailure({
+        account: account.id,
         reason: "card_declined",
         graceUntil: at("2030-01-01T01:00:00Z"),
       }),

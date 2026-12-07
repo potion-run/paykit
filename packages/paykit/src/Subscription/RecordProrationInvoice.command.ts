@@ -46,8 +46,8 @@ export class ProrationInvoiced extends Domain.Event("ProrationInvoiced", {
  * instead of marking the wrong change paid.
  */
 export class RecordProrationInvoice extends Domain.Command("RecordProrationInvoice", {
-  target: AccountId,
   input: {
+    account: AccountId,
     /** The id `PlanChanged` gave the proration this invoice settles. */
     prorationId: Schema.String,
     invoiceId: Schema.String,

@@ -155,7 +155,10 @@ const seedStanding = <E>(
     if (terms === null) return yield* Effect.die(new Error("the test catalog has no free tier"));
 
     const receipt = yield* client
-      .Subscribe(Subscription.ref(account).id, { tier: "free", ...terms }, { headers: actorHeader })
+      .Subscribe(
+        { account: Subscription.ref(account).id, tier: "free", ...terms },
+        { headers: actorHeader },
+      )
       .pipe(Effect.orDie);
 
     // The purchase is a command; wait on the view it committed before the

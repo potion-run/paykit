@@ -1,6 +1,7 @@
 import { ConfigError } from "@distilled.cloud/core/errors";
 import { Credentials } from "@distilled.cloud/polar";
 import { lazyCredentials } from "alchemy/Auth/Resolve";
+import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { POLAR_AUTH_PROVIDER_NAME, type PolarResolvedCredentials } from "./AuthProvider.ts";
 
@@ -38,11 +39,16 @@ export {
 export const fromAuthProvider = (overrides?: { readonly apiBaseUrl?: string }) =>
   Layer.effect(
     Credentials,
-    lazyCredentials<PolarResolvedCredentials, ConfigError>()(
-      POLAR_AUTH_PROVIDER_NAME,
-      (credentials) => ({
-        apiKey: credentials.apiKey,
-        apiBaseUrl: overrides?.apiBaseUrl ?? credentials.apiBaseUrl,
-      }),
+    Effect.map(
+      lazyCredentials<PolarResolvedCredentials, ConfigError>()(
+        POLAR_AUTH_PROVIDER_NAME,
+        (credentials) => ({
+          apiKey: credentials.apiKey,
+          apiBaseUrl: overrides?.apiBaseUrl ?? credentials.apiBaseUrl,
+        }),
+      ),
+      // The SDK resolves credentials per request and declares no failure channel for it, so a
+      // missing or unreadable profile is a defect here rather than a per-call rejection.
+      (resolve) => resolve.pipe(Effect.orDie),
     ),
   );

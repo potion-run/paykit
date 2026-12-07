@@ -28,6 +28,7 @@ import {
   start,
   subscribedAt,
   subscribedIn,
+  propertyAccount,
 } from "./Arbitraries.ts";
 
 const at = (millis: number) => DateTime.makeUnsafe(millis);
@@ -59,10 +60,15 @@ const closeCatalog = Effect.runSync(
 );
 
 const closeCommand = (state: SubscribedState): ClosePeriod =>
-  new ClosePeriod({ periodEnd: state.period.end });
+  new ClosePeriod({ account: propertyAccount, periodEnd: state.period.end });
 
 const actionFor = (state: SubscriptionState, periodEnd: DateTime.Utc, now: DateTime.Utc) => {
-  const decision = decideAt(state, new ClosePeriod({ periodEnd }), now, "probe-close");
+  const decision = decideAt(
+    state,
+    new ClosePeriod({ account: propertyAccount, periodEnd }),
+    now,
+    "probe-close",
+  );
 
   return decision;
 };
@@ -99,7 +105,7 @@ describe("period close", () => {
         if (alreadyClosed) {
           const decision = decideAt(
             state,
-            new ClosePeriod({ periodEnd: state.period.end }),
+            new ClosePeriod({ account: propertyAccount, periodEnd: state.period.end }),
             state.period.end,
             "first-close",
           );
@@ -143,7 +149,7 @@ describe("period close", () => {
 
         const messageDecision = decideAt(
           state,
-          new TrackUsage({ feature: "messages", amount: messageUse }),
+          new TrackUsage({ account: propertyAccount, feature: "messages", amount: messageUse }),
           start,
           "messages",
         );
@@ -153,7 +159,7 @@ describe("period close", () => {
 
         const seatDecision = decideAt(
           state,
-          new TrackUsage({ feature: "seats", amount: seatUse }),
+          new TrackUsage({ account: propertyAccount, feature: "seats", amount: seatUse }),
           start,
           "seats",
         );
@@ -165,6 +171,7 @@ describe("period close", () => {
           const heldDecision = decideAt(
             state,
             new Hold({
+              account: propertyAccount,
               holdId: "kept-hold",
               feature: "seats",
               amount: held,

@@ -14,6 +14,7 @@ import {
 import { SetQuantity } from "../../src/Subscription/SetQuantity.command.ts";
 import { type SubscribedState } from "../../src/Subscription/Subscription.state.ts";
 import { tier } from "../../src/Tier.ts";
+import { propertyAccount } from "../properties/Arbitraries.ts";
 import {
   type Decision,
   decideAt,
@@ -69,7 +70,12 @@ const changed = (
     evolveAt(
       state,
       accepted(
-        decideAt(state, new SetQuantity({ feature: "seats", quantity, dedupeKey: key }), now, key),
+        decideAt(
+          state,
+          new SetQuantity({ account: propertyAccount, feature: "seats", quantity, dedupeKey: key }),
+          now,
+          key,
+        ),
       ),
       now,
       key,
@@ -87,7 +93,12 @@ const entryOf = (state: SubscribedState, key: string) => {
 const dueOf = (state: SubscribedState, key: string) => entryOf(state, key).proration.due;
 
 const apply = (state: SubscribedState, prorationId: string, now: DateTime.Utc = at) =>
-  decideAt(state, new ApplyQuantityCredit({ prorationId }), now, `credit-${prorationId}`);
+  decideAt(
+    state,
+    new ApplyQuantityCredit({ account: propertyAccount, prorationId }),
+    now,
+    `credit-${prorationId}`,
+  );
 
 const applied = (state: SubscribedState, prorationId: string, now: DateTime.Utc = at) =>
   subscribed(evolveAt(state, accepted(apply(state, prorationId, now)), now, "apply"));
@@ -96,6 +107,7 @@ const invoice = (state: SubscribedState, prorationId: string, amount: number) =>
   decideAt(
     state,
     new RecordQuantityProrationInvoice({
+      account: propertyAccount,
       prorationId,
       invoiceId: "in_quantity",
       amount,
@@ -233,7 +245,13 @@ describe("a quantity credit settles the next charge", () => {
     const state = reduced();
     const credit = creditOf(state);
     const end = state.period.end;
-    const close = decideAt(state, new ClosePeriod({ periodEnd: end }), end, "close");
+
+    const close = decideAt(
+      state,
+      new ClosePeriod({ account: propertyAccount, periodEnd: end }),
+      end,
+      "close",
+    );
 
     expect(isAccepted(close)).toBe(true);
 

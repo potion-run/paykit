@@ -50,11 +50,17 @@ it.live("an admin grants credits through the command, then reads Entitlements", 
     const admin = yield* BillingAdminApi.clientInProcess;
     const tenant = yield* BillingApi.clientInProcess;
     yield* tenant.Subscribe(
-      account.id,
-      { tier: "free", allowances: free, credits: 0, creditsExpire: "period", rates: {} },
+      {
+        account: account.id,
+        tier: "free",
+        allowances: free,
+        credits: 0,
+        creditsExpire: "period",
+        rates: {},
+      },
       asAccount,
     );
-    const granted = yield* admin.GrantCredits(account.id, { amount: 250 }, asAdmin);
+    const granted = yield* admin.GrantCredits({ account: account.id, amount: 250 }, asAdmin);
     expect(granted.reply).toEqual({ balance: 250 });
     const state = yield* admin.BillingState.get(account.id, { atLeast: granted, ...asAdmin });
     expect(state?.credits).toBe(250);
@@ -73,14 +79,19 @@ it.live("the tenant surface tracks usage but does not serve the admin commands",
   Effect.gen(function* () {
     const tenant = yield* BillingApi.clientInProcess;
     yield* tenant.Subscribe(
-      account.id,
-      { tier: "free", allowances: free, credits: 0, creditsExpire: "period", rates: {} },
+      {
+        account: account.id,
+        tier: "free",
+        allowances: free,
+        credits: 0,
+        creditsExpire: "period",
+        rates: {},
+      },
       asAccount,
     );
 
     const tracked = yield* tenant.TrackUsage(
-      account.id,
-      { feature: "messages", amount: 5 },
+      { account: account.id, feature: "messages", amount: 5 },
       asAccount,
     );
 
@@ -95,7 +106,8 @@ it.live("a request with no caller is refused before it reaches the model", () =>
     const tenant = yield* BillingApi.clientInProcess;
 
     const exit = yield* Effect.exit(
-      tenant.Subscribe(account.id, {
+      tenant.Subscribe({
+        account: account.id,
         tier: "free",
         allowances: free,
         credits: 0,
@@ -115,8 +127,14 @@ it.live("an account cannot act on another account", () =>
 
     const exit = yield* Effect.exit(
       tenant.Subscribe(
-        Subscription.ref("acct_someone_else").id,
-        { tier: "free", allowances: free, credits: 0, creditsExpire: "period", rates: {} },
+        {
+          account: Subscription.ref("acct_someone_else").id,
+          tier: "free",
+          allowances: free,
+          credits: 0,
+          creditsExpire: "period",
+          rates: {},
+        },
         asAccount,
       ),
     );
@@ -129,7 +147,11 @@ it.live("an account cannot act on another account", () =>
 it.live("an account cannot reach an operator command", () =>
   Effect.gen(function* () {
     const admin = yield* BillingAdminApi.clientInProcess;
-    const exit = yield* Effect.exit(admin.GrantCredits(account.id, { amount: 250 }, asAccount));
+
+    const exit = yield* Effect.exit(
+      admin.GrantCredits({ account: account.id, amount: 250 }, asAccount),
+    );
+
     expect(exit._tag).toBe("Failure");
     expect(String(exit)).toContain("Forbidden");
   }).pipe(run),
@@ -141,8 +163,14 @@ it.live("a signed-in account reads only its own entitlements", () =>
     const tenant = yield* BillingApi.clientInProcess;
 
     const subscribed = yield* tenant.Subscribe(
-      account.id,
-      { tier: "free", allowances: free, credits: 0, creditsExpire: "period", rates: {} },
+      {
+        account: account.id,
+        tier: "free",
+        allowances: free,
+        credits: 0,
+        creditsExpire: "period",
+        rates: {},
+      },
       asAccount,
     );
 
@@ -166,8 +194,14 @@ it.live("both surfaces read the same AccountEvents stream", () =>
     const tenant = yield* BillingApi.clientInProcess;
 
     const subscribed = yield* tenant.Subscribe(
-      account.id,
-      { tier: "free", allowances: free, credits: 0, creditsExpire: "period", rates: {} },
+      {
+        account: account.id,
+        tier: "free",
+        allowances: free,
+        credits: 0,
+        creditsExpire: "period",
+        rates: {},
+      },
       asAccount,
     );
 
@@ -185,8 +219,7 @@ it.live("a session for another account cannot create a customer on this account"
 
     const exit = yield* Effect.exit(
       tenant.CreateCustomer(
-        account.id,
-        { name: "Ada", email: "ada@example.com" },
+        { account: account.id, name: "Ada", email: "ada@example.com" },
         { headers: { "x-paykit-actor": "acct_someone_else" } },
       ),
     );
@@ -201,7 +234,7 @@ it.live("an anonymous request cannot create a customer", () =>
     const tenant = yield* BillingApi.clientInProcess;
 
     const exit = yield* Effect.exit(
-      tenant.CreateCustomer(account.id, { name: "Ada", email: "ada@example.com" }),
+      tenant.CreateCustomer({ account: account.id, name: "Ada", email: "ada@example.com" }),
     );
 
     expect(exit._tag).toBe("Failure");
@@ -213,8 +246,14 @@ it.live("refuses a forged controls feature map with CatalogMismatch", () =>
   Effect.gen(function* () {
     const tenant = yield* BillingApi.clientInProcess;
     yield* tenant.Subscribe(
-      account.id,
-      { tier: "free", allowances: free, credits: 0, creditsExpire: "period", rates: {} },
+      {
+        account: account.id,
+        tier: "free",
+        allowances: free,
+        credits: 0,
+        creditsExpire: "period",
+        rates: {},
+      },
       asAccount,
     );
 
@@ -222,8 +261,8 @@ it.live("refuses a forged controls feature map with CatalogMismatch", () =>
     // that claims otherwise is refused before `decide` sees it.
     const refused = yield* Effect.flip(
       tenant.SetBillingControls(
-        account.id,
         {
+          account: account.id,
           billingControls: { spendLimits: [{ featureId: "messages", amount: 10 }] },
           features: { messages: { priced: true } },
         },

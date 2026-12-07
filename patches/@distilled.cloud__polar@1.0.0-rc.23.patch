@@ -1,8 +1,8 @@
 diff --git a/lib/services/polar.d.ts b/lib/services/polar.d.ts
-index 28b31ee4edd7d5b56b9b365e6b9449ce08be2dac..7ec65d93dff576338935174f6eca8f3b4e59ad59 100644
+index 13b29279f700dd6b6c4f6005b19ba20fe5d4ead6..c56a161269cb1f2c9a387399081e3d98a7e919b8 100644
 --- a/lib/services/polar.d.ts
 +++ b/lib/services/polar.d.ts
-@@ -1132,6 +1132,20 @@ export interface Tiers {
+@@ -1212,6 +1212,20 @@ export interface Tiers {
      type: TierType;
      tiers: TiersTiersList;
  }
@@ -23,7 +23,7 @@ index 28b31ee4edd7d5b56b9b365e6b9449ce08be2dac..7ec65d93dff576338935174f6eca8f3b
  /** A seat-based price for a product. */
  export interface ProductPriceSeatBased {
      /** Creation timestamp of the object. */
-@@ -1152,11 +1166,9 @@ export interface ProductPriceSeatBased {
+@@ -1232,11 +1246,9 @@ export interface ProductPriceSeatBased {
      /** The ID of the product owning the price. */
      product_id: string;
      /** Tiered pricing based on the purchased seat quantity. */
@@ -38,7 +38,7 @@ index 28b31ee4edd7d5b56b9b365e6b9449ce08be2dac..7ec65d93dff576338935174f6eca8f3b
  }
  export type ProductPriceUnitBasedUnitLabelValueMap = {
      [key: string]: string | undefined;
-@@ -1690,7 +1702,17 @@ export interface TiersInput {
+@@ -1767,7 +1779,17 @@ export interface TiersInput {
      type: TierType | (string & {});
      tiers: TiersInputTiersList;
  }
@@ -57,7 +57,7 @@ index 28b31ee4edd7d5b56b9b365e6b9449ce08be2dac..7ec65d93dff576338935174f6eca8f3b
  export interface ProductPriceSeatBasedCreate {
      amount_type: string;
      /** The currency in which the customer will be charged. */
-@@ -1698,9 +1720,7 @@ export interface ProductPriceSeatBasedCreate {
+@@ -1775,9 +1797,7 @@ export interface ProductPriceSeatBasedCreate {
      /** The tax behavior of the price. If not set, it will default to the organization's default tax behavior. */
      tax_behavior?: TaxBehaviorOption | (string & {}) | null | undefined;
      /** Tiered pricing based on the purchased seat quantity. */
@@ -69,10 +69,10 @@ index 28b31ee4edd7d5b56b9b365e6b9449ce08be2dac..7ec65d93dff576338935174f6eca8f3b
  export type ProductPriceUnitBasedCreateUnitLabelValueMap = {
      [key: string]: string | undefined;
 diff --git a/src/services/polar.ts b/src/services/polar.ts
-index e6bd4293608c3c7d58e08d850424095f3eaed671..6b0b58a4d47ad7fa742ed9ee46218111f0b406ed 100644
+index d43fb29b7cfb363dbd9d695f491c848826d580da..31e1347c2bbb30487a99854f7748e2cb3c517853 100644
 --- a/src/services/polar.ts
 +++ b/src/services/polar.ts
-@@ -1476,6 +1476,20 @@ export interface Tiers {
+@@ -1661,6 +1661,20 @@ export interface Tiers {
    type: TierType;
    tiers: TiersTiersList;
  }
@@ -93,7 +93,7 @@ index e6bd4293608c3c7d58e08d850424095f3eaed671..6b0b58a4d47ad7fa742ed9ee46218111
  /** A seat-based price for a product. */
  export interface ProductPriceSeatBased {
    /** Creation timestamp of the object. */
-@@ -1496,11 +1510,9 @@ export interface ProductPriceSeatBased {
+@@ -1681,11 +1695,9 @@ export interface ProductPriceSeatBased {
    /** The ID of the product owning the price. */
    product_id: string;
    /** Tiered pricing based on the purchased seat quantity. */
@@ -108,7 +108,7 @@ index e6bd4293608c3c7d58e08d850424095f3eaed671..6b0b58a4d47ad7fa742ed9ee46218111
  }
  export type ProductPriceUnitBasedUnitLabelValueMap = { [key: string]: string | undefined };
  export type ProductPriceUnitBasedUnitLabelMap = {
-@@ -2425,7 +2437,17 @@ export interface TiersInput {
+@@ -2607,7 +2619,17 @@ export interface TiersInput {
    type: TierType | (string & {});
    tiers: TiersInputTiersList;
  }
@@ -127,7 +127,7 @@ index e6bd4293608c3c7d58e08d850424095f3eaed671..6b0b58a4d47ad7fa742ed9ee46218111
  export interface ProductPriceSeatBasedCreate {
    amount_type: string;
    /** The currency in which the customer will be charged. */
-@@ -2433,9 +2455,7 @@ export interface ProductPriceSeatBasedCreate {
+@@ -2615,9 +2637,7 @@ export interface ProductPriceSeatBasedCreate {
    /** The tax behavior of the price. If not set, it will default to the organization's default tax behavior. */
    tax_behavior?: TaxBehaviorOption | (string & {}) | null | undefined;
    /** Tiered pricing based on the purchased seat quantity. */

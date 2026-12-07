@@ -69,7 +69,6 @@ const subscribed = (overrides: Partial<SubscribedState> = {}): SubscribedState =
 
 const predict = (state: SubscribedState, command: { readonly _tag: string }, now = start) =>
   Subscription.predict(state, command as never, {
-    id,
     now,
     context,
   }) as ReturnType<typeof Subscription.predict>;
@@ -83,6 +82,7 @@ const accepted = (verdict: ReturnType<typeof predict>): SubscribedState => {
 describe("multiAttach / multiUpdate", () => {
   it("attaches a second group and an add-on in one transaction", () => {
     const command = new ChangePlans({
+      account: id,
       moves: [
         {
           tier: "support",
@@ -124,6 +124,7 @@ describe("multiAttach / multiUpdate", () => {
 
   it("carries a move, a phase and a group cancellation in one transaction", () => {
     const command = new ChangePlans({
+      account: id,
       moves: [
         {
           tier: "analytics",
@@ -175,6 +176,7 @@ describe("multiAttach / multiUpdate", () => {
 
   it("refuses the whole operation when two moves name one group", () => {
     const command = new ChangePlans({
+      account: id,
       moves: [
         {
           tier: "pro",
@@ -202,6 +204,7 @@ describe("multiAttach / multiUpdate", () => {
 
   it("refuses two phases at one instant, and records none of the moves", () => {
     const command = new ChangePlans({
+      account: id,
       moves: [
         {
           tier: "support",
@@ -322,6 +325,7 @@ describe("cancelGroup / uncancelGroup", () => {
     const verdict = predict(
       twoGroups(),
       new CancelGroup({
+        account: id,
         group: "support",
         fallback: planRow("support-free", {
           group: "support",
@@ -338,6 +342,7 @@ describe("cancelGroup / uncancelGroup", () => {
     const closed = predict(
       after,
       new ClosePeriod({
+        account: id,
         periodEnd: monthLater,
         input: { periodEnd: monthLater },
       } as never),
@@ -353,10 +358,7 @@ describe("cancelGroup / uncancelGroup", () => {
   it("refuses to cancel the group's default plan", () => {
     const verdict = predict(
       subscribed(),
-      new CancelGroup({
-        group: "default",
-        fallback: planRow("pro"),
-      }),
+      new CancelGroup({ account: id, group: "default", fallback: planRow("pro") }),
     );
 
     expect(verdict._tag).toBe("Rejected");
@@ -376,10 +378,12 @@ describe("cancelGroup / uncancelGroup", () => {
       },
     });
 
-    const canceledSupport = accepted(predict(state, new CancelGroup({ group: "support" })));
+    const canceledSupport = accepted(
+      predict(state, new CancelGroup({ account: id, group: "support" })),
+    );
 
     const uncanceledSupport = accepted(
-      predict(canceledSupport, new UncancelGroup({ group: "support" })),
+      predict(canceledSupport, new UncancelGroup({ account: id, group: "support" })),
     );
 
     expect(canceledSupport.cancellations?.support?.planId).toBe("support");
@@ -387,8 +391,8 @@ describe("cancelGroup / uncancelGroup", () => {
 
     const canceledBoth = accepted(
       predict(
-        accepted(predict(uncanceledSupport, new CancelGroup({ group: "default" }))),
-        new CancelGroup({ group: "support" }),
+        accepted(predict(uncanceledSupport, new CancelGroup({ account: id, group: "default" }))),
+        new CancelGroup({ account: id, group: "support" }),
       ),
     );
 
@@ -396,6 +400,7 @@ describe("cancelGroup / uncancelGroup", () => {
       predict(
         canceledBoth,
         new ClosePeriod({
+          account: id,
           periodEnd: monthLater,
           input: { periodEnd: monthLater },
         } as never),
@@ -418,14 +423,23 @@ describe("the phase fires at its own instant", () => {
       ],
     });
 
-    const stale = predict(state, new ApplyPlanPhase({ planId: "small", at: start }), monthLater);
+    const stale = predict(
+      state,
+      new ApplyPlanPhase({ account: id, planId: "small", at: start }),
+      monthLater,
+    );
+
     expect(stale._tag).toBe("Accepted");
 
     if (stale._tag !== "Accepted") return;
     expect(stale.events).toHaveLength(0);
 
     const applied = accepted(
-      predict(state, new ApplyPlanPhase({ planId: "small", at: monthLater }), monthLater),
+      predict(
+        state,
+        new ApplyPlanPhase({ account: id, planId: "small", at: monthLater }),
+        monthLater,
+      ),
     );
 
     expect(planIdOf(applied)).toBe("small");
@@ -446,12 +460,17 @@ describe("the phase fires at its own instant", () => {
     });
 
     const applied = accepted(
-      predict(state, new ApplyPlanPhase({ planId: "small", at: monthLater }), monthLater),
+      predict(
+        state,
+        new ApplyPlanPhase({ account: id, planId: "small", at: monthLater }),
+        monthLater,
+      ),
     );
 
     const closed = predict(
       applied,
       new ClosePeriod({
+        account: id,
         periodEnd: monthLater,
         input: { periodEnd: monthLater },
       } as never),

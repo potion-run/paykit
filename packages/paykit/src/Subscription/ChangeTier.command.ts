@@ -123,8 +123,8 @@ export class PlanChanged extends Domain.Event("PlanChanged", {
 
 /** Move an existing standing to another tier. */
 export class ChangeTier extends Domain.Command("ChangeTier", {
-  target: AccountId,
   input: {
+    account: AccountId,
     tier: Schema.String,
     /** The catalog generation of the plan's terms this command carries (ADR 0047). */
     version: Schema.optionalKey(PlanVersion),

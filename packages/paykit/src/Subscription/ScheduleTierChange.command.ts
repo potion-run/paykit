@@ -59,8 +59,8 @@ export class PlanChangeScheduled extends Domain.Event("PlanChangeScheduled", {
  * at the boundary — and `credits` on it becomes the pool.
  */
 export class ScheduleTierChange extends Domain.Command("ScheduleTierChange", {
-  target: AccountId,
   input: {
+    account: AccountId,
     tier: Schema.String,
     /** The catalog generation of the plan's terms this phase carries (ADR 0047). */
     version: Schema.optionalKey(PlanVersion),

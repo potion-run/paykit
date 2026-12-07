@@ -17,6 +17,7 @@ import { ScheduleTierChange } from "../../src/Subscription/ScheduleTierChange.co
 import { standingConditionsOf } from "../../src/Subscription/StandingPhase.ts";
 import { planIdOf, type SubscribedState } from "../../src/Subscription/Subscription.state.ts";
 import { tier } from "../../src/Tier.ts";
+import { propertyAccount } from "../properties/Arbitraries.ts";
 import {
   type Decision,
   decideAt,
@@ -62,7 +63,12 @@ const changeTier = (state: SubscribedState, tierId: "pro" | "scale") => {
 
   return decideAt(
     state,
-    new ChangeTier({ tier: tierId, ...terms, proration: prorationFor(state, tierId, start) }),
+    new ChangeTier({
+      account: propertyAccount,
+      tier: tierId,
+      ...terms,
+      proration: prorationFor(state, tierId, start),
+    }),
     start,
     `change-${tierId}`,
   );
@@ -79,6 +85,7 @@ describe("a tier change resets the refill budget", () => {
           decideAt(
             pro,
             new RecordTopUpFailure({
+              account: propertyAccount,
               tier: "credits_1k",
               provider: "test",
               reason: "card_declined",
@@ -117,7 +124,11 @@ describe("a terminal standing has no window to reset", () => {
 
     const reset = decideAt(
       expired,
-      new ResetAllowance({ feature: "messages", at: opened.resetAt!.messages }),
+      new ResetAllowance({
+        account: propertyAccount,
+        feature: "messages",
+        at: opened.resetAt!.messages,
+      }),
       dayLater,
       "reset",
     );
@@ -134,7 +145,12 @@ describe("grace is a forward window", () => {
     const now = daysLater(10);
 
     for (const graceUntil of [now, daysLater(9)]) {
-      const entered = decideAt(pro, new EnterGrace({ graceUntil }), now, "grace");
+      const entered = decideAt(
+        pro,
+        new EnterGrace({ account: propertyAccount, graceUntil }),
+        now,
+        "grace",
+      );
 
       expect(isAccepted(entered)).toBe(false);
 
@@ -152,7 +168,11 @@ describe("grace is a forward window", () => {
 
     const failed = decideAt(
       pro,
-      new RecordPaymentFailure({ reason: "card_declined", graceUntil: daysLater(9) }),
+      new RecordPaymentFailure({
+        account: propertyAccount,
+        reason: "card_declined",
+        graceUntil: daysLater(9),
+      }),
       now,
       "failure",
     );
@@ -171,7 +191,12 @@ describe("a terminal standing carries no pending tier", () => {
       evolveAt(
         free,
         accepted(
-          decideAt(free, new ScheduleTierChange({ tier: "pro", ...terms }), start, "schedule"),
+          decideAt(
+            free,
+            new ScheduleTierChange({ account: propertyAccount, tier: "pro", ...terms }),
+            start,
+            "schedule",
+          ),
         ),
         start,
         "schedule",
@@ -185,7 +210,14 @@ describe("a terminal standing carries no pending tier", () => {
     const entered = subscribed(
       evolveAt(
         scheduled,
-        accepted(decideAt(scheduled, new EnterGrace({ graceUntil }), start, "grace")),
+        accepted(
+          decideAt(
+            scheduled,
+            new EnterGrace({ account: propertyAccount, graceUntil }),
+            start,
+            "grace",
+          ),
+        ),
         start,
         "grace",
       ),
@@ -194,7 +226,9 @@ describe("a terminal standing carries no pending tier", () => {
     const expired = subscribed(
       evolveAt(
         entered,
-        accepted(decideAt(entered, new GraceElapsed(), graceUntil, "elapsed")),
+        accepted(
+          decideAt(entered, new GraceElapsed({ account: propertyAccount }), graceUntil, "elapsed"),
+        ),
         graceUntil,
         "elapsed",
       ),
@@ -215,7 +249,12 @@ describe("a cancellation wins the boundary", () => {
       evolveAt(
         free,
         accepted(
-          decideAt(free, new ScheduleTierChange({ tier: "pro", ...terms }), start, "schedule"),
+          decideAt(
+            free,
+            new ScheduleTierChange({ account: propertyAccount, tier: "pro", ...terms }),
+            start,
+            "schedule",
+          ),
         ),
         start,
         "schedule",
@@ -225,14 +264,27 @@ describe("a cancellation wins the boundary", () => {
     const canceled = subscribed(
       evolveAt(
         scheduled,
-        accepted(decideAt(scheduled, new ScheduleCancellation(), start, "cancel")),
+        accepted(
+          decideAt(
+            scheduled,
+            new ScheduleCancellation({ account: propertyAccount }),
+            start,
+            "cancel",
+          ),
+        ),
         start,
         "cancel",
       ),
     );
 
     const boundary = endOfPeriod(canceled);
-    const closed = decideAt(canceled, new ClosePeriod({ periodEnd: boundary }), boundary, "close");
+
+    const closed = decideAt(
+      canceled,
+      new ClosePeriod({ account: propertyAccount, periodEnd: boundary }),
+      boundary,
+      "close",
+    );
 
     expect(isAccepted(closed)).toBe(true);
 

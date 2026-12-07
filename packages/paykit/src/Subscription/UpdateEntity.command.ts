@@ -35,8 +35,8 @@ export class EntityUpdated extends Domain.Event("EntityUpdated", {
  * @provides Paykit.Entities
  */
 export class UpdateEntity extends Domain.Command("UpdateEntity", {
-  target: AccountId,
   input: {
+    account: AccountId,
     entityId: EntityId,
     name: Schema.optionalKey(Schema.String),
   },

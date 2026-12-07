@@ -33,6 +33,7 @@ import {
   subscribedAt,
   testCatalog,
   TierName,
+  propertyAccount,
 } from "./Arbitraries.ts";
 
 const same = (left: unknown, right: unknown): boolean =>
@@ -305,7 +306,12 @@ describe("credits", () => {
 
         const purchased = decideAt(
           initialSubscriptionState,
-          new PurchaseCredits({ tier: "credits_1k", amount: seed, rates }),
+          new PurchaseCredits({
+            account: propertyAccount,
+            tier: "credits_1k",
+            amount: seed,
+            rates,
+          }),
           start,
           "buy",
         );
@@ -323,6 +329,7 @@ describe("credits", () => {
           const decision = decideAt(
             state,
             new TrackUsage({
+              account: propertyAccount,
               feature: "ai",
               amount: step.amount,
               dimension: step.dimension,
@@ -395,7 +402,12 @@ describe("credits", () => {
           (() => {
             const decision = decideAt(
               initialSubscriptionState,
-              new PurchaseCredits({ tier: "credits_1k", amount: purchased, rates }),
+              new PurchaseCredits({
+                account: propertyAccount,
+                tier: "credits_1k",
+                amount: purchased,
+                rates,
+              }),
               start,
               "buy",
             );
@@ -415,7 +427,7 @@ describe("credits", () => {
         } else {
           const tracked = decideAt(
             initial,
-            new TrackUsage({ feature: "ai", amount: spent }),
+            new TrackUsage({ account: propertyAccount, feature: "ai", amount: spent }),
             start,
             "spend",
           );
@@ -479,6 +491,7 @@ describe("credits", () => {
         const hold = decideAt(
           state,
           new Hold({
+            account: propertyAccount,
             holdId: "probe-hold",
             feature: "ai",
             amount: held,
@@ -493,7 +506,7 @@ describe("credits", () => {
 
         const track = decideAt(
           state,
-          new TrackUsage({ feature: "ai", amount: spent }),
+          new TrackUsage({ account: propertyAccount, feature: "ai", amount: spent }),
           start,
           "track",
         );
@@ -507,7 +520,12 @@ describe("credits", () => {
           if (state.credits < reservedCreditsOf(state)) return false;
         }
 
-        const consume = decideAt(state, new ConsumeCredits({ amount: spent }), start, "consume");
+        const consume = decideAt(
+          state,
+          new ConsumeCredits({ account: propertyAccount, amount: spent }),
+          start,
+          "consume",
+        );
 
         if (isAccepted(consume)) {
           state = evolveAt(state, consume, start, "consume") as SubscribedState;
@@ -566,6 +584,7 @@ describe("what a close may expire", () => {
         const bought = decideAt(
           initialSubscriptionState,
           new PurchaseCredits({
+            account: propertyAccount,
             tier: "credits_1k",
             amount: purchased,
             rates: creditRatesOf(creditsCatalog),
@@ -577,7 +596,12 @@ describe("what a close may expire", () => {
         if (!isAccepted(bought)) return false;
         let state = evolveAt(initialSubscriptionState, bought, start, "buy");
 
-        const opened = decideAt(state, new Subscribe({ tier: "small", ...terms }), start, "open");
+        const opened = decideAt(
+          state,
+          new Subscribe({ account: propertyAccount, tier: "small", ...terms }),
+          start,
+          "open",
+        );
 
         if (!isAccepted(opened)) return false;
         state = evolveAt(state, opened, start, "open");
@@ -592,7 +616,7 @@ describe("what a close may expire", () => {
         if (spent > 0) {
           const tracked = decideAt(
             state,
-            new TrackUsage({ feature: "ai", amount: spent }),
+            new TrackUsage({ account: propertyAccount, feature: "ai", amount: spent }),
             start,
             "spend",
           );

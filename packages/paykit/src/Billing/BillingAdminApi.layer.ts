@@ -60,7 +60,10 @@ export const BillingAdminApiLayer = Layer.mergeAll(
 
         return Effect.fn("Paykit.GrantCredits.add")(function* (request) {
           const receipt = yield* bound(toGrantCreditsError)(
-            client.GrantCredits(id, { amount: request.amount }, options(request.dedupeKey)),
+            client.GrantCredits(
+              { account: id, amount: request.amount },
+              options(request.dedupeKey),
+            ),
           );
 
           return receipt.reply;
@@ -82,8 +85,7 @@ export const BillingAdminApiLayer = Layer.mergeAll(
         return Effect.fn("Paykit.ExtendTrial.extend")(function* (request) {
           const receipt = yield* bound(toExtendTrialError)(
             client.ExtendTrial(
-              id,
-              { trialEndsAt: request.trialEndsAt },
+              { account: id, trialEndsAt: request.trialEndsAt },
               options(request.dedupeKey),
             ),
           );
@@ -110,7 +112,10 @@ export const BillingAdminApiLayer = Layer.mergeAll(
 
         return Effect.fn("Paykit.EnterGrace.open")(function* (request) {
           const receipt = yield* bound(toEnterGraceError)(
-            client.EnterGrace(id, { graceUntil: request.graceUntil }, options(request.dedupeKey)),
+            client.EnterGrace(
+              { account: id, graceUntil: request.graceUntil },
+              options(request.dedupeKey),
+            ),
           );
 
           const view = yield* bound(toEnterGraceError)(
@@ -135,7 +140,7 @@ export const BillingAdminApiLayer = Layer.mergeAll(
 
         return Effect.fn("Paykit.Recover.standing")(function* (request) {
           const receipt = yield* bound(toRecoverError)(
-            client.Recover(id, {}, options(request.dedupeKey)),
+            client.Recover({ account: id }, options(request.dedupeKey)),
           );
 
           const view = yield* bound(toRecoverError)(
@@ -160,7 +165,7 @@ export const BillingAdminApiLayer = Layer.mergeAll(
 
         return Effect.fn("Paykit.Expire.standing")(function* (request) {
           const receipt = yield* bound(toExpireError)(
-            client.Expire(id, {}, options(request.dedupeKey)),
+            client.Expire({ account: id }, options(request.dedupeKey)),
           );
 
           const view = yield* bound(toExpireError)(
@@ -186,8 +191,7 @@ export const BillingAdminApiLayer = Layer.mergeAll(
         return Effect.fn("Paykit.RecordPayment.record")(function* (request) {
           const receipt = yield* bound(toRecordPaymentError)(
             client.RecordPayment(
-              id,
-              { amount: request.amount, currency: request.currency },
+              { account: id, amount: request.amount, currency: request.currency },
               options(request.dedupeKey),
             ),
           );
@@ -215,8 +219,7 @@ export const BillingAdminApiLayer = Layer.mergeAll(
         return Effect.fn("Paykit.RecordPaymentFailure.record")(function* (request) {
           const receipt = yield* bound(toRecordPaymentFailureError)(
             client.RecordPaymentFailure(
-              id,
-              { reason: request.reason, graceUntil: request.graceUntil },
+              { account: id, reason: request.reason, graceUntil: request.graceUntil },
               options(request.dedupeKey),
             ),
           );

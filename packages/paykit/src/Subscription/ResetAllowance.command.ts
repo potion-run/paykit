@@ -30,8 +30,8 @@ export class PlanItemReset extends Domain.Event("PlanItemReset", {
  * `ClosePeriod`; this command is for the schedules the period does not own.
  */
 export class ResetAllowance extends Domain.Command("ResetAllowance", {
-  target: AccountId,
   input: {
+    account: AccountId,
     feature: Schema.String,
     /** The boundary the caller believes it is resetting. */
     at: Schema.DateTimeUtc,

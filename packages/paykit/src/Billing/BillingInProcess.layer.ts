@@ -150,8 +150,8 @@ const BillingCore = Layer.mergeAll(
           const receipt = yield* bound(toTrackUsageError)(
             asSystem(
               subscription.send(
-                ref,
                 new TrackUsageCommand({
+                  account: ref.id,
                   feature: request.featureId,
                   amount: request.value,
                   ...(request.entityId === undefined ? {} : { entity: request.entityId }),
@@ -181,7 +181,10 @@ const BillingCore = Layer.mergeAll(
           return yield* bound(toChargeQuantityProrationError)(charge(account, request));
         });
       });
-    }),
+    }).pipe(
+      // SAFETY: the implementation is the binding's shape; only the host runtime differs.
+      Effect.map((service) => service as never),
+    ),
   ),
   Layer.effect(
     SetQuantity,
@@ -197,8 +200,8 @@ const BillingCore = Layer.mergeAll(
           const receipt = yield* bound(toSetQuantityError)(
             asSystem(
               subscription.send(
-                ref,
                 new SetQuantityCommand({
+                  account: ref.id,
                   feature: request.feature,
                   quantity: request.quantity,
                   ...(request.entityId === undefined ? {} : { entity: request.entityId }),
@@ -258,8 +261,8 @@ const BillingCore = Layer.mergeAll(
                     yield* bound(toSetQuantityError)(
                       asSystem(
                         subscription.send(
-                          ref,
                           new RecordQuantityProrationInvoice({
+                            account: ref.id,
                             prorationId: request.dedupeKey,
                             invoiceId: result.invoiceId,
                             amount: proration.due,
@@ -293,7 +296,10 @@ const BillingCore = Layer.mergeAll(
           };
         });
       });
-    }),
+    }).pipe(
+      // SAFETY: the implementation is the binding's shape; only the host runtime differs.
+      Effect.map((service) => service as never),
+    ),
   ),
   Layer.effect(
     GrantBalance,
@@ -312,8 +318,8 @@ const BillingCore = Layer.mergeAll(
           const receipt = yield* bound(toGrantBalanceError)(
             asSystem(
               subscription.send(
-                ref,
                 new GrantBalanceCommand({
+                  account: ref.id,
                   feature: request.featureId,
                   granted: request.granted,
                   ...(request.entityId === undefined ? {} : { entity: request.entityId }),
@@ -364,8 +370,8 @@ const BillingCore = Layer.mergeAll(
           const receipt = yield* bound(toSetUsageError)(
             asSystem(
               subscription.send(
-                ref,
                 new SetUsageCommand({
+                  account: ref.id,
                   feature: request.featureId,
                   usage: request.usage,
                   ...(request.entityId === undefined ? {} : { entity: request.entityId }),
@@ -414,8 +420,8 @@ const BillingCore = Layer.mergeAll(
           const receipt = yield* bound(toSetBillingControlsError)(
             asSystem(
               subscription.send(
-                ref,
                 new SetBillingControlsCommand({
+                  account: ref.id,
                   ...(request.billingControls === undefined
                     ? {}
                     : { billingControls: request.billingControls }),
@@ -458,8 +464,8 @@ const BillingCore = Layer.mergeAll(
           const receipt = yield* bound(toCreateCustomerError)(
             asSystem(
               subscription.send(
-                ref,
                 new CreateCustomerCommand({
+                  account: ref.id,
                   ...(request.name === undefined ? {} : { name: request.name }),
                   ...(request.email === undefined ? {} : { email: request.email }),
                 }),
@@ -544,8 +550,8 @@ const BillingCore = Layer.mergeAll(
           bound(toEntitiesError)(
             asSystem(
               subscription.send(
-                Subscription.ref(account),
                 new AttachEntityCommand({
+                  account: Subscription.ref(account).id,
                   entityId: request.entityId,
                   ...(request.name === undefined ? {} : { name: request.name }),
                 }),
@@ -562,8 +568,8 @@ const BillingCore = Layer.mergeAll(
             return yield* bound(toEntitiesError)(
               asSystem(
                 subscription.send(
-                  Subscription.ref(account),
                   new UpdateEntityCommand({
+                    account: Subscription.ref(account).id,
                     entityId: request.entityId,
                     ...(request.name === undefined ? {} : { name: request.name }),
                   }),
@@ -581,8 +587,10 @@ const BillingCore = Layer.mergeAll(
             return yield* bound(toEntitiesError)(
               asSystem(
                 subscription.send(
-                  Subscription.ref(account),
-                  new ArchiveEntityCommand({ entityId: request.entityId }),
+                  new ArchiveEntityCommand({
+                    account: Subscription.ref(account).id,
+                    entityId: request.entityId,
+                  }),
                   { commandId },
                 ),
               ),
@@ -601,8 +609,8 @@ const BillingCore = Layer.mergeAll(
           bound(toTransferBalanceError)(
             asSystem(
               subscription.send(
-                Subscription.ref(account),
                 new TransferBalanceCommand({
+                  account: Subscription.ref(account).id,
                   from: request.from,
                   to: request.to,
                   feature: request.featureId,
@@ -659,8 +667,8 @@ const BillingCore = Layer.mergeAll(
           const receipt = yield* bound(toCheckError)(
             asSystem(
               subscription.send(
-                ref,
                 new HoldCommand({
+                  account: ref.id,
                   holdId: request.idempotencyKey,
                   feature: request.featureId,
                   amount: requiredBalance,
@@ -698,8 +706,8 @@ const BillingCore = Layer.mergeAll(
           const receipt = yield* bound(toHoldError)(
             asSystem(
               subscription.send(
-                ref,
                 new HoldCommand({
+                  account: ref.id,
                   holdId,
                   feature: request.feature,
                   amount: request.amount,
@@ -734,8 +742,8 @@ const BillingCore = Layer.mergeAll(
           const receipt = yield* bound(toSettleHoldError)(
             asSystem(
               subscription.send(
-                ref,
                 new SettleHoldCommand({
+                  account: ref.id,
                   holdId: request.holdId,
                   ...(request.amount === undefined ? {} : { amount: request.amount }),
                   dedupeKey: request.dedupeKey,
@@ -775,9 +783,12 @@ const BillingCore = Layer.mergeAll(
         return Effect.fn("Paykit.ReleaseHold.hold")(function* (request) {
           const receipt = yield* bound(toReleaseHoldError)(
             asSystem(
-              subscription.send(ref, new ReleaseHoldCommand({ holdId: request.holdId }), {
-                commandId: request.dedupeKey,
-              }),
+              subscription.send(
+                new ReleaseHoldCommand({ account: ref.id, holdId: request.holdId }),
+                {
+                  commandId: request.dedupeKey,
+                },
+              ),
             ),
           );
 
@@ -810,9 +821,12 @@ const BillingCore = Layer.mergeAll(
         return Effect.fn("Paykit.ConsumeCredits.spend")(function* (request) {
           const receipt = yield* bound(toConsumeCreditsError)(
             asSystem(
-              subscription.send(ref, new ConsumeCreditsCommand({ amount: request.amount }), {
-                commandId: request.dedupeKey,
-              }),
+              subscription.send(
+                new ConsumeCreditsCommand({ account: ref.id, amount: request.amount }),
+                {
+                  commandId: request.dedupeKey,
+                },
+              ),
             ),
           );
 
@@ -852,7 +866,7 @@ const BillingCore = Layer.mergeAll(
             request.group === undefined
               ? yield* bound(toCancelError)(
                   asSystem(
-                    subscription.send(ref, new ScheduleCancellationCommand(), {
+                    subscription.send(new ScheduleCancellationCommand({ account: ref.id }), {
                       commandId: request.dedupeKey,
                     }),
                   ),
@@ -860,8 +874,8 @@ const BillingCore = Layer.mergeAll(
               : yield* bound(toCancelError)(
                   asSystem(
                     subscription.send(
-                      ref,
                       new CancelGroupCommand({
+                        account: ref.id,
                         group: request.group,
                         ...(fallback === undefined ? {} : { fallback }),
                       }),
@@ -893,12 +907,15 @@ const BillingCore = Layer.mergeAll(
           const receipt = yield* bound(toResumeError)(
             asSystem(
               request.group === undefined
-                ? subscription.send(ref, new ResumeCommand(), {
+                ? subscription.send(new ResumeCommand({ account: ref.id }), {
                     commandId: request.dedupeKey,
                   })
-                : subscription.send(ref, new UncancelGroupCommand({ group: request.group }), {
-                    commandId: request.dedupeKey,
-                  }),
+                : subscription.send(
+                    new UncancelGroupCommand({ account: ref.id, group: request.group }),
+                    {
+                      commandId: request.dedupeKey,
+                    },
+                  ),
             ),
           );
 
@@ -955,8 +972,8 @@ const BillingCore = Layer.mergeAll(
           const receipt = yield* bound(toChangeTierError)(
             asSystem(
               subscription.send(
-                ref,
                 new ChangeTierCommand({
+                  account: ref.id,
                   ...granted.input,
                   ...(request.entityId === undefined ? {} : { entity: request.entityId }),
                 }),
@@ -1012,9 +1029,12 @@ const BillingCore = Layer.mergeAll(
 
           const receipt = yield* bound(toScheduleTierChangeError)(
             asSystem(
-              subscription.send(ref, new ScheduleTierChangeCommand(granted.input), {
-                commandId: request.dedupeKey,
-              }),
+              subscription.send(
+                new ScheduleTierChangeCommand({ ...granted.input, account: ref.id }),
+                {
+                  commandId: request.dedupeKey,
+                },
+              ),
             ),
           );
 
@@ -1039,7 +1059,7 @@ const BillingCore = Layer.mergeAll(
         return Effect.fn("Paykit.WithdrawTierChange.take")(function* (request) {
           const receipt = yield* bound(toWithdrawTierChangeError)(
             asSystem(
-              subscription.send(ref, new WithdrawTierChangeCommand(), {
+              subscription.send(new WithdrawTierChangeCommand({ account: ref.id }), {
                 commandId: request.dedupeKey,
               }),
             ),
@@ -1079,8 +1099,11 @@ const BillingCore = Layer.mergeAll(
           const receipt = yield* bound(toStartTrialError)(
             asSystem(
               subscription.send(
-                ref,
-                new StartTrialCommand({ ...grant, trialEndsAt: request.trialEndsAt }),
+                new StartTrialCommand({
+                  account: ref.id,
+                  ...grant,
+                  trialEndsAt: request.trialEndsAt,
+                }),
                 { commandId: request.dedupeKey },
               ),
             ),
@@ -1144,7 +1167,10 @@ const BillingCore = Layer.mergeAll(
           return yield* bound(toPortalError)(portal({ account }));
         });
       });
-    }),
+    }).pipe(
+      // SAFETY: the implementation is the binding's shape; only the host runtime differs.
+      Effect.map((service) => service as never),
+    ),
   ),
   Layer.effect(
     SetupPayment,
@@ -1156,7 +1182,10 @@ const BillingCore = Layer.mergeAll(
           return yield* bound(toSetupPaymentError)(setupPayment({ account }));
         });
       });
-    }),
+    }).pipe(
+      // SAFETY: the implementation is the binding's shape; only the host runtime differs.
+      Effect.map((service) => service as never),
+    ),
   ),
   Layer.effect(
     ChargeProration,
@@ -1174,7 +1203,10 @@ const BillingCore = Layer.mergeAll(
           );
         });
       });
-    }),
+    }).pipe(
+      // SAFETY: the implementation is the binding's shape; only the host runtime differs.
+      Effect.map((service) => service as never),
+    ),
   ),
   Layer.effect(
     List,

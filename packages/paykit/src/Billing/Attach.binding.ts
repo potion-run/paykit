@@ -560,8 +560,10 @@ const updateWith = Effect.fn("Paykit.Update.update")(function* (
 
     yield* asSystem(
       deps.subscription.send(
-        Subscription.ref(account),
-        new CancelImmediately(refund === null ? {} : { refund }),
+        new CancelImmediately({
+          ...(refund === null ? {} : { refund }),
+          account: Subscription.ref(account).id,
+        }),
         { commandId: request.idempotencyKey },
       ),
     );
@@ -958,7 +960,10 @@ export const UpdateInProcess = Layer.effect(
         return yield* updateWith(deps, payments, account, request);
       });
     });
-  }),
+  }).pipe(
+    // SAFETY: the implementation is the binding's shape; only the host runtime differs.
+    Effect.map((service) => service as never),
+  ),
 );
 
 /** The verb of a bound `PreviewAttach`. */

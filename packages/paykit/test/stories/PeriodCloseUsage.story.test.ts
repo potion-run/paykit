@@ -78,8 +78,8 @@ const subscribed = [
   Story.provide(Actor, system("test")),
   Story.clock(start),
   Story.when(
-    account,
     new Subscribe({
+      account: account.id,
       tier: "metered",
       allowances: metered,
       price,
@@ -106,7 +106,9 @@ const subscribed = [
       statusAfter: "active",
     }),
   ),
-  Story.when(account, new AttachProviderRef({ provider: "memory", refs: { customer: "cus_1" } })),
+  Story.when(
+    new AttachProviderRef({ account: account.id, provider: "memory", refs: { customer: "cus_1" } }),
+  ),
   Story.then(account, new ProviderRefAttached({ provider: "memory", refs: { customer: "cus_1" } })),
 ] as const;
 
@@ -141,7 +143,7 @@ it.effect("reports the closing period's billable units once, at the close", () =
     yield* story(
       ...subscribed,
       // 150 used, 100 included: the vendor is sent 50 billable units, not 150.
-      Story.when(account, new TrackUsage({ feature: "messages", amount: 150 })),
+      Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 150 })),
       Story.then(
         account,
         new UsageRecorded({
@@ -189,7 +191,7 @@ it.effect("splits one period's report across the prices its units were recorded 
     yield* story(
       ...subscribed,
       // 50 past the grant, billed at the first price.
-      Story.when(account, new TrackUsage({ feature: "messages", amount: 150 })),
+      Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 150 })),
       Story.then(
         account,
         new UsageRecorded({
@@ -209,8 +211,8 @@ it.effect("splits one period's report across the prices its units were recorded 
       // design, so the change is allowed and the usage already recorded stays
       // where it is — priced at the price it was recorded at.
       Story.when(
-        account,
         new ChangeTier({
+          account: account.id,
           tier: "retuned",
           allowances: retuned,
           price,
@@ -237,7 +239,7 @@ it.effect("splits one period's report across the prices its units were recorded 
         }),
       ),
       // 50 more units, all past the grant: they bill at the second price.
-      Story.when(account, new TrackUsage({ feature: "messages", amount: 50 })),
+      Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 50 })),
       Story.then(
         account,
         new UsageRecorded({
@@ -281,7 +283,7 @@ it.effect("reports nothing when the closing period used only its included units"
   return Effect.gen(function* () {
     yield* story(
       ...subscribed,
-      Story.when(account, new TrackUsage({ feature: "messages", amount: 60 })),
+      Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 60 })),
       Story.then(
         account,
         new UsageRecorded({
@@ -313,8 +315,8 @@ it.effect("reports nothing for an account with no vendor customer", () => {
       Story.provide(Actor, system("test")),
       Story.clock(start),
       Story.when(
-        account,
         new Subscribe({
+          account: account.id,
           tier: "metered",
           allowances: metered,
           price,
@@ -341,7 +343,7 @@ it.effect("reports nothing for an account with no vendor customer", () => {
           statusAfter: "active",
         }),
       ),
-      Story.when(account, new TrackUsage({ feature: "messages", amount: 150 })),
+      Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 150 })),
       Story.then(
         account,
         new UsageRecorded({
@@ -371,7 +373,7 @@ it.effect("a provider without a meter fails the close instead of billing silentl
 
   return story(
     ...subscribed,
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 150 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 150 })),
     Story.then(
       account,
       new UsageRecorded({

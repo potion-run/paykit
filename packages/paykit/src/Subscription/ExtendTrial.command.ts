@@ -16,8 +16,10 @@ export class TrialExtended extends Domain.Event("TrialExtended", {
 
 /** Extend a running trial from the console. */
 export class ExtendTrial extends Domain.Command("ExtendTrial", {
-  target: AccountId,
-  input: { trialEndsAt: Schema.DateTimeUtc },
+  input: {
+    account: AccountId,
+    trialEndsAt: Schema.DateTimeUtc,
+  },
   events: [TrialExtended],
   rejects: [NotSubscribed, TrialNotActive, TrialDeadlineNotLater],
   middleware: [Admin],

@@ -193,8 +193,8 @@ const multiPlanOperation = Effect.fn("Paykit.MultiPlan.attach")(function* (
   // whole list against the state before it records any event (ADR 0039 §8).
   yield* asSystem(
     subscription.send(
-      Subscription.ref(account),
       new ChangePlans({
+        account: Subscription.ref(account).id,
         moves,
         ...(cancels.length === 0 ? {} : { cancels }),
         ...(uncancels.length === 0 ? {} : { uncancels }),

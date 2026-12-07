@@ -13,8 +13,8 @@ export class GroupCancellationWithdrawn extends Domain.Event("GroupCancellationW
 
 /** Clear one group's pending cancellation. Phases the cancellation dropped stay dropped. */
 export class UncancelGroup extends Domain.Command("UncancelGroup", {
-  target: AccountId,
   input: {
+    account: AccountId,
     /** The group to resume; absent means the default group. */
     group: Schema.optionalKey(Schema.String),
   },

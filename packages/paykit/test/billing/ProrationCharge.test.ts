@@ -51,6 +51,7 @@ const scale = planItemsOf(testCatalog, "scale")!;
 const proPrice = { amount: 1900, currency: "usd", interval: "month" as const };
 const scalePrice = { amount: 9900, currency: "usd", interval: "month" as const };
 const account = "acct_proration";
+const accountId = Subscription.ref(account).id;
 
 const start = DateTime.makeUnsafe("2030-01-01T00:00:00Z");
 const end = DateTime.makeUnsafe("2030-02-01T00:00:00Z");
@@ -120,8 +121,8 @@ const upgraded = Effect.gen(function* () {
   const subscription = yield* Subscription;
   const ref = Subscription.ref(account);
   yield* subscription.send(
-    ref,
     new Subscribe({
+      account: ref.id,
       credits: 0,
       creditsExpire: "period",
       rates: {},
@@ -131,8 +132,8 @@ const upgraded = Effect.gen(function* () {
     }),
   );
   yield* subscription.send(
-    ref,
     new ChangeTier({
+      account: ref.id,
       tier: "scale",
       credits: 0,
       creditsExpire: "period",
@@ -249,8 +250,8 @@ describe("charging a proration", () => {
       Effect.gen(function* () {
         const subscription = yield* Subscription;
         yield* subscription.send(
-          Subscription.ref(account),
           new Subscribe({
+            account: accountId,
             credits: 0,
             creditsExpire: "period",
             rates: {},
@@ -275,8 +276,8 @@ describe("charging a proration", () => {
         const subscription = yield* Subscription;
         const ref = Subscription.ref(account);
         yield* subscription.send(
-          ref,
           new Subscribe({
+            account: ref.id,
             credits: 0,
             creditsExpire: "period",
             rates: {},
@@ -286,8 +287,8 @@ describe("charging a proration", () => {
           }),
         );
         yield* subscription.send(
-          ref,
           new ChangeTier({
+            account: ref.id,
             credits: 0,
             creditsExpire: "period",
             rates: {},
@@ -370,8 +371,8 @@ describe("charging a proration", () => {
 
           const subscribed = yield* Effect.result(
             subscription.send(
-              ref,
               new Subscribe({
+                account: ref.id,
                 tier: from,
                 allowances: allowancesFor(from),
                 credits: 0,
@@ -386,8 +387,8 @@ describe("charging a proration", () => {
 
           const changed = yield* Effect.result(
             subscription.send(
-              ref,
               new ChangeTier({
+                account: ref.id,
                 tier: to,
                 allowances: allowancesFor(to),
                 credits: 0,

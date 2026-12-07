@@ -104,6 +104,8 @@ const vendorProduct = (input: {
   modified_at: null,
   trial_interval: null,
   trial_interval_count: null,
+  trial_payment_setup_required: false,
+  is_current: true,
   name: input.name,
   description: input.description,
   visibility: "private",
@@ -328,6 +330,8 @@ const fakePolar = () => {
             modified_at: null,
             name: body.name,
             unit: (body.unit ?? "scalar") as DistilledPolar.MeterUnit,
+            catalog_id: null,
+            is_current: true,
             custom_label: null,
             custom_multiplier: null,
             filter: body.filter,
@@ -532,7 +536,6 @@ const { test } = Test.make({
   providers: Layer.mergeAll(ProductProvider(), MeterProvider(), WebhookEndpointProvider()).pipe(
     Layer.provideMerge(
       Layer.mergeAll(
-        DistilledPolar.PolarProtocol,
         polar.layer,
         Layer.succeed(
           DistilledPolar.Credentials,

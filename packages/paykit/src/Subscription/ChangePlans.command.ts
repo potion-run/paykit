@@ -67,8 +67,8 @@ export type PlanMove = typeof PlanMove.Type;
  * move without one is a `PlanChanged` recorded in the same transaction.
  */
 export class ChangePlans extends Domain.Command("ChangePlans", {
-  target: AccountId,
   input: {
+    account: AccountId,
     moves: Schema.Array(PlanMove),
     /** Groups to cancel at their boundary, all in the same transaction. */
     cancels: Schema.optionalKey(Schema.Array(PlanCancellationRequest)),

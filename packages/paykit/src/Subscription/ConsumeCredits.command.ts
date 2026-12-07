@@ -21,8 +21,10 @@ export class CreditsConsumed extends Domain.Event("CreditsConsumed", {
 
 /** Spend account credit. The reply is the new balance. */
 export class ConsumeCredits extends Domain.Command("ConsumeCredits", {
-  target: AccountId,
-  input: { amount: Schema.Int },
+  input: {
+    account: AccountId,
+    amount: Schema.Int,
+  },
   events: [CreditsConsumed],
   rejects: [NotSubscribed, StandingEnded, CreditExceedsBalance],
   reply: { balance: Schema.Int },

@@ -19,6 +19,7 @@ import { Subscription } from "../../src/Subscription/Subscription.aggregate.ts";
 import { planIdOf } from "../../src/Subscription/Subscription.state.ts";
 import { tier } from "../../src/Tier.ts";
 import { planChangeTier } from "../../src/TierCommand.ts";
+import { propertyAccount } from "../properties/Arbitraries.ts";
 import {
   decideAt,
   isAccepted,
@@ -50,6 +51,7 @@ const testCatalog = Effect.runSync(
 const proAllowances = planItemsOf(testCatalog, "pro")!;
 const proPrice = { amount: 1900, currency: "usd", interval: "month" as const };
 const account = "acct_change";
+const accountId = Subscription.ref(account).id;
 
 const Base = Layer.mergeAll(
   PaykitModel.layer(PaykitHandlers.pipe(Layer.provide(MemoryBillingReadStore)))
@@ -66,8 +68,8 @@ const run = <A, E, R>(effect: Effect.Effect<A, E, R>) => effect.pipe(Effect.prov
 const subscribeToPro = Effect.gen(function* () {
   const subscription = yield* Subscription;
   yield* subscription.send(
-    Subscription.ref(account),
     new Subscribe({
+      account: accountId,
       tier: "pro",
       allowances: proAllowances,
       price: proPrice,
@@ -184,7 +186,12 @@ it.effect("a quoted tier change is never refused for disagreeing with itself", (
 
       if (plan === null) return false;
 
-      const decision = decideAt(state, new ChangeTier(plan.input), now, "quote");
+      const decision = decideAt(
+        state,
+        new ChangeTier({ ...plan.input, account: propertyAccount }),
+        now,
+        "quote",
+      );
 
       if (!isAccepted(decision)) {
         // A quote can be refused for the standing, the currency or a ceiling,
@@ -249,8 +256,8 @@ it.live("quotes in the currency the standing was sold in", () =>
     const subscription = yield* Subscription;
     const terms = planTermsOf(eurCatalog, "pro", "eur")!;
     yield* subscription.send(
-      Subscription.ref("acct_eur_change"),
       new Subscribe({
+        account: Subscription.ref("acct_eur_change").id,
         tier: "pro",
         allowances: terms.allowances,
         credits: terms.credits,

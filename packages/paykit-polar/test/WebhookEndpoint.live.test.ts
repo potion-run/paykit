@@ -50,7 +50,6 @@ const live = Layer.mergeAll(
     apiKey: Redacted.make(accessToken ?? ""),
     apiBaseUrl: POLAR_BASE_URL.sandbox,
   }),
-  DistilledPolar.PolarProtocol,
   FetchHttpClient.layer,
 );
 

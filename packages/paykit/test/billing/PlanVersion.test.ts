@@ -31,6 +31,7 @@ import { planPhase, planRow } from "../support/Plans.ts";
 const at = DateTime.makeUnsafe("2030-01-01T00:00:00Z");
 const later = DateTime.makeUnsafe("2030-02-01T00:00:00Z");
 const account = "acct_version" as const;
+const accountId = Subscription.ref(account).id;
 
 /** The same plan at two generations: v1 grants 100, v2 grants 200. */
 const v1 = tier({
@@ -129,6 +130,7 @@ describe("a generation move is an ordinary plan move", () => {
     const outcome = Subscription.predict(
       subscribed(1),
       new ChangeTier({
+        account: accountId,
         tier: "pro",
         version: 2,
         allowances: items(v2Catalog, "pro"),
@@ -136,7 +138,7 @@ describe("a generation move is an ordinary plan move", () => {
         creditsExpire: "period",
         rates: {},
       }),
-      { id: Subscription.ref(account).id, now: at, context },
+      { now: at, context },
     );
 
     expect(outcome._tag).toBe("Accepted");
@@ -162,6 +164,7 @@ describe("a generation move is an ordinary plan move", () => {
     const outcome = Subscription.predict(
       subscribed(2, v2Catalog),
       new ChangeTier({
+        account: accountId,
         tier: "pro",
         version: 1,
         allowances: items(v1Catalog, "pro"),
@@ -169,7 +172,7 @@ describe("a generation move is an ordinary plan move", () => {
         creditsExpire: "period",
         rates: {},
       }),
-      { id: Subscription.ref(account).id, now: at, context },
+      { now: at, context },
     );
 
     expect(outcome._tag).toBe("Rejected");
@@ -182,6 +185,7 @@ describe("a generation move is an ordinary plan move", () => {
     const outcome = Subscription.predict(
       subscribed(1),
       new ScheduleTierChange({
+        account: accountId,
         tier: "pro",
         version: 2,
         allowances: items(v2Catalog, "pro"),
@@ -190,7 +194,7 @@ describe("a generation move is an ordinary plan move", () => {
         rates: {},
         at: later,
       }),
-      { id: Subscription.ref(account).id, now: at, context },
+      { now: at, context },
     );
 
     expect(outcome._tag).toBe("Accepted");
@@ -214,6 +218,7 @@ describe("a generation move is an ordinary plan move", () => {
     const outcome = Subscription.predict(
       initialSubscriptionState,
       new Subscribe({
+        account: accountId,
         tier: "pro",
         version: 2,
         allowances: items(v2Catalog, "pro"),
@@ -221,7 +226,7 @@ describe("a generation move is an ordinary plan move", () => {
         creditsExpire: "period",
         rates: {},
       }),
-      { id: Subscription.ref(account).id, now: at, context },
+      { now: at, context },
     );
 
     expect(outcome._tag).toBe("Accepted");
@@ -282,6 +287,7 @@ describe("a scheduled generation move", () => {
     const outcome = Subscription.predict(
       scheduledPhase(),
       new ChangeTier({
+        account: accountId,
         tier: "pro",
         version: 2,
         ...(addOn ? { addOn: true } : {}),
@@ -290,7 +296,7 @@ describe("a scheduled generation move", () => {
         creditsExpire: "period",
         rates: {},
       }),
-      { id: Subscription.ref(account).id, now: at, context },
+      { now: at, context },
     );
 
     expect(outcome._tag).toBe("Accepted");
@@ -303,11 +309,14 @@ describe("a scheduled generation move", () => {
   };
 
   const deadline = (state: SubscribedState) => {
-    const outcome = Subscription.predict(state, new ApplyPlanPhase({ planId: "pro", at: later }), {
-      id: Subscription.ref(account).id,
-      now: later,
-      context,
-    });
+    const outcome = Subscription.predict(
+      state,
+      new ApplyPlanPhase({ account: accountId, planId: "pro", at: later }),
+      {
+        now: later,
+        context,
+      },
+    );
 
     expect(outcome._tag).toBe("Accepted");
 
@@ -317,8 +326,12 @@ describe("a scheduled generation move", () => {
   const closed = (state: SubscribedState) => {
     const outcome = Subscription.predict(
       state,
-      new ClosePeriod({ periodEnd: later, input: { periodEnd: later } } as never),
-      { id: Subscription.ref(account).id, now: later, context },
+      new ClosePeriod({
+        account: accountId,
+        periodEnd: later,
+        input: { periodEnd: later },
+      } as never),
+      { now: later, context },
     );
 
     expect(outcome._tag).toBe("Accepted");

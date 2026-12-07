@@ -69,8 +69,8 @@ const subscribed = [
   Story.provide(Actor, system("test")),
   Story.clock(start),
   Story.when(
-    account,
     new Subscribe({
+      account: account.id,
       credits: 0,
       creditsExpire: "period",
       rates: {},
@@ -97,7 +97,7 @@ const unlimitedFeature = (resetsAt: DateTime.Utc) => ({
 it.effect("records usage that never blocks, and keeps no count to report", () =>
   story(
     ...subscribed,
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 1_000_000 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 1_000_000 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -110,7 +110,7 @@ it.effect("records usage that never blocks, and keeps no count to report", () =>
       }),
     ),
     // A second million still records: there is nothing left to run out of.
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 1_000_000 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 1_000_000 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -131,7 +131,9 @@ it.effect("records usage that never blocks, and keeps no count to report", () =>
 it.effect("holds, settles and releases unlimited units without refusing", () =>
   story(
     ...subscribed,
-    Story.when(account, new Hold({ holdId: "hold_1", feature: "messages", amount: 5_000_000 })),
+    Story.when(
+      new Hold({ account: account.id, holdId: "hold_1", feature: "messages", amount: 5_000_000 }),
+    ),
     Story.then(
       account,
       new UsageReserved({
@@ -146,7 +148,7 @@ it.effect("holds, settles and releases unlimited units without refusing", () =>
       }),
     ),
     // One call bills what ran and returns the rest.
-    Story.when(account, new SettleHold({ holdId: "hold_1", amount: 4_000_000 })),
+    Story.when(new SettleHold({ account: account.id, holdId: "hold_1", amount: 4_000_000 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -175,7 +177,7 @@ it.effect("holds, settles and releases unlimited units without refusing", () =>
 it.effect("closes the period: usage resets, the count stays absent, the period still moves", () =>
   story(
     ...subscribed,
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 5 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 5 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -223,8 +225,8 @@ it.live("check() answers remaining: null, and the read model keeps it", () =>
     const entitlements = yield* Entitlements;
 
     const receipt = yield* subscription.send(
-      Subscription.ref(account.id),
       new Subscribe({
+        account: account.id,
         credits: 0,
         creditsExpire: "period",
         rates: {},

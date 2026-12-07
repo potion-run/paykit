@@ -114,8 +114,12 @@ describe("a phase in another group", () => {
 
     const verdict = Subscription.predict(
       state,
-      new ClosePeriod({ periodEnd: monthLater, input: { periodEnd: monthLater } } as never),
-      { id, now: monthLater, context },
+      new ClosePeriod({
+        account: id,
+        periodEnd: monthLater,
+        input: { periodEnd: monthLater },
+      } as never),
+      { now: monthLater, context },
     );
 
     expect(verdict._tag).toBe("Accepted");
@@ -134,6 +138,7 @@ describe("a phase in another group", () => {
     const verdict = Subscription.predict(
       subscribed(),
       new ScheduleTierChange({
+        account: id,
         tier: "support",
         group: "support",
         at: monthLater,
@@ -142,7 +147,7 @@ describe("a phase in another group", () => {
         creditsExpire: "period",
         rates: {},
       }),
-      { id, now: start, context },
+      { now: start, context },
     );
 
     expect(verdict._tag).toBe("Accepted");
@@ -166,8 +171,12 @@ describe("a scheduled plan that carries the sold plan's terms", () => {
 
     const first = Subscription.predict(
       state,
-      new ClosePeriod({ periodEnd: monthLater, input: { periodEnd: monthLater } } as never),
-      { id, now: monthLater, context },
+      new ClosePeriod({
+        account: id,
+        periodEnd: monthLater,
+        input: { periodEnd: monthLater },
+      } as never),
+      { now: monthLater, context },
     );
 
     expect(first._tag).toBe("Accepted");

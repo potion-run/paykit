@@ -70,8 +70,8 @@ const subscribed = [
   Story.provide(Actor, system("test")),
   Story.clock(start),
   Story.when(
-    account,
     new Subscribe({
+      account: account.id,
       tier: "pro",
       allowances: pro,
       price,
@@ -126,8 +126,12 @@ it.effect("buys a one-off pack, and a period close expires only the plan's credi
   story(
     ...subscribed,
     Story.when(
-      account,
-      new PurchaseCredits({ tier: "credits_1k", amount: 1_000, price: packPrice }),
+      new PurchaseCredits({
+        account: account.id,
+        tier: "credits_1k",
+        amount: 1_000,
+        price: packPrice,
+      }),
     ),
     Story.then(
       account,
@@ -152,8 +156,12 @@ it.effect("buys a pack before a plan, and the first subscription carries the poo
     Story.provide(Actor, system("test")),
     Story.clock(start),
     Story.when(
-      account,
-      new PurchaseCredits({ tier: "credits_1k", amount: 1_000, price: packPrice }),
+      new PurchaseCredits({
+        account: account.id,
+        tier: "credits_1k",
+        amount: 1_000,
+        price: packPrice,
+      }),
     ),
     Story.then(
       account,
@@ -167,8 +175,8 @@ it.effect("buys a pack before a plan, and the first subscription carries the poo
     ),
     Story.view(Entitlements, account, { credits: 1_000 }),
     Story.when(
-      account,
       new Subscribe({
+        account: account.id,
         tier: "pro",
         allowances: pro,
         price,
@@ -204,8 +212,12 @@ it.effect("a tier change carries the pack instead of re-granting it", () =>
   story(
     ...subscribed,
     Story.when(
-      account,
-      new PurchaseCredits({ tier: "credits_1k", amount: 1_000, price: packPrice }),
+      new PurchaseCredits({
+        account: account.id,
+        tier: "credits_1k",
+        amount: 1_000,
+        price: packPrice,
+      }),
     ),
     Story.then(
       account,
@@ -218,8 +230,8 @@ it.effect("a tier change carries the pack instead of re-granting it", () =>
       }),
     ),
     Story.when(
-      account,
       new ChangeTier({
+        account: account.id,
         tier: "next",
         allowances: next,
         price,
@@ -258,8 +270,12 @@ it.effect("spending the plan's credits first leaves the pack protected at the ne
   story(
     ...subscribed,
     Story.when(
-      account,
-      new PurchaseCredits({ tier: "credits_1k", amount: 1_000, price: packPrice }),
+      new PurchaseCredits({
+        account: account.id,
+        tier: "credits_1k",
+        amount: 1_000,
+        price: packPrice,
+      }),
     ),
     Story.then(
       account,
@@ -273,7 +289,7 @@ it.effect("spending the plan's credits first leaves the pack protected at the ne
     ),
     // 200 of the 1,100 is spent. The plan's 100 goes first, then 100 of the
     // pack, leaving 900 protected out of a 900 balance.
-    Story.when(account, new ConsumeCredits({ amount: 200 })),
+    Story.when(new ConsumeCredits({ account: account.id, amount: 200 })),
     Story.then(account, new CreditsConsumed({ amount: 200, balanceAfter: 900 })),
     Story.clock(monthLater),
     Story.then(account, ...closed(start, monthLater, march, 0, 900)),

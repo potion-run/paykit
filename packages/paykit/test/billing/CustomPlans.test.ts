@@ -121,6 +121,7 @@ const deal: ReadonlyArray<Allowance> = [
 ];
 
 const account = "acct_custom_plan" as AccountId;
+const accountId = account;
 const ref = Subscription.ref(account);
 const asAccount = { headers: { "x-paykit-actor": ref.id } };
 
@@ -633,7 +634,7 @@ describe("a custom plan over the Api", () => {
     Effect.gen(function* () {
       const api = yield* BillingApi.clientInProcess;
 
-      const receipt = yield* api.Subscribe(ref.id, bespokeInput(deal), asAccount);
+      const receipt = yield* api.Subscribe({ account: ref.id, ...bespokeInput(deal) }, asAccount);
       const view = yield* api.BillingState.get(ref.id, { atLeast: receipt, ...asAccount });
 
       expect(view?.plans.bespoke?.allowances.messages?.included).toBe(40_000);
@@ -647,11 +648,13 @@ describe("a custom plan over the Api", () => {
 
       const refused = yield* api
         .Subscribe(
-          ref.id,
-          bespokeInput([
-            allowance(messages, { included: 1 }),
-            { ...allowance(messages, { included: 1 }), feature: "ghost" as never },
-          ]),
+          {
+            account: ref.id,
+            ...bespokeInput([
+              allowance(messages, { included: 1 }),
+              { ...allowance(messages, { included: 1 }), feature: "ghost" as never },
+            ]),
+          },
           asAccount,
         )
         .pipe(Effect.flip);
@@ -665,7 +668,7 @@ describe("a custom plan over the Api", () => {
     Effect.gen(function* () {
       const api = yield* BillingApi.clientInProcess;
 
-      const receipt = yield* api.Subscribe(ref.id, bespokeInput(deal), asAccount);
+      const receipt = yield* api.Subscribe({ account: ref.id, ...bespokeInput(deal) }, asAccount);
 
       const live = yield* stateOf;
 
@@ -743,11 +746,14 @@ describe("a custom plan as a group's fallback", () => {
       // recover the bespoke set (ADR 0039 §5, ADR 0043).
       const at = canceled.period.end;
 
-      const verdict = Subscription.predict(canceled, new ClosePeriod({ periodEnd: at }), {
-        id: ref.id,
-        now: at,
-        context,
-      });
+      const verdict = Subscription.predict(
+        canceled,
+        new ClosePeriod({ account: accountId, periodEnd: at }),
+        {
+          now: at,
+          context,
+        },
+      );
 
       if (verdict._tag !== "Accepted") throw new Error("expected the boundary to land");
 

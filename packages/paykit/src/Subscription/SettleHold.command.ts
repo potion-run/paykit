@@ -35,8 +35,8 @@ export class UsageSettled extends Domain.Event("UsageSettled", {
  * `HoldUnknown`, and a hold past `expiresAt` is `HoldExpired`.
  */
 export class SettleHold extends Domain.Command("SettleHold", {
-  target: AccountId,
   input: {
+    account: AccountId,
     holdId: Schema.String,
     /** Units to bill. Omitted settles the whole hold. */
     amount: Schema.optionalKey(Schema.Int),

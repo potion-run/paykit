@@ -13,8 +13,10 @@ import { AccountId } from "./Subscription.id.ts";
  * handling a rejection.
  */
 export class PeriodEnded extends Domain.Command("PeriodEnded", {
-  target: AccountId,
-  input: { periodEnd: Schema.DateTimeUtc },
+  input: {
+    account: AccountId,
+    periodEnd: Schema.DateTimeUtc,
+  },
   // A scheduled tier change lands before the reset, so the new tier's
   // allowances are the ones the next period starts on.
   events: [

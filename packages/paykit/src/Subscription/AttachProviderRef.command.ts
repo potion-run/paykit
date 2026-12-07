@@ -26,8 +26,8 @@ export class ProviderRefAttached extends Domain.Event("ProviderRefAttached", {
  * activates what was sold rather than what the catalog states now.
  */
 export class AttachProviderRef extends Domain.Command("AttachProviderRef", {
-  target: AccountId,
   input: {
+    account: AccountId,
     provider: Schema.String,
     refs: ProviderRefs,
     /** The terms this purchase quoted, when the purchase is an activation. */

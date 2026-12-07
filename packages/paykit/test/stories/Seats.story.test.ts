@@ -55,8 +55,8 @@ const subscribed = [
   Story.provide(Actor, system("test")),
   Story.clock(start),
   Story.when(
-    account,
     new Subscribe({
+      account: account.id,
       credits: 0,
       creditsExpire: "period",
       rates: terms.rates,
@@ -90,7 +90,14 @@ it.effect("a seat change prorates the billable difference for the rest of the pe
     ...subscribed,
     Story.clock(mid),
     // 5 included, so adding 3 seats bills 3 × $10 for the 16 days left.
-    Story.when(account, new SetQuantity({ feature: "seats", quantity: 8, dedupeKey: "seats:add" })),
+    Story.when(
+      new SetQuantity({
+        account: account.id,
+        feature: "seats",
+        quantity: 8,
+        dedupeKey: "seats:add",
+      }),
+    ),
     Story.then(
       account,
       new QuantityChanged({
@@ -103,8 +110,12 @@ it.effect("a seat change prorates the billable difference for the rest of the pe
     ),
     // Giving 2 back credits the same fraction of 2 × $10.
     Story.when(
-      account,
-      new SetQuantity({ feature: "seats", quantity: 6, dedupeKey: "seats:drop" }),
+      new SetQuantity({
+        account: account.id,
+        feature: "seats",
+        quantity: 6,
+        dedupeKey: "seats:drop",
+      }),
     ),
     Story.then(
       account,
@@ -142,11 +153,15 @@ it.effect("a seat change prorates the billable difference for the rest of the pe
 it.effect("a seat is set, not tracked, and the cap refuses a quantity past it", () =>
   story(
     ...subscribed,
-    Story.when(account, new TrackUsage({ feature: "seats", amount: 1 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "seats", amount: 1 })),
     Story.rejected(new FeatureNotConsumable({ feature: "seats" })),
     Story.when(
-      account,
-      new SetQuantity({ feature: "seats", quantity: 21, dedupeKey: "seats:too-many" }),
+      new SetQuantity({
+        account: account.id,
+        feature: "seats",
+        quantity: 21,
+        dedupeKey: "seats:too-many",
+      }),
     ),
     Story.rejected(new QuantityCapExceeded({ feature: "seats", cap: 20, quantity: 21 })),
   ),

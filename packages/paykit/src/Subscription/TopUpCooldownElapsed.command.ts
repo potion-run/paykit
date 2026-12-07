@@ -20,7 +20,9 @@ export class TopUpCooldownCleared extends Domain.Event("TopUpCooldownCleared") {
  * context rather than the policy reading it before the command exists.
  */
 export class TopUpCooldownElapsed extends Domain.Command("TopUpCooldownElapsed", {
-  target: AccountId,
+  input: {
+    account: AccountId,
+  },
   events: [TopUpCooldownCleared],
   rejects: [],
 }) {}

@@ -23,8 +23,7 @@ export const BalanceExpiryLive = BalanceExpiry.toLayer(
       if (event.expiresAt === undefined) return;
 
       yield* subscriptions.schedule(
-        key,
-        new ExpireGrant({ feature: event.feature, grantId: event.grantId }),
+        new ExpireGrant({ account: key.id, feature: event.feature, grantId: event.grantId }),
         {
           at: event.expiresAt,
           commandId: `grant-expired:${event.grantId}`,

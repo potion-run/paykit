@@ -1,4 +1,3 @@
-import * as PolarSdk from "@distilled.cloud/polar";
 import { CredentialsStoreLive } from "alchemy/Auth/Credentials";
 import { ProfileStoreLive } from "alchemy/Auth/Profile";
 import * as Provider from "alchemy/Provider";
@@ -58,7 +57,6 @@ export const polarProviders = (props: PolarProvidersProps = {}) => {
     Layer.provide(MeterProvider()),
     Layer.provide(ProductProvider()),
     Layer.provideMerge(fromAuthProvider(apiBaseUrl === undefined ? undefined : { apiBaseUrl })),
-    Layer.provideMerge(PolarSdk.PolarProtocol),
     Layer.provideMerge(PolarAuth),
     Layer.provideMerge(ProfileStoreLive),
     Layer.provideMerge(CredentialsStoreLive),

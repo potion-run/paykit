@@ -36,6 +36,7 @@ const free = planItemsOf(testCatalog, "free")!;
 const pro = planItemsOf(testCatalog, "pro")!;
 const proPrice = { amount: 1900, currency: "usd", interval: "month" as const };
 const account = "acct_verify";
+const accountId = Subscription.ref(account).id;
 
 const proV2Tier = tier({
   id: "pro",
@@ -211,8 +212,8 @@ it.live("verify finds a checkout that attached no vendor reference", () =>
   Effect.gen(function* () {
     const subscription = yield* Subscription;
     yield* subscription.send(
-      Subscription.ref(account),
       new Subscribe({
+        account: accountId,
         credits: 0,
         creditsExpire: "period",
         rates: {},
@@ -232,8 +233,8 @@ it.live("verify is clean once the vendor reference is attached", () =>
     const subscription = yield* Subscription;
     const ref = Subscription.ref(account);
     yield* subscription.send(
-      ref,
       new Subscribe({
+        account: ref.id,
         credits: 0,
         creditsExpire: "period",
         rates: {},
@@ -243,8 +244,7 @@ it.live("verify is clean once the vendor reference is attached", () =>
       }),
     );
     yield* subscription.send(
-      ref,
-      new AttachProviderRef({ provider: "stripe", refs: { customer: "cus_1" } }),
+      new AttachProviderRef({ account: ref.id, provider: "stripe", refs: { customer: "cus_1" } }),
     );
     const verify = yield* Verify();
     expect(yield* verify({ account })).toEqual([]);
@@ -255,8 +255,8 @@ it.live("a free standing verifies without a provider at all", () =>
   Effect.gen(function* () {
     const subscription = yield* Subscription;
     yield* subscription.send(
-      Subscription.ref(account),
       new Subscribe({
+        account: accountId,
         credits: 0,
         creditsExpire: "period",
         rates: {},

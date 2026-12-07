@@ -12,8 +12,10 @@ export class CreditsGranted extends Domain.Event("CreditsGranted", {
 
 /** Add account credit. The reply is the new balance. */
 export class GrantCredits extends Domain.Command("GrantCredits", {
-  target: AccountId,
-  input: { amount: Schema.Int },
+  input: {
+    account: AccountId,
+    amount: Schema.Int,
+  },
   events: [CreditsGranted],
   rejects: [NotSubscribed],
   reply: { balance: Schema.Int },

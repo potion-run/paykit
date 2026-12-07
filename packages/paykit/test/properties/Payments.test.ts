@@ -3,6 +3,7 @@ import * as Arbitrary from "effect/Arbitrary";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
+import { atModel } from "../../src/HostRuntime.ts";
 import {
   defineMoneyProvider,
   Payments,
@@ -99,12 +100,14 @@ describe("the Payments port", () => {
         return Effect.all(
           [
             ask("invoice", (payments) =>
-              payments.createInvoice({ account: "acct_1", amount: 100, currency: "usd" }),
+              atModel(payments.createInvoice({ account: "acct_1", amount: 100, currency: "usd" })),
             ),
             ask("charge", (payments) =>
-              payments.charge({ account: "acct_1", amount: 100, currency: "usd" }),
+              atModel(payments.charge({ account: "acct_1", amount: 100, currency: "usd" })),
             ),
-            ask("refund", (payments) => payments.refund({ chargeId: "ch_1", amount: 100 })),
+            ask("refund", (payments) =>
+              atModel(payments.refund({ chargeId: "ch_1", amount: 100 })),
+            ),
           ],
           { concurrency: 1 },
         ).pipe(Effect.map((answers) => answers.every((answer) => answer)));

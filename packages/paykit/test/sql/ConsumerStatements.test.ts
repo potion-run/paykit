@@ -1,5 +1,10 @@
 import { Database } from "bun:sqlite";
-import type { Delivery, StreamWrite, ViewEntry, ViewSnapshot } from "@alchemy.run/domain/Platform";
+import type {
+  Delivery,
+  StoredViewSnapshot,
+  StreamWrite,
+  ViewEntry,
+} from "@alchemy.run/domain/Platform";
 import { describe, expect, it } from "@alchemy.run/test";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -34,10 +39,12 @@ const delivery = (seq: number, source = `Account/${KEY}`, generation = 1): Deliv
   },
 });
 
-const countOf = (snapshot: ViewSnapshot): number =>
+const countOf = (snapshot: StoredViewSnapshot): number =>
   snapshot.state === null ? 0 : (snapshot.state as { readonly count: number }).count;
 
 const streamWrite = (seq: number): StreamWrite => ({
+  generation: 0,
+  root: { source: `Subscription/${KEY}`, seq },
   origin: [0, seq],
   source: `Account/${KEY}`,
   sourceSeq: seq,
@@ -61,7 +68,7 @@ const foldKit = (
   } = {},
 ) => ({
   generation,
-  apply: (_key: string, snapshot: ViewSnapshot, deliveries: ReadonlyArray<Delivery>) => {
+  apply: (_key: string, snapshot: StoredViewSnapshot, deliveries: ReadonlyArray<Delivery>) => {
     let count = countOf(snapshot);
     let seq = snapshot.seq;
     const entries: Array<ViewEntry> = [];

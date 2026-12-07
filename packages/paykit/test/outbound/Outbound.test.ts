@@ -26,6 +26,7 @@ const pro = planItemsOf(testCatalog, "pro")!;
 const secret = "whsec_outbound_test";
 const endpoint = { url: "https://app.example/hooks/paykit", secret: Redacted.make(secret) };
 const account = "acct_outbound";
+const accountId = Subscription.ref(account).id;
 
 const world = (outbound: Layer.Layer<Outbound>) =>
   PaykitModel.layer(
@@ -70,8 +71,8 @@ const subscribe = Effect.gen(function* () {
   const subscription = yield* Subscription;
 
   return yield* subscription.send(
-    Subscription.ref(account),
     new Subscribe({
+      account: accountId,
       tier: "pro",
       allowances: pro,
       price: { amount: 1900, currency: "usd", interval: "month" },

@@ -82,8 +82,8 @@ const subscribed = [
   Story.provide(Actor, system("test")),
   Story.clock(start),
   Story.when(
-    account,
     new Subscribe({
+      account: account.id,
       credits: 0,
       creditsExpire: "period",
       rates: {},
@@ -110,12 +110,12 @@ const flagFeature = {
 it.effect("refuses usage against a flag, however it is recorded", () =>
   story(
     ...subscribed,
-    Story.when(account, new TrackUsage({ feature: "sso", amount: 1 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "sso", amount: 1 })),
     Story.rejected(new FeatureNotMetered({ feature: "sso" })),
-    Story.when(account, new Hold({ holdId: "hold_sso", feature: "sso", amount: 1 })),
+    Story.when(new Hold({ account: account.id, holdId: "hold_sso", feature: "sso", amount: 1 })),
     Story.rejected(new FeatureNotMetered({ feature: "sso" })),
     // The meter beside it is untouched by any of that.
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 10 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 10 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -176,8 +176,8 @@ it.live("check() allows a granted flag, refuses an ungranted one, and the read m
 
     // No grant at all: the existing missing-feature path, unchanged.
     const basicReceipt = yield* subscription.send(
-      readAccount,
       new Subscribe({
+        account: readAccount.id,
         credits: 0,
         creditsExpire: "period",
         rates: {},
@@ -195,8 +195,8 @@ it.live("check() allows a granted flag, refuses an ungranted one, and the read m
 
     // A granted flag: allowed, with no count and no reset to wait for.
     const receipt = yield* subscription.send(
-      readAccount,
       new ChangeTier({
+        account: readAccount.id,
         credits: 0,
         creditsExpire: "period",
         rates: {},

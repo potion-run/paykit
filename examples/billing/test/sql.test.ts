@@ -94,7 +94,7 @@ describe("the example on a SQL database", () => {
 
       const subscribed = yield* Effect.gen(function* () {
         const tenant = yield* BillingApi.clientInProcess;
-        const receipt = yield* tenant.Subscribe(account.id, freeInput, asAccount);
+        const receipt = yield* tenant.Subscribe({ account: account.id, ...freeInput }, asAccount);
         const entitlements = yield* Entitlements;
         yield* entitlements.get(account, { atLeast: receipt });
 
@@ -127,11 +127,14 @@ describe("the example on a SQL database", () => {
       const { world } = billingOnSql(d1Over(migrated()), { now: () => 1_700_000_000_000 });
       yield* Effect.gen(function* () {
         const tenant = yield* BillingApi.clientInProcess;
-        yield* tenant.Subscribe(account.id, freeInput, asAccount);
+        yield* tenant.Subscribe({ account: account.id, ...freeInput }, asAccount);
 
         const tracked = yield* tenant.TrackUsage(
-          account.id,
-          { feature: messages.id, amount: 30 },
+          {
+            account: account.id,
+            feature: messages.id,
+            amount: 30,
+          },
           asAccount,
         );
 
@@ -149,7 +152,7 @@ describe("the example on a SQL database", () => {
       const { world } = billingOnSql(d1Over(migrated()), { now: () => 1_700_000_000_000 });
       yield* Effect.gen(function* () {
         const tenant = yield* BillingApi.clientInProcess;
-        const receipt = yield* tenant.Subscribe(account.id, freeInput, asAccount);
+        const receipt = yield* tenant.Subscribe({ account: account.id, ...freeInput }, asAccount);
         const entitlements = yield* Entitlements;
         yield* entitlements.get(account, { atLeast: receipt });
       }).pipe(Effect.provide(world));
@@ -169,7 +172,7 @@ describe("the example on a SQL database", () => {
       const refused = yield* Effect.gen(function* () {
         const tenant = yield* BillingApi.clientInProcess;
 
-        return yield* Effect.exit(tenant.Subscribe(account.id, freeInput));
+        return yield* Effect.exit(tenant.Subscribe({ account: account.id, ...freeInput }));
       }).pipe(Effect.provide(world));
 
       expect(refused._tag).toBe("Failure");

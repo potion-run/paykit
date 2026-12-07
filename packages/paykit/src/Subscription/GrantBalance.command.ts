@@ -50,8 +50,8 @@ export class BalanceGranted extends Domain.Event("BalanceGranted", {
  * resetting grant is an add-on plan item, which is a later slice.
  */
 export class GrantBalance extends Domain.Command("GrantBalance", {
-  target: AccountId,
   input: {
+    account: AccountId,
     feature: Schema.String,
     /** The units to grant. A grant of zero or less records nothing. */
     granted: Schema.Int,

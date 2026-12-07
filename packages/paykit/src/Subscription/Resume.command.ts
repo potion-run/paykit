@@ -12,7 +12,9 @@ export class CancellationWithdrawn extends Domain.Event("CancellationWithdrawn",
 
 /** Undo a scheduled cancellation. */
 export class Resume extends Domain.Command("Resume", {
-  target: AccountId,
+  input: {
+    account: AccountId,
+  },
   events: [CancellationWithdrawn],
   rejects: [NotScheduled, NotSubscribed],
   middleware: [Session],

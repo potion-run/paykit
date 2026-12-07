@@ -84,9 +84,12 @@ export const BillingAdminInProcess = Layer.mergeAll(
         return Effect.fn("Paykit.GrantCredits.add")(function* (request) {
           const receipt = yield* bound(toGrantCreditsError)(
             asSystem(
-              subscription.send(ref, new GrantCreditsCommand({ amount: request.amount }), {
-                commandId: request.dedupeKey,
-              }),
+              subscription.send(
+                new GrantCreditsCommand({ account: ref.id, amount: request.amount }),
+                {
+                  commandId: request.dedupeKey,
+                },
+              ),
             ),
           );
 
@@ -107,9 +110,12 @@ export const BillingAdminInProcess = Layer.mergeAll(
         return Effect.fn("Paykit.ExtendTrial.extend")(function* (request) {
           const receipt = yield* bound(toExtendTrialError)(
             asSystem(
-              subscription.send(ref, new ExtendTrialCommand({ trialEndsAt: request.trialEndsAt }), {
-                commandId: request.dedupeKey,
-              }),
+              subscription.send(
+                new ExtendTrialCommand({ account: ref.id, trialEndsAt: request.trialEndsAt }),
+                {
+                  commandId: request.dedupeKey,
+                },
+              ),
             ),
           );
 
@@ -132,9 +138,12 @@ export const BillingAdminInProcess = Layer.mergeAll(
         return Effect.fn("Paykit.EnterGrace.open")(function* (request) {
           const receipt = yield* bound(toEnterGraceError)(
             asSystem(
-              subscription.send(ref, new EnterGraceCommand({ graceUntil: request.graceUntil }), {
-                commandId: request.dedupeKey,
-              }),
+              subscription.send(
+                new EnterGraceCommand({ account: ref.id, graceUntil: request.graceUntil }),
+                {
+                  commandId: request.dedupeKey,
+                },
+              ),
             ),
           );
 
@@ -157,7 +166,9 @@ export const BillingAdminInProcess = Layer.mergeAll(
         return Effect.fn("Paykit.Recover.standing")(function* (request) {
           const receipt = yield* bound(toRecoverError)(
             asSystem(
-              subscription.send(ref, new RecoverCommand(), { commandId: request.dedupeKey }),
+              subscription.send(new RecoverCommand({ account: ref.id }), {
+                commandId: request.dedupeKey,
+              }),
             ),
           );
 
@@ -179,7 +190,11 @@ export const BillingAdminInProcess = Layer.mergeAll(
 
         return Effect.fn("Paykit.Expire.standing")(function* (request) {
           const receipt = yield* bound(toExpireError)(
-            asSystem(subscription.send(ref, new ExpireCommand(), { commandId: request.dedupeKey })),
+            asSystem(
+              subscription.send(new ExpireCommand({ account: ref.id }), {
+                commandId: request.dedupeKey,
+              }),
+            ),
           );
 
           const view = yield* bound(toExpireError)(billing.get(ref, { atLeast: receipt }));
@@ -202,8 +217,11 @@ export const BillingAdminInProcess = Layer.mergeAll(
           const receipt = yield* bound(toRecordPaymentError)(
             asSystem(
               subscription.send(
-                ref,
-                new RecordPaymentCommand({ amount: request.amount, currency: request.currency }),
+                new RecordPaymentCommand({
+                  account: ref.id,
+                  amount: request.amount,
+                  currency: request.currency,
+                }),
                 { commandId: request.dedupeKey },
               ),
             ),
@@ -229,8 +247,8 @@ export const BillingAdminInProcess = Layer.mergeAll(
           const receipt = yield* bound(toRecordPaymentFailureError)(
             asSystem(
               subscription.send(
-                ref,
                 new RecordPaymentFailureCommand({
+                  account: ref.id,
                   reason: request.reason,
                   graceUntil: request.graceUntil,
                 }),
@@ -338,8 +356,8 @@ export const BillingAdminInProcess = Layer.mergeAll(
             // records the refund the provider already took rather than a second.
             const receipt = yield* asSystem(
               subscription.send(
-                ref,
                 new RefundCommand({
+                  account: ref.id,
                   chargeId: request.chargeId,
                   refundId,
                   amount: request.amount,
@@ -369,6 +387,9 @@ export const BillingAdminInProcess = Layer.mergeAll(
           );
         });
       });
-    }),
+    }).pipe(
+      // SAFETY: the implementation is the binding's shape; only the host runtime differs.
+      Effect.map((service) => service as never),
+    ),
   ),
 );

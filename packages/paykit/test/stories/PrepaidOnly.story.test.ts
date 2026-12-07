@@ -75,8 +75,13 @@ const bought = [
   Story.provide(Actor, system("test")),
   Story.clock(start),
   Story.when(
-    account,
-    new PurchaseCredits({ tier: "credits_1k", amount: 1_000, price: packPrice, rates }),
+    new PurchaseCredits({
+      account: account.id,
+      tier: "credits_1k",
+      amount: 1_000,
+      price: packPrice,
+      rates,
+    }),
   ),
   Story.then(
     account,
@@ -100,7 +105,7 @@ it.effect("a pack can be spent before a plan exists", () =>
   story(
     ...bought,
     // One default unit costs one credit; `gpt-large` costs ten.
-    Story.when(account, new TrackUsage({ feature: "ai", amount: 100 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "ai", amount: 100 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -121,7 +126,9 @@ it.effect("a pack can be spent before a plan exists", () =>
       account: "acct_prepaid_only",
       credits: 900,
     }),
-    Story.when(account, new TrackUsage({ feature: "ai", amount: 10, dimension: "gpt-large" })),
+    Story.when(
+      new TrackUsage({ account: account.id, feature: "ai", amount: 10, dimension: "gpt-large" }),
+    ),
     Story.then(
       account,
       new UsageRecorded({
@@ -143,7 +150,7 @@ it.effect("a pack can be spent before a plan exists", () =>
 it.effect("a plan carries the pack's remaining balance into the first standing", () =>
   story(
     ...bought,
-    Story.when(account, new TrackUsage({ feature: "ai", amount: 100 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "ai", amount: 100 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -156,8 +163,8 @@ it.effect("a plan carries the pack's remaining balance into the first standing",
       }),
     ),
     Story.when(
-      account,
       new Subscribe({
+        account: account.id,
         tier: "pro",
         allowances: plan.allowances,
         price,

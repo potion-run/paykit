@@ -48,8 +48,8 @@ const subscribed = [
   Story.provide(Actor, system("test")),
   Story.clock(start),
   Story.when(
-    account,
     new Subscribe({
+      account: account.id,
       credits: 1_000,
       creditsExpire: "period",
       rates: terms.rates,
@@ -85,8 +85,8 @@ it.effect(
       ...subscribed,
       // A large spot machine: the rule sets 16 credits, the multiplier takes 30%.
       Story.when(
-        account,
         new TrackUsage({
+          account: account.id,
           feature: "compute",
           amount: 10,
           properties: { size: "large", lifecycle: "spot" },
@@ -110,8 +110,8 @@ it.effect("a hold captures the rate its properties priced, and settles at that r
   story(
     ...subscribed,
     Story.when(
-      account,
       new Hold({
+        account: account.id,
         holdId: "turn",
         feature: "compute",
         amount: 4,

@@ -49,7 +49,6 @@ export const distilledPolarClient = (config: PolarClientConfig): PolarClient => 
 
   const live = Layer.mergeAll(
     Polar.fromApiKey({ apiKey: config.accessToken, apiBaseUrl: baseUrl }),
-    Polar.PolarProtocol,
     FetchHttpClient.layer,
   );
 
@@ -110,14 +109,16 @@ export const distilledPolarClient = (config: PolarClientConfig): PolarClient => 
         });
 
         const draft = yield* Polar.ordersCreate({
-          customer_id: customer.id,
-          product_id: request.productId,
-          amount: request.amount,
-          currency: request.currency,
-          description: request.description,
-          ...(request.commandId === undefined
-            ? {}
-            : { metadata: { paykit_command_id: request.commandId } }),
+          body: {
+            customer_id: customer.id,
+            product_id: request.productId,
+            amount: request.amount,
+            currency: request.currency,
+            description: request.description,
+            ...(request.commandId === undefined
+              ? {}
+              : { metadata: { paykit_command_id: request.commandId } }),
+          },
         });
 
         const paid = yield* Polar.ordersFinalize({ id: draft.id });

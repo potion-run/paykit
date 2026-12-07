@@ -60,7 +60,7 @@ export const webhookEndpointUrlOf = (origin: string, path?: string): string =>
   `${origin}${path ?? DEFAULT_WEBHOOK_PATH}`;
 
 /** The payload format Polar can render a delivery as. */
-export type WebhookEndpointFormat = "raw" | "discord" | "slack";
+export type WebhookEndpointFormat = "raw" | "discord" | "slack" | "mcp";
 
 export interface WebhookEndpointProps {
   /** The HTTPS URL Polar posts deliveries to. */

@@ -190,7 +190,9 @@ export const makeAdminChangeTier = Effect.gen(function* () {
           input.commandId ?? (yield* Effect.sync(() => globalThis.crypto.randomUUID()));
 
         const result = yield* Effect.result(
-          asSystem(subscription.send(ref, new ChangeTier(plan.input), { commandId })),
+          asSystem(
+            subscription.send(new ChangeTier({ ...plan.input, account: ref.id }), { commandId }),
+          ),
         );
 
         if (Result.isFailure(result)) {
@@ -198,6 +200,13 @@ export const makeAdminChangeTier = Effect.gen(function* () {
 
           if (failure._tag === "ProrationMismatch") {
             return ChangeTierRequote.make({ tier: input.tier, proration: failure.expected });
+          }
+
+          if (failure._tag === "CommandIdReused") {
+            return ChangeTierFailed.make({
+              commandId,
+              reason: `command id ${failure.commandId} was used for a different change`,
+            });
           }
 
           const rejection = Schema.decodeOption(ChangeTierRejection)(failure);

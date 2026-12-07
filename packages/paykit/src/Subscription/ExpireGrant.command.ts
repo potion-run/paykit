@@ -24,8 +24,8 @@ export class BalanceExpired extends Domain.Event("BalanceExpired", {
  * grant, keyed by the grant id.
  */
 export class ExpireGrant extends Domain.Command("ExpireGrant", {
-  target: AccountId,
   input: {
+    account: AccountId,
     feature: Schema.String,
     grantId: Schema.String,
     /** The entity scope holding the grant; absent means the customer. */

@@ -64,8 +64,8 @@ describe("one catalog, two providers", () => {
       // An account that bought through Polar before this deployment existed
       // holds Polar's ref, so the merchant of record keeps it.
       yield* subscription.send(
-        Subscription.ref(polarAccount),
         new AttachProviderRef({
+          account: Subscription.ref(polarAccount).id,
           provider: "polar",
           refs: { customer: "cus_multi" },
         }),

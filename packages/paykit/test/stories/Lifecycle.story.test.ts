@@ -1,6 +1,7 @@
 import * as Domain from "@alchemy.run/domain";
 import { Story } from "@alchemy.run/domain/Story";
-import { expect, it } from "@alchemy.run/test";
+import { it } from "@alchemy.run/test";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -120,8 +121,8 @@ const activated = new SubscriptionActivated({
 const subscribed = [
   Story.clock(start),
   Story.when(
-    account,
     new Subscribe({
+      account: account.id,
       credits: 0,
       creditsExpire: "period",
       rates: {},
@@ -137,9 +138,11 @@ it.effect("fails a charge, enters grace, and recovers on payment", () =>
   story(
     Story.provide(Actor, system()),
     ...subscribed,
-    Story.when(account, new RecordPayment({ amount: 1900, currency: "usd" })),
+    Story.when(new RecordPayment({ account: account.id, amount: 1900, currency: "usd" })),
     Story.rejected(new NotInGrace({ status: "active" })),
-    Story.when(account, new RecordPaymentFailure({ reason: "card_declined", graceUntil })),
+    Story.when(
+      new RecordPaymentFailure({ account: account.id, reason: "card_declined", graceUntil }),
+    ),
     Story.then(
       account,
       new PaymentFailed({
@@ -151,15 +154,15 @@ it.effect("fails a charge, enters grace, and recovers on payment", () =>
       }),
     ),
     Story.view(Entitlements, account, { standing: "grace", status: "grace" }),
-    Story.when(account, new EnterGrace({ graceUntil })),
+    Story.when(new EnterGrace({ account: account.id, graceUntil })),
     Story.rejected(new AlreadyInGrace()),
-    Story.when(account, new RecordPayment({ amount: 1900, currency: "usd" })),
+    Story.when(new RecordPayment({ account: account.id, amount: 1900, currency: "usd" })),
     Story.then(
       account,
       new PaymentRecorded({ amount: 1900, currency: "usd", statusAfter: "active" }),
     ),
     Story.view(Entitlements, account, { standing: "good", status: "active" }),
-    Story.when(account, new Recover()),
+    Story.when(new Recover({ account: account.id })),
     Story.rejected(new NotInGrace({ status: "active" })),
   ),
 );
@@ -168,9 +171,9 @@ it.effect("enters grace from the console and recovers without a payment", () =>
   story(
     Story.provide(Actor, system()),
     ...subscribed,
-    Story.when(account, new EnterGrace({ graceUntil })),
+    Story.when(new EnterGrace({ account: account.id, graceUntil })),
     Story.then(account, new GraceEntered({ graceUntil, statusAfter: "grace" })),
-    Story.when(account, new Recover()),
+    Story.when(new Recover({ account: account.id })),
     Story.then(account, new Recovered({ statusAfter: "active" })),
   ),
 );
@@ -179,13 +182,13 @@ it.effect("grants and spends credits, refusing to overdraw", () =>
   story(
     Story.provide(Actor, system()),
     ...subscribed,
-    Story.when(account, new GrantCredits({ amount: 500 })),
+    Story.when(new GrantCredits({ account: account.id, amount: 500 })),
     Story.then(account, new CreditsGranted({ amount: 500, balanceAfter: 500 })),
     Story.replied({ balance: 500 }),
-    Story.when(account, new ConsumeCredits({ amount: 200 })),
+    Story.when(new ConsumeCredits({ account: account.id, amount: 200 })),
     Story.then(account, new CreditsConsumed({ amount: 200, balanceAfter: 300 })),
     Story.replied({ balance: 300 }),
-    Story.when(account, new ConsumeCredits({ amount: 301 })),
+    Story.when(new ConsumeCredits({ account: account.id, amount: 301 })),
     Story.rejected(new CreditExceedsBalance({ balance: 300, requested: 301 })),
   ),
 );
@@ -194,13 +197,13 @@ it.effect("schedules and withdraws a cancellation", () =>
   story(
     Story.provide(Actor, system()),
     ...subscribed,
-    Story.when(account, new ScheduleCancellation()),
+    Story.when(new ScheduleCancellation({ account: account.id })),
     Story.then(account, new CancellationScheduled({ cancelAtPeriodEndAfter: true })),
-    Story.when(account, new ScheduleCancellation()),
+    Story.when(new ScheduleCancellation({ account: account.id })),
     Story.rejected(new AlreadyCanceled()),
-    Story.when(account, new Resume()),
+    Story.when(new Resume({ account: account.id })),
     Story.then(account, new CancellationWithdrawn({ cancelAtPeriodEndAfter: false })),
-    Story.when(account, new Resume()),
+    Story.when(new Resume({ account: account.id })),
     Story.rejected(new NotScheduled()),
   ),
 );
@@ -209,7 +212,7 @@ it.effect("closes the period, resets usage, expires credits and opens the next p
   story(
     Story.provide(Actor, system()),
     ...subscribed,
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 500 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 500 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -221,10 +224,10 @@ it.effect("closes the period, resets usage, expires credits and opens the next p
         remainingAfter: 1500,
       }),
     ),
-    Story.when(account, new GrantCredits({ amount: 250 })),
+    Story.when(new GrantCredits({ account: account.id, amount: 250 })),
     Story.then(account, new CreditsGranted({ amount: 250, balanceAfter: 250 })),
     Story.replied({ balance: 250 }),
-    Story.when(account, new ClosePeriod({ periodEnd: monthLater })),
+    Story.when(new ClosePeriod({ account: account.id, periodEnd: monthLater })),
     Story.rejected(new PeriodNotClosed({ periodEnd: monthLater, now: start })),
     Story.clock(monthLater),
     Story.then(
@@ -257,7 +260,7 @@ it.effect("closes the period, resets usage, expires credits and opens the next p
         },
       },
     }),
-    Story.when(account, new ClosePeriod({ periodEnd: monthLater })),
+    Story.when(new ClosePeriod({ account: account.id, periodEnd: monthLater })),
     Story.rejected(new PeriodNotClosed({ periodEnd: monthLater, now: at("2030-02-01T00:00:00Z") })),
   ),
 );
@@ -266,7 +269,7 @@ it.effect("a scheduled cancellation blocks usage once the period closes", () =>
   story(
     Story.provide(Actor, system()),
     ...subscribed,
-    Story.when(account, new ScheduleCancellation()),
+    Story.when(new ScheduleCancellation({ account: account.id })),
     Story.then(account, new CancellationScheduled({ cancelAtPeriodEndAfter: true })),
     Story.clock(monthLater),
     Story.then(
@@ -284,17 +287,17 @@ it.effect("a scheduled cancellation blocks usage once the period closes", () =>
       new CreditsExpired({ amount: 0, balanceAfter: 0 }),
     ),
     Story.view(Entitlements, account, { status: "canceled", standing: "blocked" }),
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 1 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 1 })),
     Story.rejected(new StandingBlocksUsage({ standing: "blocked", status: "canceled" })),
     // The chain stops: a canceled standing closes no further period, even
     // when a stale timer or an operator asks it to.
     Story.clock(march),
     Story.then(account),
-    Story.when(account, new PeriodEnded({ periodEnd: march })),
+    Story.when(new PeriodEnded({ account: account.id, periodEnd: march })),
     Story.then(account),
-    Story.when(account, new ClosePeriod({ periodEnd: march })),
+    Story.when(new ClosePeriod({ account: account.id, periodEnd: march })),
     Story.rejected(new PeriodNotClosed({ periodEnd: march, now: march })),
-    Story.when(account, new EnterGrace({ graceUntil })),
+    Story.when(new EnterGrace({ account: account.id, graceUntil })),
     Story.rejected(new NotInGrace({ status: "canceled" })),
     Story.view(Entitlements, account, {
       status: "canceled",
@@ -308,9 +311,11 @@ it.effect("expires only from grace and is terminal", () =>
   story(
     Story.provide(Actor, system()),
     ...subscribed,
-    Story.when(account, new Expire()),
+    Story.when(new Expire({ account: account.id })),
     Story.rejected(new NotInGrace({ status: "active" })),
-    Story.when(account, new RecordPaymentFailure({ reason: "card_declined", graceUntil })),
+    Story.when(
+      new RecordPaymentFailure({ account: account.id, reason: "card_declined", graceUntil }),
+    ),
     Story.then(
       account,
       new PaymentFailed({
@@ -321,12 +326,12 @@ it.effect("expires only from grace and is terminal", () =>
         dunningStartedAt: start,
       }),
     ),
-    Story.when(account, new Expire()),
+    Story.when(new Expire({ account: account.id })),
     Story.then(account, new SubscriptionExpired({ statusAfter: "expired" })),
-    Story.when(account, new Expire()),
+    Story.when(new Expire({ account: account.id })),
     Story.then(account),
     Story.view(Entitlements, account, { status: "expired", standing: "blocked" }),
-    Story.when(account, new EnterGrace({ graceUntil })),
+    Story.when(new EnterGrace({ account: account.id, graceUntil })),
     Story.rejected(new NotInGrace({ status: "expired" })),
   ),
 );
@@ -336,8 +341,8 @@ it.effect("extends a trial and refuses when there is none", () =>
     Story.provide(Actor, system()),
     Story.clock(start),
     Story.when(
-      account,
       new StartTrial({
+        account: account.id,
         tier: "pro",
         credits: 0,
         creditsExpire: "period",
@@ -362,7 +367,7 @@ it.effect("extends a trial and refuses when there is none", () =>
         statusAfter: "trialing",
       }),
     ),
-    Story.when(account, new ExtendTrial({ trialEndsAt: at("2030-01-22T00:00:00Z") })),
+    Story.when(new ExtendTrial({ account: account.id, trialEndsAt: at("2030-01-22T00:00:00Z") })),
     Story.then(
       account,
       new TrialExtended({
@@ -370,7 +375,7 @@ it.effect("extends a trial and refuses when there is none", () =>
         periodEnd: at("2030-01-22T00:00:00Z"),
       }),
     ),
-    Story.when(account, new ExtendTrial({ trialEndsAt: at("2030-02-01T00:00:00Z") })),
+    Story.when(new ExtendTrial({ account: account.id, trialEndsAt: at("2030-02-01T00:00:00Z") })),
     Story.then(
       account,
       new TrialExtended({
@@ -378,7 +383,7 @@ it.effect("extends a trial and refuses when there is none", () =>
         periodEnd: at("2030-02-01T00:00:00Z"),
       }),
     ),
-    Story.when(account, new Expire()),
+    Story.when(new Expire({ account: account.id })),
     Story.rejected(new NotInGrace({ status: "trialing" })),
   ),
 );
@@ -388,8 +393,8 @@ it.effect("attaches vendor refs without changing entitlements", () =>
     Story.provide(Actor, system()),
     ...subscribed,
     Story.when(
-      account,
       new AttachProviderRef({
+        account: account.id,
         provider: "stripe",
         refs: { customer: "cus_1", subscription: "sub_1" },
       }),
@@ -411,13 +416,13 @@ it.effect("attaches vendor refs without changing entitlements", () =>
 it.effect("refuses commands that need a standing", () =>
   story(
     Story.provide(Actor, system()),
-    Story.when(account, new ScheduleCancellation()),
+    Story.when(new ScheduleCancellation({ account: account.id })),
     Story.rejected(new NotSubscribed({ account: "acct_life" })),
-    Story.when(account, new GrantCredits({ amount: 10 })),
+    Story.when(new GrantCredits({ account: account.id, amount: 10 })),
     Story.rejected(new NotSubscribed({ account: "acct_life" })),
-    Story.when(account, new ExtendTrial({ trialEndsAt: graceUntil })),
+    Story.when(new ExtendTrial({ account: account.id, trialEndsAt: graceUntil })),
     Story.rejected(new NotSubscribed({ account: "acct_life" })),
-    Story.when(account, new Expire()),
+    Story.when(new Expire({ account: account.id })),
     Story.rejected(new NotInGrace({ status: "none" })),
   ),
 );
@@ -427,8 +432,8 @@ it.effect("a trial started after a free tier keeps its refs, and grants the tria
     Story.provide(Actor, system()),
     Story.clock(start),
     Story.when(
-      account,
       new Subscribe({
+        account: account.id,
         credits: 0,
         creditsExpire: "period",
         rates: {},
@@ -452,20 +457,23 @@ it.effect("a trial started after a free tier keeps its refs, and grants the tria
         statusAfter: "active",
       }),
     ),
-    Story.when(account, new GrantCredits({ amount: 300 })),
+    Story.when(new GrantCredits({ account: account.id, amount: 300 })),
     Story.then(account, new CreditsGranted({ amount: 300, balanceAfter: 300 })),
     Story.replied({ balance: 300 }),
     Story.when(
-      account,
-      new AttachProviderRef({ provider: "polar", refs: { customer: "cus_polar" } }),
+      new AttachProviderRef({
+        account: account.id,
+        provider: "polar",
+        refs: { customer: "cus_polar" },
+      }),
     ),
     Story.then(
       account,
       new ProviderRefAttached({ provider: "polar", refs: { customer: "cus_polar" } }),
     ),
     Story.when(
-      account,
       new StartTrial({
+        account: account.id,
         tier: "pro",
         credits: 0,
         creditsExpire: "period",
@@ -497,7 +505,7 @@ it.effect("a trial started after a free tier keeps its refs, and grants the tria
       refs: { polar: { customer: "cus_polar" } },
       trialUsed: true,
     }),
-    Story.when(account, new ExtendTrial({ trialEndsAt: at("2030-01-22T00:00:00Z") })),
+    Story.when(new ExtendTrial({ account: account.id, trialEndsAt: at("2030-01-22T00:00:00Z") })),
     Story.then(
       account,
       new TrialExtended({
@@ -513,8 +521,8 @@ it.effect("refuses a deadline that would not extend the trial", () =>
     Story.provide(Actor, system()),
     Story.clock(start),
     Story.when(
-      account,
       new StartTrial({
+        account: account.id,
         tier: "pro",
         credits: 0,
         creditsExpire: "period",
@@ -541,7 +549,7 @@ it.effect("refuses a deadline that would not extend the trial", () =>
     ),
     // The same deadline is not later than the one in force, so it would move
     // the period's close onto the instant the trial already has.
-    Story.when(account, new ExtendTrial({ trialEndsAt: at("2030-01-15T00:00:00Z") })),
+    Story.when(new ExtendTrial({ account: account.id, trialEndsAt: at("2030-01-15T00:00:00Z") })),
     Story.rejected(
       new TrialDeadlineNotLater({
         current: at("2030-01-15T00:00:00Z"),
@@ -549,7 +557,7 @@ it.effect("refuses a deadline that would not extend the trial", () =>
       }),
     ),
     // And one that ends earlier would shorten it, which is not an extension.
-    Story.when(account, new ExtendTrial({ trialEndsAt: graceUntil })),
+    Story.when(new ExtendTrial({ account: account.id, trialEndsAt: graceUntil })),
     Story.rejected(
       new TrialDeadlineNotLater({
         current: at("2030-01-15T00:00:00Z"),
@@ -564,8 +572,8 @@ it.effect("refuses a trial that would end before it begins", () =>
     Story.provide(Actor, system()),
     Story.clock(start),
     Story.when(
-      account,
       new StartTrial({
+        account: account.id,
         tier: "pro",
         credits: 0,
         creditsExpire: "period",
@@ -587,11 +595,16 @@ it.effect("refuses to extend a trial that is not running", () =>
   story(
     Story.provide(Actor, system()),
     ...subscribed,
-    Story.when(account, new ExtendTrial({ trialEndsAt: graceUntil })),
+    Story.when(new ExtendTrial({ account: account.id, trialEndsAt: graceUntil })),
     Story.rejected(new TrialNotActive()),
   ),
 );
 
-it("the model has no definition problems", () => {
-  expect(Domain.verify(PaykitModel)).toEqual([]);
-});
+it.effect("the model has no definition problems", () =>
+  Layer.build(PaykitModel.layer(PaykitHandlers.pipe(Layer.provide(MemoryBillingReadStore)))).pipe(
+    Effect.provide(Domain.InMemory),
+    Effect.provide(SecureRandom.layerWebCrypto),
+    Effect.scoped,
+    Effect.asVoid,
+  ),
+);

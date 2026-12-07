@@ -11,6 +11,7 @@ import {
 } from "../../src/Subscription/ChangeTier.command.ts";
 import { Subscription } from "../../src/Subscription/Subscription.aggregate.ts";
 import type { SubscribedState } from "../../src/Subscription/Subscription.state.ts";
+import { propertyAccount } from "../properties/Arbitraries.ts";
 
 const at = DateTime.makeUnsafe("2030-01-01T00:00:00Z");
 const monthLater = DateTime.makeUnsafe("2030-02-01T00:00:00Z");
@@ -65,6 +66,7 @@ const changeTo = (next: {
   readonly moneyCap?: number;
 }): ChangeTier =>
   new ChangeTier({
+    account: propertyAccount,
     tier: "cheaper",
     allowances: {
       messages: allowance(messages, {
@@ -82,7 +84,6 @@ const changeTo = (next: {
 
 const decide = (state: SubscribedState, command: ChangeTier) =>
   Subscription.predict(state, command, {
-    id: Subscription.ref("acct_ceiling").id,
     now: at,
     context: Context.make(Actor, system("test")),
   });

@@ -96,8 +96,8 @@ const subscribed = [
   Story.provide(Actor, system("test")),
   Story.clock(start),
   Story.when(
-    account,
     new Subscribe({
+      account: account.id,
       tier: "metered",
       allowances: metered,
       price,
@@ -131,8 +131,8 @@ it.effect("a free tier can be postpaid, and derives its currency from the unit p
     Story.provide(Actor, system("test")),
     Story.clock(start),
     Story.when(
-      account,
       new Subscribe({
+        account: account.id,
         tier: "paygo",
         allowances: paygo,
         credits: 0,
@@ -157,7 +157,7 @@ it.effect("a free tier can be postpaid, and derives its currency from the unit p
         statusAfter: "active",
       }),
     ),
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 2 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 2 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -197,7 +197,7 @@ it.effect("prices the billable part of usage, and refuses at a money cap", () =>
   story(
     ...subscribed,
     // The included 100 bills nothing.
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 100 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 100 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -214,7 +214,7 @@ it.effect("prices the billable part of usage, and refuses at a money cap", () =>
       }),
     ),
     // The next 50 are past the included count: 50 × 2 minor units.
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 50 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 50 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -230,7 +230,7 @@ it.effect("prices the billable part of usage, and refuses at a money cap", () =>
         billable: 50,
       }),
     ),
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 100 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 100 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -247,7 +247,7 @@ it.effect("prices the billable part of usage, and refuses at a money cap", () =>
       }),
     ),
     // Exactly at the 500 money cap.
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 100 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 100 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -267,7 +267,7 @@ it.effect("prices the billable part of usage, and refuses at a money cap", () =>
       features: { messages: feature({ used: 350, remaining: -250, billed: 500 }) },
     }),
     // One more unit would be 502 > 500.
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 1 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 1 })),
     Story.rejected(new MoneyCapExceeded({ feature: "messages", cap: 500, billed: 500, charge: 2 })),
   ),
 );
@@ -275,7 +275,7 @@ it.effect("prices the billable part of usage, and refuses at a money cap", () =>
 it.effect("a settled hold bills the money for what ran, at the same unit price", () =>
   story(
     ...subscribed,
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 100 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 100 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -291,7 +291,9 @@ it.effect("a settled hold bills the money for what ran, at the same unit price",
         billable: 0,
       }),
     ),
-    Story.when(account, new Hold({ holdId: "hold_postpaid", feature: "messages", amount: 50 })),
+    Story.when(
+      new Hold({ account: account.id, holdId: "hold_postpaid", feature: "messages", amount: 50 }),
+    ),
     Story.then(
       account,
       new UsageReserved({
@@ -306,7 +308,7 @@ it.effect("a settled hold bills the money for what ran, at the same unit price",
       }),
     ),
     // 40 ran: 40 × 2 = 80, and the other 10 returns in the same command.
-    Story.when(account, new SettleHold({ holdId: "hold_postpaid", amount: 40 })),
+    Story.when(new SettleHold({ account: account.id, holdId: "hold_postpaid", amount: 40 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -336,7 +338,7 @@ it.effect("a settled hold bills the money for what ran, at the same unit price",
 it.effect("resets the period's billed money at the close, and bills again next period", () =>
   story(
     ...subscribed,
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 150 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 150 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -371,7 +373,7 @@ it.effect("resets the period's billed money at the close, and bills again next p
       features: { messages: feature({ used: 0, remaining: 100, billed: 0, resetsAt: march }) },
     }),
     // A new period starts with no billed money and the same unit price.
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 50 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 50 })),
     Story.then(
       account,
       new UsageRecorded({

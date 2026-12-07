@@ -30,6 +30,7 @@ import {
   start,
   testCatalog,
   TrialDays,
+  propertyAccount,
 } from "./Arbitraries.ts";
 
 const Step = Schema.Union([
@@ -61,31 +62,36 @@ const LifecycleScript = Schema.Struct({
 const commandFor = (step: Step, state: SubscribedState, now: DateTime.Utc) => {
   switch (step._tag) {
     case "RecordPayment":
-      return new RecordPayment({ amount: 1_900, currency: "usd" });
+      return new RecordPayment({ account: propertyAccount, amount: 1_900, currency: "usd" });
     case "RecordPaymentFailure":
       return new RecordPaymentFailure({
+        account: propertyAccount,
         reason: "card_declined",
         graceUntil: DateTime.add(now, { days: 7 }),
       });
     case "Recover":
-      return new Recover();
+      return new Recover({ account: propertyAccount });
     case "ScheduleCancellation":
-      return new ScheduleCancellation();
+      return new ScheduleCancellation({ account: propertyAccount });
     case "Resume":
-      return new Resume();
+      return new Resume({ account: propertyAccount });
     case "Expire":
-      return new Expire();
+      return new Expire({ account: propertyAccount });
     case "GraceElapsed":
-      return new GraceElapsed();
+      return new GraceElapsed({ account: propertyAccount });
     case "DunningRetry":
       return new DunningRetry({
+        account: propertyAccount,
         afterAttempt: state.dunningAttempts,
         startedAt: state.dunningStartedAt ?? now,
       });
     case "ExtendTrial":
-      return new ExtendTrial({ trialEndsAt: DateTime.add(now, { days: step.trialDays }) });
+      return new ExtendTrial({
+        account: propertyAccount,
+        trialEndsAt: DateTime.add(now, { days: step.trialDays }),
+      });
     case "PeriodEnded":
-      return new PeriodEnded({ periodEnd: state.period.end });
+      return new PeriodEnded({ account: propertyAccount, periodEnd: state.period.end });
   }
 };
 
@@ -264,13 +270,19 @@ describe("lifecycle", () => {
           if (after.status === "expired") {
             const usage = decideAt(
               after,
-              new TrackUsage({ feature: "messages", amount: 1 }),
+              new TrackUsage({ account: propertyAccount, feature: "messages", amount: 1 }),
               now,
               "terminal-usage",
             );
 
             if (isAccepted(usage) || usage._tag !== "StandingBlocksUsage") return false;
-            const recovery = decideAt(after, new Recover(), now, "terminal-recover");
+
+            const recovery = decideAt(
+              after,
+              new Recover({ account: propertyAccount }),
+              now,
+              "terminal-recover",
+            );
 
             if (isAccepted(recovery) || recovery._tag !== "NotInGrace") return false;
           }
@@ -316,7 +328,7 @@ describe("trial deadlines", () => {
 
         const opened = decideAt(
           initialSubscriptionState,
-          new StartTrial({ tier, ...terms, trialEndsAt }),
+          new StartTrial({ account: propertyAccount, tier, ...terms, trialEndsAt }),
           now,
           "open",
         );
@@ -345,7 +357,7 @@ describe("trial deadlines", () => {
 
         const extended = decideAt(
           state,
-          new ExtendTrial({ trialEndsAt: requested }),
+          new ExtendTrial({ account: propertyAccount, trialEndsAt: requested }),
           now,
           "extend",
         );

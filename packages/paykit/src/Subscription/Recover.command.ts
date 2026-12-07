@@ -11,7 +11,9 @@ export class Recovered extends Domain.Event("Recovered", {
 
 /** Leave grace without recording a specific payment. */
 export class Recover extends Domain.Command("Recover", {
-  target: AccountId,
+  input: {
+    account: AccountId,
+  },
   events: [Recovered],
   rejects: [NotInGrace],
   middleware: [Admin],

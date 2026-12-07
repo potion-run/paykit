@@ -21,6 +21,7 @@ import { RecordPaymentFailure } from "../../src/Subscription/RecordPaymentFailur
 import { SetUsage } from "../../src/Subscription/SetUsage.command.ts";
 import { Subscribe } from "../../src/Subscription/Subscribe.command.ts";
 import { Subscription } from "../../src/Subscription/Subscription.aggregate.ts";
+import type { AccountId } from "../../src/Subscription/Subscription.id.ts";
 import { TrackUsage } from "../../src/Subscription/TrackUsage.command.ts";
 import { TransferBalance } from "../../src/Subscription/TransferBalance.command.ts";
 import { UpdateEntity } from "../../src/Subscription/UpdateEntity.command.ts";
@@ -67,8 +68,8 @@ describe("idempotence", () => {
       const subscription = yield* Subscription;
       const account = Subscription.ref("acct_idem");
       yield* subscription.send(
-        account,
         new Subscribe({
+          account: account.id,
           credits: 0,
           creditsExpire: "period",
           rates: {},
@@ -81,14 +82,22 @@ describe("idempotence", () => {
       );
 
       const first = yield* subscription.send(
-        account,
-        new TrackUsage({ feature: "messages", amount: 10, dedupeKey: "req-1" }),
+        new TrackUsage({
+          account: account.id,
+          feature: "messages",
+          amount: 10,
+          dedupeKey: "req-1",
+        }),
         { commandId: "track-1" },
       );
 
       const second = yield* subscription.send(
-        account,
-        new TrackUsage({ feature: "messages", amount: 10, dedupeKey: "req-1" }),
+        new TrackUsage({
+          account: account.id,
+          feature: "messages",
+          amount: 10,
+          dedupeKey: "req-1",
+        }),
         { commandId: "track-1" },
       );
 
@@ -103,8 +112,8 @@ describe("idempotence", () => {
       const subscription = yield* Subscription;
       const account = Subscription.ref("acct_idem_2");
       yield* subscription.send(
-        account,
         new Subscribe({
+          account: account.id,
           credits: 0,
           creditsExpire: "period",
           rates: {},
@@ -117,9 +126,15 @@ describe("idempotence", () => {
         },
       );
       const graceUntil = DateTime.makeUnsafe("2030-01-08T00:00:00Z");
-      const command = new RecordPaymentFailure({ reason: "card_declined", graceUntil });
-      yield* subscription.send(account, command, { commandId: "evt_failed_1" });
-      yield* subscription.send(account, command, { commandId: "evt_failed_1" });
+
+      const command = new RecordPaymentFailure({
+        account: account.id,
+        reason: "card_declined",
+        graceUntil,
+      });
+
+      yield* subscription.send(command, { commandId: "evt_failed_1" });
+      yield* subscription.send(command, { commandId: "evt_failed_1" });
       const state = yield* subscription.get(account);
       expect(state._tag === "Subscribed" ? state.dunningAttempts : -1).toBe(1);
     }).pipe(run),
@@ -130,8 +145,8 @@ describe("idempotence", () => {
       const subscription = yield* Subscription;
       const account = Subscription.ref("acct_idem_3");
       yield* subscription.send(
-        account,
         new Subscribe({
+          account: account.id,
           credits: 0,
           creditsExpire: "period",
           rates: {},
@@ -144,14 +159,12 @@ describe("idempotence", () => {
       );
 
       const first = yield* subscription.send(
-        account,
-        new TrackUsage({ feature: "messages", amount: 7, dedupeKey: "req-7" }),
+        new TrackUsage({ account: account.id, feature: "messages", amount: 7, dedupeKey: "req-7" }),
         { commandId: "track-7a" },
       );
 
       const second = yield* subscription.send(
-        account,
-        new TrackUsage({ feature: "messages", amount: 7, dedupeKey: "req-7" }),
+        new TrackUsage({ account: account.id, feature: "messages", amount: 7, dedupeKey: "req-7" }),
         { commandId: "track-7b" },
       );
 
@@ -196,9 +209,7 @@ describe("idempotence", () => {
             const command = commandOf(plan, state, start);
             const commandId = `idem-${index}`;
 
-            const result = yield* Effect.result(
-              subscription.send(account, command as never, { commandId }),
-            );
+            const result = yield* Effect.result(subscription.send(command as never, { commandId }));
 
             if (Result.isFailure(result)) continue;
             accepted.push({ commandId, command, version: result.success.version });
@@ -210,7 +221,7 @@ describe("idempotence", () => {
           for (const entry of accepted) {
             const before = yield* subscription.get(account);
 
-            const again = yield* subscription.send(account, entry.command as never, {
+            const again = yield* subscription.send(entry.command as never, {
               commandId: entry.commandId,
             });
 
@@ -267,22 +278,25 @@ type EntityCommand = typeof EntityCommand.Type;
 const entityIdOf = (id: EntityCommandId): EntityId => EntityId.make(id);
 
 /** Build the real command for a plan, against the state it will decide. */
-const entityCommandOf = (plan: EntityCommand): { readonly _tag: string } => {
+const entityCommandOf = (plan: EntityCommand, account: AccountId): { readonly _tag: string } => {
   switch (plan._tag) {
     case "AttachEntity":
       return new AttachEntity({
+        account,
         entityId: entityIdOf(plan.entityId),
         ...(plan.name === undefined ? {} : { name: plan.name }),
       });
     case "UpdateEntity":
       return new UpdateEntity({
+        account,
         entityId: entityIdOf(plan.entityId),
         ...(plan.name === undefined ? {} : { name: plan.name }),
       });
     case "ArchiveEntity":
-      return new ArchiveEntity({ entityId: entityIdOf(plan.entityId) });
+      return new ArchiveEntity({ account, entityId: entityIdOf(plan.entityId) });
     case "TransferBalance":
       return new TransferBalance({
+        account,
         from: { kind: "entity", entityId: entityIdOf(plan.from) },
         to: { kind: "entity", entityId: entityIdOf(plan.to) },
         feature: "messages",
@@ -290,6 +304,7 @@ const entityCommandOf = (plan: EntityCommand): { readonly _tag: string } => {
       });
     case "TrackUsage":
       return new TrackUsage({
+        account,
         feature: "messages",
         amount: plan.amount,
         entity: entityIdOf(plan.entityId),
@@ -297,12 +312,14 @@ const entityCommandOf = (plan: EntityCommand): { readonly _tag: string } => {
       });
     case "SetUsage":
       return new SetUsage({
+        account,
         feature: "seats",
         usage: plan.usage,
         entity: entityIdOf(plan.entityId),
       });
     case "GrantBalance":
       return new GrantBalance({
+        account,
         feature: "messages",
         granted: plan.amount,
         entity: entityIdOf(plan.entityId),
@@ -316,8 +333,8 @@ const entityWorld = Effect.gen(function* () {
   const account = Subscription.ref("acct_idem_entities");
 
   yield* subscription.send(
-    account,
     new Subscribe({
+      account: account.id,
       credits: 0,
       creditsExpire: "period",
       rates: {},
@@ -328,12 +345,12 @@ const entityWorld = Effect.gen(function* () {
   );
 
   for (const id of ["ent-a", "ent-b"] as const) {
-    yield* subscription.send(account, new AttachEntity({ entityId: entityIdOf(id) }), {
+    yield* subscription.send(new AttachEntity({ account: account.id, entityId: entityIdOf(id) }), {
       commandId: `entity-seed-attach-${id}`,
     });
     yield* subscription.send(
-      account,
       new ChangeTier({
+        account: account.id,
         tier: "team",
         allowances: team,
         credits: 0,
@@ -356,11 +373,11 @@ describe("idempotence across entity scopes", () => {
 
       const replayOnce = (plan: EntityCommand, commandId: string) =>
         Effect.gen(function* () {
-          const command = entityCommandOf(plan);
+          const command = entityCommandOf(plan, account.id);
           const before = yield* subscription.get(account);
-          const first = yield* subscription.send(account, command as never, { commandId });
+          const first = yield* subscription.send(command as never, { commandId });
           const recorded = yield* subscription.get(account);
-          const again = yield* subscription.send(account, command as never, { commandId });
+          const again = yield* subscription.send(command as never, { commandId });
           const after = yield* subscription.get(account);
 
           // The first send is a real write; the replay is the same receipt.
@@ -419,8 +436,8 @@ describe("idempotence across entity scopes", () => {
           const account = Subscription.ref(accountOf(script));
 
           yield* subscription.send(
-            account,
             new Subscribe({
+              account: account.id,
               credits: 0,
               creditsExpire: "period",
               rates: {},
@@ -431,12 +448,15 @@ describe("idempotence across entity scopes", () => {
           );
 
           for (const id of ["ent-a", "ent-b"] as const) {
-            yield* subscription.send(account, new AttachEntity({ entityId: entityIdOf(id) }), {
-              commandId: `generated-seed-attach-${id}`,
-            });
             yield* subscription.send(
-              account,
+              new AttachEntity({ account: account.id, entityId: entityIdOf(id) }),
+              {
+                commandId: `generated-seed-attach-${id}`,
+              },
+            );
+            yield* subscription.send(
               new ChangeTier({
+                account: account.id,
                 tier: "team",
                 allowances: team,
                 credits: 0,
@@ -455,12 +475,10 @@ describe("idempotence across entity scopes", () => {
           }> = [];
 
           for (const [index, plan] of script.steps.entries()) {
-            const command = entityCommandOf(plan);
+            const command = entityCommandOf(plan, account.id);
             const commandId = `entity-idem-${index}`;
 
-            const result = yield* Effect.result(
-              subscription.send(account, command as never, { commandId }),
-            );
+            const result = yield* Effect.result(subscription.send(command as never, { commandId }));
 
             if (Result.isFailure(result)) continue;
             accepted.push({ commandId, command, version: result.success.version });
@@ -469,7 +487,7 @@ describe("idempotence across entity scopes", () => {
           for (const entry of accepted) {
             const before = yield* subscription.get(account);
 
-            const again = yield* subscription.send(account, entry.command as never, {
+            const again = yield* subscription.send(entry.command as never, {
               commandId: entry.commandId,
             });
 

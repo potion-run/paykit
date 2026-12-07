@@ -72,7 +72,7 @@ export const mayActOn = (actor: ActorValue, accountId: string): boolean =>
  * ### Sending as the system
  * **Example:** A webhook that activates an account
  * ```typescript
- * yield* asSystem(subscription.send(ref, new Subscribe({ ... }), { commandId: event.id }));
+ * yield* asSystem(subscription.send(new Subscribe({ account: ref.id, ... }), { commandId: event.id }));
  * ```
  */
 export const asSystem = <A, E, R>(effect: Effect.Effect<A, E, R>) =>

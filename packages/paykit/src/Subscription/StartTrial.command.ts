@@ -49,8 +49,8 @@ export class TrialStarted extends Domain.Event("TrialStarted", {
 
 /** Begin the one trial an account may ever have. */
 export class StartTrial extends Domain.Command("StartTrial", {
-  target: AccountId,
   input: {
+    account: AccountId,
     tier: Schema.String,
     /** The catalog generation of the plan's terms this command carries (ADR 0047). */
     version: Schema.optionalKey(PlanVersion),

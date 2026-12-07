@@ -115,8 +115,8 @@ export const chargeProrationOperation = Effect.fn("Paykit.ChargeProration")(func
       // open, so a retry records the same charge rather than a second one.
       yield* asSystem(
         subscription.send(
-          ref,
           new RecordProrationInvoice({
+            account: ref.id,
             prorationId,
             invoiceId,
             amount: proration.due,

@@ -88,8 +88,8 @@ export class UsageReserved extends Domain.Event("UsageReserved", {
  * feature — is refused in the same transaction.
  */
 export class Hold extends Domain.Command("Hold", {
-  target: AccountId,
   input: {
+    account: AccountId,
     holdId: Schema.String,
     feature: Schema.String,
     amount: Schema.Int,

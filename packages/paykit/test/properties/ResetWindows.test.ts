@@ -23,7 +23,14 @@ import { TrackUsage } from "../../src/Subscription/TrackUsage.command.ts";
 import { tier } from "../../src/Tier.ts";
 import { planRow } from "../support/Plans.ts";
 import { assertProperty } from "../support/Property.ts";
-import { decideAt, evolveAt, isAccepted, start, subscribedIn } from "./Arbitraries.ts";
+import {
+  decideAt,
+  evolveAt,
+  isAccepted,
+  start,
+  subscribedIn,
+  propertyAccount,
+} from "./Arbitraries.ts";
 
 const price = { amount: 1_900, currency: "usd", interval: "month" as const };
 const seats = feature({ id: "seats", name: "Seats", kind: "non_consumable" });
@@ -292,7 +299,7 @@ describe("a reset runs on its own schedule", () => {
             ? []
             : decideAt(
                 opened,
-                new TrackUsage({ feature: "messages", amount: usage }),
+                new TrackUsage({ account: propertyAccount, feature: "messages", amount: usage }),
                 start,
                 "use",
               );
@@ -308,6 +315,7 @@ describe("a reset runs on its own schedule", () => {
             : decideAt(
                 afterUsage,
                 new Hold({
+                  account: propertyAccount,
                   holdId: "hold-reset",
                   feature: "messages",
                   amount: Math.min(held, afterUsage.remaining.messages ?? 0),
@@ -325,7 +333,7 @@ describe("a reset runs on its own schedule", () => {
         // Not due yet: the boundary is in the future.
         const early = decideAt(
           state,
-          new ResetAllowance({ feature: "messages", at: boundary }),
+          new ResetAllowance({ account: propertyAccount, feature: "messages", at: boundary }),
           start,
           "early",
         );
@@ -337,7 +345,7 @@ describe("a reset runs on its own schedule", () => {
 
         const stale = decideAt(
           state,
-          new ResetAllowance({ feature: "messages", at: next }),
+          new ResetAllowance({ account: propertyAccount, feature: "messages", at: next }),
           boundary,
           "stale",
         );
@@ -348,7 +356,7 @@ describe("a reset runs on its own schedule", () => {
 
         const due = decideAt(
           state,
-          new ResetAllowance({ feature: "messages", at: boundary }),
+          new ResetAllowance({ account: propertyAccount, feature: "messages", at: boundary }),
           at,
           "due",
         );
@@ -405,7 +413,7 @@ describe("a reset runs on its own schedule", () => {
         // The same command is a replay: this window has already closed.
         const again = decideAt(
           after,
-          new ResetAllowance({ feature: "messages", at: boundary }),
+          new ResetAllowance({ account: propertyAccount, feature: "messages", at: boundary }),
           at,
           "again",
         );
@@ -438,7 +446,7 @@ describe("a reset runs on its own schedule", () => {
             ? []
             : decideAt(
                 opened,
-                new TrackUsage({ feature: "messages", amount: usage }),
+                new TrackUsage({ account: propertyAccount, feature: "messages", amount: usage }),
                 start,
                 "use",
               );
@@ -449,7 +457,13 @@ describe("a reset runs on its own schedule", () => {
         if (state._tag !== "Subscribed") return false;
         const before = state.remaining.messages!;
         const boundary = state.period.end;
-        const close = decideAt(state, new ClosePeriod({ periodEnd: boundary }), boundary, "close");
+
+        const close = decideAt(
+          state,
+          new ClosePeriod({ account: propertyAccount, periodEnd: boundary }),
+          boundary,
+          "close",
+        );
 
         if (!isAccepted(close)) return false;
         const after = evolveAt(state, close, boundary, "close");

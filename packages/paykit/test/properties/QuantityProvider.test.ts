@@ -73,11 +73,13 @@ const open = (tierId: Stock, provider: string) =>
   Effect.gen(function* () {
     const subscription = yield* Subscription;
     const ref = Subscription.ref(account);
-    yield* asSystem(subscription.send(ref, new Subscribe({ tier: tierId, ...termsOf(tierId) })));
+    yield* asSystem(
+      subscription.send(new Subscribe({ account: ref.id, tier: tierId, ...termsOf(tierId) })),
+    );
     yield* asSystem(
       subscription.send(
-        ref,
         new AttachProviderRef({
+          account: ref.id,
           provider,
           refs: { customer: "cus_provider", subscription: "sub_provider" },
         }),

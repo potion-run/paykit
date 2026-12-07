@@ -78,8 +78,8 @@ export class EntityArchivedEvent extends Domain.Event("EntityArchived", {
  * @provides Paykit.Entities
  */
 export class ArchiveEntity extends Domain.Command("ArchiveEntity", {
-  target: AccountId,
   input: {
+    account: AccountId,
     entityId: EntityId,
   },
   events: [EntityArchivedEvent],

@@ -70,6 +70,8 @@ export const PaymentsMemory = (): MemoryPayments => {
   const chargeFor = new Map<string, string>();
   const refunds: Array<MemoryRefund> = [];
   const quantities: Array<MemoryQuantityChange> = [];
+  /** The invoice a set-quantity command already opened, so a retry is the same one. */
+  const quantityInvoiceFor = new Map<string, string>();
   /** The refund a command id already took, for the same reason. */
   const refundFor = new Map<string, string>();
   const reported = new Set<string>();
@@ -217,8 +219,18 @@ export const PaymentsMemory = (): MemoryPayments => {
 
           if (previous === undefined) quantities.push(args);
 
-          // An immediate proration opens an invoice; `none` defers it.
-          return args.proration === "immediate" ? { invoiceId: `in_${next()}` } : {};
+          // An immediate proration opens one invoice per command id: a retry of
+          // the same change is the invoice it already opened, never a second.
+          const opened = quantityInvoiceFor.get(args.commandId);
+
+          if (opened !== undefined) return { invoiceId: opened };
+
+          if (args.proration !== "immediate") return {};
+
+          const invoiceId = `in_${next()}`;
+          quantityInvoiceFor.set(args.commandId, invoiceId);
+
+          return { invoiceId };
         }),
       reportUsage: (args: {
         account: string;

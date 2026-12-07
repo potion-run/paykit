@@ -48,8 +48,8 @@ export class TopUpFailed extends Domain.Event("TopUpFailed", {
  * succeeded is `AlreadyExecuted`, which the policy treats as done.
  */
 export class RecordTopUpFailure extends Domain.Command("RecordTopUpFailure", {
-  target: AccountId,
   input: {
+    account: AccountId,
     /** The pack the line named when the crossing failed. */
     tier: Schema.String,
     /** What the pack would have cost. */

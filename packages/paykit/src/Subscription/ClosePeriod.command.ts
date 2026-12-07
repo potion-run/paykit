@@ -77,8 +77,10 @@ export const canClosePeriod = (
  * A scheduled caller only fires once the period is actually over.
  */
 export class ClosePeriod extends Domain.Command("ClosePeriod", {
-  target: AccountId,
-  input: { periodEnd: Schema.DateTimeUtc },
+  input: {
+    account: AccountId,
+    periodEnd: Schema.DateTimeUtc,
+  },
   // A scheduled tier change lands before the reset, so the new tier's
   // allowances are the ones the next period starts on.
   events: [

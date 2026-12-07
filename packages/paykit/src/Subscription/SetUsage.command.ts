@@ -48,8 +48,8 @@ export class UsageSet extends Domain.Event("UsageSet", {
  * stable command id from the feature and the count.
  */
 export class SetUsage extends Domain.Command("SetUsage", {
-  target: AccountId,
   input: {
+    account: AccountId,
     feature: Schema.String,
     /** The number in use. A count, not a purchase and not a spend. */
     usage: Schema.Int.pipe(Schema.check(Schema.isGreaterThanOrEqualTo(0))),

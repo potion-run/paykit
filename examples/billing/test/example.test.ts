@@ -44,7 +44,12 @@ const run = <A, E, R>(effect: Effect.Effect<A, E, Layer.Success<typeof BillingTe
 const activate = (plan: Plan) =>
   Effect.gen(function* () {
     const tenant = yield* BillingApi.clientInProcess;
-    const receipt = yield* tenant.Subscribe(account.id, yield* subscribeInput(plan), asAccount);
+
+    const receipt = yield* tenant.Subscribe(
+      { account: account.id, ...(yield* subscribeInput(plan)) },
+      asAccount,
+    );
+
     const entitlements = yield* Entitlements;
 
     yield* entitlements.get(account, { atLeast: receipt });
@@ -324,11 +329,24 @@ describe("the example billing app", () => {
       const admin = yield* BillingAdminApi.clientInProcess;
       yield* tenant.subscribe({ plan: free });
 
-      const granted = yield* admin.GrantCredits(account.id, { amount: 250 }, asAdmin);
+      const granted = yield* admin.GrantCredits(
+        {
+          account: account.id,
+          amount: 250,
+        },
+        asAdmin,
+      );
+
       expect(granted.reply).toEqual({ balance: 250 });
 
       const refused = yield* Effect.exit(
-        admin.GrantCredits(account.id, { amount: 250 }, asAccount),
+        admin.GrantCredits(
+          {
+            account: account.id,
+            amount: 250,
+          },
+          asAccount,
+        ),
       );
 
       expect(refused._tag).toBe("Failure");

@@ -1,6 +1,7 @@
 import * as Domain from "@alchemy.run/domain";
 import { Story } from "@alchemy.run/domain/Story";
-import { expect, it } from "@alchemy.run/test";
+import { it } from "@alchemy.run/test";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -93,8 +94,8 @@ it.effect("subscribes to a free tier and exposes its entitlements", () =>
     Story.provide(Actor, system()),
     Story.clock(start),
     Story.when(
-      account,
       new Subscribe({
+        account: account.id,
         credits: 0,
         creditsExpire: "period",
         rates: {},
@@ -141,8 +142,8 @@ it.effect("records usage and refuses past a blocking allowance", () =>
     Story.provide(Actor, system()),
     Story.clock(start),
     Story.when(
-      account,
       new Subscribe({
+        account: account.id,
         credits: 0,
         creditsExpire: "period",
         rates: {},
@@ -151,7 +152,7 @@ it.effect("records usage and refuses past a blocking allowance", () =>
       }),
     ),
     Story.then(account, activatedFree),
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 40 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 40 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -178,7 +179,7 @@ it.effect("records usage and refuses past a blocking allowance", () =>
         },
       },
     }),
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 61 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 61 })),
     Story.rejected(
       new AllowanceExceeded({
         feature: "messages",
@@ -196,8 +197,8 @@ it.effect("dedupes a usage fact by its key", () =>
     Story.provide(Actor, system()),
     Story.clock(start),
     Story.when(
-      account,
       new Subscribe({
+        account: account.id,
         credits: 0,
         creditsExpire: "period",
         rates: {},
@@ -206,7 +207,9 @@ it.effect("dedupes a usage fact by its key", () =>
       }),
     ),
     Story.then(account, activatedFree),
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 10, dedupeKey: "req-1" })),
+    Story.when(
+      new TrackUsage({ account: account.id, feature: "messages", amount: 10, dedupeKey: "req-1" }),
+    ),
     Story.then(
       account,
       new UsageRecorded({
@@ -219,7 +222,9 @@ it.effect("dedupes a usage fact by its key", () =>
         dedupeKey: "req-1",
       }),
     ),
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 10, dedupeKey: "req-1" })),
+    Story.when(
+      new TrackUsage({ account: account.id, feature: "messages", amount: 10, dedupeKey: "req-1" }),
+    ),
     Story.then(account),
     Story.view(Entitlements, account, {
       features: {
@@ -244,8 +249,8 @@ it.effect("bills overage past an included amount when the allowance says bill", 
     Story.provide(Actor, system()),
     Story.clock(start),
     Story.when(
-      account,
       new Subscribe({
+        account: account.id,
         credits: 0,
         creditsExpire: "period",
         rates: {},
@@ -272,7 +277,7 @@ it.effect("bills overage past an included amount when the allowance says bill", 
         statusAfter: "active",
       }),
     ),
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 2500 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 2500 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -307,8 +312,8 @@ it.effect("starts one trial per account", () =>
     Story.provide(Actor, system()),
     Story.clock(start),
     Story.when(
-      account,
       new StartTrial({
+        account: account.id,
         tier: "pro",
         credits: 0,
         creditsExpire: "period",
@@ -335,8 +340,8 @@ it.effect("starts one trial per account", () =>
     ),
     Story.view(Entitlements, account, { status: "trialing", standing: "good" }),
     Story.when(
-      account,
       new StartTrial({
+        account: account.id,
         tier: "pro",
         credits: 0,
         creditsExpire: "period",
@@ -353,8 +358,8 @@ it.effect("refuses a tier the catalog does not carry", () =>
   story(
     Story.provide(Actor, system()),
     Story.when(
-      account,
       new Subscribe({
+        account: account.id,
         credits: 0,
         creditsExpire: "period",
         rates: {},
@@ -371,8 +376,8 @@ it.effect("changes tier and refuses a downgrade below usage", () =>
     Story.provide(Actor, system()),
     Story.clock(start),
     Story.when(
-      account,
       new Subscribe({
+        account: account.id,
         credits: 0,
         creditsExpire: "period",
         rates: {},
@@ -399,7 +404,7 @@ it.effect("changes tier and refuses a downgrade below usage", () =>
         statusAfter: "active",
       }),
     ),
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 900 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 900 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -412,8 +417,8 @@ it.effect("changes tier and refuses a downgrade below usage", () =>
       }),
     ),
     Story.when(
-      account,
       new ChangeTier({
+        account: account.id,
         tier: "scale",
         credits: 0,
         creditsExpire: "period",
@@ -458,8 +463,8 @@ it.effect("changes tier and refuses a downgrade below usage", () =>
       },
     }),
     Story.when(
-      account,
       new ChangeTier({
+        account: account.id,
         tier: "free",
         credits: 0,
         creditsExpire: "period",
@@ -476,8 +481,8 @@ it.effect("carries proration on a mid-cycle tier change for audit", () =>
     Story.provide(Actor, system()),
     Story.clock(start),
     Story.when(
-      account,
       new Subscribe({
+        account: account.id,
         credits: 0,
         creditsExpire: "period",
         rates: {},
@@ -505,8 +510,8 @@ it.effect("carries proration on a mid-cycle tier change for audit", () =>
       }),
     ),
     Story.when(
-      account,
       new ChangeTier({
+        account: account.id,
         tier: "scale",
         credits: 0,
         creditsExpire: "period",
@@ -540,8 +545,8 @@ it.effect("refuses a currency change", () =>
     Story.provide(Actor, system()),
     Story.clock(start),
     Story.when(
-      account,
       new Subscribe({
+        account: account.id,
         credits: 0,
         creditsExpire: "period",
         rates: {},
@@ -569,8 +574,8 @@ it.effect("refuses a currency change", () =>
       }),
     ),
     Story.when(
-      account,
       new ChangeTier({
+        account: account.id,
         tier: "scale",
         credits: 0,
         creditsExpire: "period",
@@ -583,6 +588,11 @@ it.effect("refuses a currency change", () =>
   ),
 );
 
-it("the model is well defined", () => {
-  expect(Domain.verify(PaykitModel)).toEqual([]);
-});
+it.effect("the model is well defined", () =>
+  Layer.build(PaykitModel.layer(PaykitHandlers.pipe(Layer.provide(MemoryBillingReadStore)))).pipe(
+    Effect.provide(Domain.InMemory),
+    Effect.provide(SecureRandom.layerWebCrypto),
+    Effect.scoped,
+    Effect.asVoid,
+  ),
+);

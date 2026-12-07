@@ -58,8 +58,8 @@ const subscribed = [
   Story.provide(Actor, system("test")),
   Story.clock(start),
   Story.when(
-    account,
     new Subscribe({
+      account: account.id,
       tier: "pro",
       allowances: proAllowances,
       price: proPrice,
@@ -102,10 +102,12 @@ const held = new UsageReserved({
 it.effect("bills what a hold used and returns the rest in the same command", () =>
   story(
     ...subscribed,
-    Story.when(account, new Hold({ holdId: "hold_a", feature: "messages", amount: 400 })),
+    Story.when(
+      new Hold({ account: account.id, holdId: "hold_a", feature: "messages", amount: 400 }),
+    ),
     Story.then(account, held),
     // 250 of the 400 ran: one call bills them and returns the other 150.
-    Story.when(account, new SettleHold({ holdId: "hold_a", amount: 250 })),
+    Story.when(new SettleHold({ account: account.id, holdId: "hold_a", amount: 250 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -146,9 +148,11 @@ it.effect("bills what a hold used and returns the rest in the same command", () 
 it.effect("settles a whole hold when no amount is given, and a replay bills nothing", () =>
   story(
     ...subscribed,
-    Story.when(account, new Hold({ holdId: "hold_a", feature: "messages", amount: 400 })),
+    Story.when(
+      new Hold({ account: account.id, holdId: "hold_a", feature: "messages", amount: 400 }),
+    ),
     Story.then(account, held),
-    Story.when(account, new SettleHold({ holdId: "hold_a" })),
+    Story.when(new SettleHold({ account: account.id, holdId: "hold_a" })),
     Story.then(
       account,
       new UsageRecorded({
@@ -169,7 +173,7 @@ it.effect("settles a whole hold when no amount is given, and a replay bills noth
       }),
     ),
     // A second settle is the same work billed once: it records nothing.
-    Story.when(account, new SettleHold({ holdId: "hold_a" })),
+    Story.when(new SettleHold({ account: account.id, holdId: "hold_a" })),
     Story.then(account),
   ),
 );
@@ -178,10 +182,12 @@ it.effect("refuses what a hold may not do, each with its own tag", () =>
   story(
     ...subscribed,
     // An id nobody issued.
-    Story.when(account, new SettleHold({ holdId: "hold_ghost" })),
+    Story.when(new SettleHold({ account: account.id, holdId: "hold_ghost" })),
     Story.rejected(new HoldUnknown({ holdId: "hold_ghost" })),
     // More than there is room for.
-    Story.when(account, new Hold({ holdId: "hold_big", feature: "messages", amount: 2_500 })),
+    Story.when(
+      new Hold({ account: account.id, holdId: "hold_big", feature: "messages", amount: 2_500 }),
+    ),
     Story.rejected(
       new HoldExceeded({
         feature: "messages",
@@ -190,10 +196,12 @@ it.effect("refuses what a hold may not do, each with its own tag", () =>
         remaining: 2_000,
       }),
     ),
-    Story.when(account, new Hold({ holdId: "hold_a", feature: "messages", amount: 400 })),
+    Story.when(
+      new Hold({ account: account.id, holdId: "hold_a", feature: "messages", amount: 400 }),
+    ),
     Story.then(account, held),
     // More than the hold holds.
-    Story.when(account, new SettleHold({ holdId: "hold_a", amount: 401 })),
+    Story.when(new SettleHold({ account: account.id, holdId: "hold_a", amount: 401 })),
     Story.rejected(
       new HoldExceeded({
         holdId: "hold_a",
@@ -204,7 +212,7 @@ it.effect("refuses what a hold may not do, each with its own tag", () =>
       }),
     ),
     // A released hold was never billed, so a settle after it is a no-op.
-    Story.when(account, new ReleaseHold({ holdId: "hold_a" })),
+    Story.when(new ReleaseHold({ account: account.id, holdId: "hold_a" })),
     Story.then(
       account,
       new UsageReleased({
@@ -216,7 +224,7 @@ it.effect("refuses what a hold may not do, each with its own tag", () =>
         reason: "released",
       }),
     ),
-    Story.when(account, new SettleHold({ holdId: "hold_a" })),
+    Story.when(new SettleHold({ account: account.id, holdId: "hold_a" })),
     Story.then(account),
     Story.replied({ billed: 0, released: 0, feature: "" }),
   ),
@@ -225,7 +233,9 @@ it.effect("refuses what a hold may not do, each with its own tag", () =>
 it.effect("a settled hold cannot be released, and a late release still returns units", () =>
   story(
     ...subscribed,
-    Story.when(account, new Hold({ holdId: "hold_a", feature: "messages", amount: 100 })),
+    Story.when(
+      new Hold({ account: account.id, holdId: "hold_a", feature: "messages", amount: 100 }),
+    ),
     Story.then(
       account,
       new UsageReserved({
@@ -239,7 +249,7 @@ it.effect("a settled hold cannot be released, and a late release still returns u
         remainingAfter: 1_900,
       }),
     ),
-    Story.when(account, new SettleHold({ holdId: "hold_a" })),
+    Story.when(new SettleHold({ account: account.id, holdId: "hold_a" })),
     Story.then(
       account,
       new UsageRecorded({
@@ -259,10 +269,12 @@ it.effect("a settled hold cannot be released, and a late release still returns u
         remainingAfter: 1_900,
       }),
     ),
-    Story.when(account, new ReleaseHold({ holdId: "hold_a" })),
+    Story.when(new ReleaseHold({ account: account.id, holdId: "hold_a" })),
     Story.rejected(new HoldSettled({ holdId: "hold_a", feature: "messages" })),
     // Past `expiresAt` a hold can still be released: a cleanup, not a charge.
-    Story.when(account, new Hold({ holdId: "hold_late", feature: "messages", amount: 50 })),
+    Story.when(
+      new Hold({ account: account.id, holdId: "hold_late", feature: "messages", amount: 50 }),
+    ),
     Story.then(
       account,
       new UsageReserved({
@@ -277,7 +289,7 @@ it.effect("a settled hold cannot be released, and a late release still returns u
       }),
     ),
     Story.clock(quarter),
-    Story.when(account, new ReleaseHold({ holdId: "hold_late" })),
+    Story.when(new ReleaseHold({ account: account.id, holdId: "hold_late" })),
     Story.then(
       account,
       new UsageReleased({
@@ -297,7 +309,9 @@ it.effect("a settled hold cannot be released, and a late release still returns u
 it.effect("the sweep releases a hold at its deadline, so a settle has nothing to bill", () =>
   story(
     ...subscribed,
-    Story.when(account, new Hold({ holdId: "hold_a", feature: "messages", amount: 400 })),
+    Story.when(
+      new Hold({ account: account.id, holdId: "hold_a", feature: "messages", amount: 400 }),
+    ),
     Story.then(account, held),
     Story.clock(quarter),
     // The policy returns the units at `expiresAt`; nobody sends a release.
@@ -328,11 +342,11 @@ it.effect("the sweep releases a hold at its deadline, so a settle has nothing to
       },
     }),
     // The work was never billed, so a late settle has nothing to bill.
-    Story.when(account, new SettleHold({ holdId: "hold_a" })),
+    Story.when(new SettleHold({ account: account.id, holdId: "hold_a" })),
     Story.then(account),
     Story.replied({ billed: 0, released: 0, feature: "" }),
     // A late release is the same cleanup, recorded once.
-    Story.when(account, new ReleaseHold({ holdId: "hold_a" })),
+    Story.when(new ReleaseHold({ account: account.id, holdId: "hold_a" })),
     Story.then(account),
   ),
 );
@@ -341,8 +355,8 @@ it.effect("a period close releases an open hold with a reset reason", () =>
   story(
     ...subscribed,
     Story.when(
-      account,
       new Hold({
+        account: account.id,
         holdId: "hold_close",
         feature: "messages",
         amount: 400,
@@ -400,8 +414,8 @@ it.live("the bindings hold, settle a partial amount, and release what is left", 
     const entitlements = yield* Entitlements;
 
     const receipt = yield* subscription.send(
-      Subscription.ref(account.id),
       new Subscribe({
+        account: account.id,
         tier: "pro",
         allowances: proAllowances,
         price: proPrice,
@@ -469,8 +483,8 @@ const creditSubscribed = [
   Story.provide(Actor, system("test")),
   Story.clock(start),
   Story.when(
-    account,
     new Subscribe({
+      account: account.id,
       tier: "pro",
       allowances: proAllowances,
       price: proPrice,
@@ -503,8 +517,13 @@ it.effect("returns what a credit hold did not spend, in credits", () =>
   story(
     ...creditSubscribed,
     Story.when(
-      account,
-      new Hold({ holdId: "hold_ai", feature: "ai", amount: 100, dimension: "gpt-large" }),
+      new Hold({
+        account: account.id,
+        holdId: "hold_ai",
+        feature: "ai",
+        amount: 100,
+        dimension: "gpt-large",
+      }),
     ),
     Story.then(
       account,
@@ -520,7 +539,7 @@ it.effect("returns what a credit hold did not spend, in credits", () =>
         remainingAfter: 49_000,
       }),
     ),
-    Story.when(account, new ReleaseHold({ holdId: "hold_ai" })),
+    Story.when(new ReleaseHold({ account: account.id, holdId: "hold_ai" })),
     Story.then(
       account,
       new UsageReleased({

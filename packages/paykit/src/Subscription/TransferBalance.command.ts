@@ -105,8 +105,8 @@ export class BalanceTransferred extends Domain.Event("BalanceTransferred", {
  * @provides Paykit.TransferBalance
  */
 export class TransferBalance extends Domain.Command("TransferBalance", {
-  target: AccountId,
   input: {
+    account: AccountId,
     from: ScopeRef,
     to: ScopeRef,
     feature: Schema.String,

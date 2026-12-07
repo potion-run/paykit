@@ -34,7 +34,7 @@ export const AllowanceRolloverLive = AllowanceRollover.toLayer(
           : Object.entries(event.resetAt ?? {});
 
       for (const [feature, at] of entries) {
-        yield* subscriptions.schedule(key, new ResetAllowance({ feature, at }), {
+        yield* subscriptions.schedule(new ResetAllowance({ account: key.id, feature, at }), {
           at,
           commandId: `allowance-reset:${feature}:${at.epochMilliseconds}`,
         });

@@ -37,6 +37,7 @@ const testCatalog = Effect.runSync(
 
 const proAllowances = planItemsOf(testCatalog, "pro")!;
 const account = "acct_preview";
+const accountId = Subscription.ref(account).id;
 
 const World = bindingsWorld({
   catalog: testCatalog,
@@ -97,8 +98,8 @@ it.live("previews the charge a tier change would make", () =>
   Effect.gen(function* () {
     const subscription = yield* Subscription;
     yield* subscription.send(
-      Subscription.ref(account),
       new Subscribe({
+        account: accountId,
         tier: "pro",
         credits: 0,
         creditsExpire: "period",
@@ -123,8 +124,8 @@ it.live("previews a change and a schedule in the standing's currency", () =>
     const subscription = yield* Subscription;
     const terms = planTermsOf(eurCatalog, "pro", "eur")!;
     yield* subscription.send(
-      Subscription.ref(account),
       new Subscribe({
+        account: Subscription.ref(account).id,
         tier: "pro",
         allowances: terms.allowances,
         credits: terms.credits,
@@ -180,7 +181,7 @@ it.live("a preview of a tier the catalog does not carry fails typed", () =>
   }).pipe(run),
 );
 
-it("a preview's events match what the same command records", () =>
+it.live("a preview's events match what the same command records", () =>
   Effect.gen(function* () {
     const preview = yield* Preview(account);
     const predicted = yield* preview({ command: { kind: "subscribe", tier: "free" } });
@@ -192,8 +193,8 @@ it("a preview's events match what the same command records", () =>
     const subscription = yield* Subscription;
 
     const receipt = yield* subscription.send(
-      Subscription.ref(account),
       new Subscribe({
+        account: accountId,
         credits: 0,
         creditsExpire: "period",
         rates: {},
@@ -205,9 +206,10 @@ it("a preview's events match what the same command records", () =>
     expect(receipt.events.map((event) => event._tag)).toEqual(
       predicted.events.map((event) => event._tag),
     );
-  }).pipe(run));
+  }).pipe(run),
+);
 
-it("the clock a preview decides at is the clock the model used", () =>
+it.live("the clock a preview decides at is the clock the model used", () =>
   Effect.gen(function* () {
     const preview = yield* Preview(account);
     const result = yield* preview({ command: { kind: "subscribe", tier: "free" } });
@@ -221,14 +223,15 @@ it("the clock a preview decides at is the clock the model used", () =>
     );
 
     expect(drift).toBeLessThan(5_000);
-  }).pipe(run));
+  }).pipe(run),
+);
 
 it.live("previews scheduling a change without recording it", () =>
   Effect.gen(function* () {
     const subscription = yield* Subscription;
     yield* subscription.send(
-      Subscription.ref(account),
       new Subscribe({
+        account: accountId,
         tier: "pro",
         credits: 0,
         creditsExpire: "period",
@@ -266,8 +269,8 @@ it.live("previews the withdrawal of a scheduled change", () =>
     expect((nothing.rejection as { readonly _tag: string })._tag).toBe("NotSubscribed");
 
     yield* subscription.send(
-      Subscription.ref(account),
       new Subscribe({
+        account: accountId,
         tier: "pro",
         credits: 0,
         creditsExpire: "period",
@@ -277,8 +280,8 @@ it.live("previews the withdrawal of a scheduled change", () =>
       }),
     );
     yield* subscription.send(
-      Subscription.ref(account),
       new ScheduleTierChange({
+        account: accountId,
         tier: "scale",
         allowances: planItemsOf(testCatalog, "scale")!,
         credits: 0,

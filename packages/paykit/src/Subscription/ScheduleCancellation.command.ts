@@ -12,7 +12,9 @@ export class CancellationScheduled extends Domain.Event("CancellationScheduled",
 
 /** Stop at the end of the period. Never stops service immediately. */
 export class ScheduleCancellation extends Domain.Command("ScheduleCancellation", {
-  target: AccountId,
+  input: {
+    account: AccountId,
+  },
   events: [CancellationScheduled],
   rejects: [AlreadyCanceled, NotSubscribed],
   middleware: [Session],

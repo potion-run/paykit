@@ -14,7 +14,14 @@ import {
   type SubscriptionState,
 } from "../../src/Subscription/Subscription.state.ts";
 import { assertProperty } from "../support/Property.ts";
-import { decideAt, evolveAt, isAccepted, start, subscribedAt } from "./Arbitraries.ts";
+import {
+  decideAt,
+  evolveAt,
+  isAccepted,
+  start,
+  subscribedAt,
+  propertyAccount,
+} from "./Arbitraries.ts";
 
 const Currency = Schema.Literals(["usd", "eur"]);
 const Money = Schema.Int.pipe(Schema.check(Schema.isBetween({ minimum: 0, maximum: 100_000 })));
@@ -80,6 +87,7 @@ describe("the refund ceiling", () => {
             const decision = decideAt(
               state,
               new Refund({
+                account: propertyAccount,
                 chargeId: `ch_${index}`,
                 refundId: `re_${index}`,
                 amount,
@@ -157,7 +165,13 @@ describe("the refund ceiling", () => {
 
         const decision = decideAt(
           state,
-          new Refund({ chargeId: "ch_1", refundId: "re_1", amount: 1, currency: "eur" }),
+          new Refund({
+            account: propertyAccount,
+            chargeId: "ch_1",
+            refundId: "re_1",
+            amount: 1,
+            currency: "eur",
+          }),
           start,
           "euro-refund",
         );

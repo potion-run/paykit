@@ -56,8 +56,8 @@ it.effect("prices each band as usage crosses it, and the report keeps both lines
     Story.provide(Actor, system("test")),
     Story.clock(start),
     Story.when(
-      account,
       new Subscribe({
+        account: account.id,
         credits: 0,
         creditsExpire: "period",
         rates: terms.rates,
@@ -84,7 +84,7 @@ it.effect("prices each band as usage crosses it, and the report keeps both lines
         statusAfter: "active",
       }),
     ),
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 90 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 90 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -109,7 +109,7 @@ it.effect("prices each band as usage crosses it, and the report keeps both lines
     ),
     // 110 units cross the 100-unit boundary: the first 10 are still a cent
     // each, the last 10 are two.
-    Story.when(account, new TrackUsage({ feature: "messages", amount: 20 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "messages", amount: 20 })),
     Story.then(
       account,
       new UsageRecorded({

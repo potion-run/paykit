@@ -9,11 +9,11 @@ import type {
   StreamEntry,
   StreamKit,
   StreamMeta,
+  StoredViewSnapshot,
   StreamStore,
   StreamWrite,
   ViewEntry,
   ViewKit,
-  ViewSnapshot,
   ViewStore,
 } from "@alchemy.run/domain/Platform";
 import * as Duration from "effect/Duration";
@@ -67,7 +67,7 @@ const DEFAULT_POLL = 250;
 export const CAUGHT_UP_CAP = 1024;
 
 interface StoredSnapshot {
-  readonly snapshot: ViewSnapshot;
+  readonly snapshot: StoredViewSnapshot;
   readonly stored: number | undefined;
 }
 
@@ -245,8 +245,8 @@ export const SqlViewStore = (
 
     const write = (
       key: string,
-      before: ViewSnapshot,
-      after: ViewSnapshot,
+      before: StoredViewSnapshot,
+      after: StoredViewSnapshot,
       entries: ReadonlyArray<ViewEntry>,
       applied: ReadonlyArray<Delivery>,
       downstream: ReadonlyArray<Delivery>,
@@ -576,7 +576,7 @@ export const SqlViewStore = (
                   }),
                 ),
               ),
-              Stream.filter((snapshot): snapshot is ViewSnapshot => snapshot !== undefined),
+              Stream.filter((snapshot): snapshot is StoredViewSnapshot => snapshot !== undefined),
               Stream.orDie,
             );
           }),

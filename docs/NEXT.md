@@ -79,69 +79,50 @@ state names the store the Worker actually uses rather than defaulting to `Memory
 
 ## Dependencies: what is held, and why
 
-The catalog is at `alchemy` / `@alchemy.run/*` `2.0.0-beta.87`, the Effect line `^4.2.1` and
-`@distilled.cloud/*` `1.0.0-rc.20`. beta.87 peers `effect ^4.1.4` and rc.20 peers `^4.1.2`, so both
-accept 4.2.1, and rc.20 is the distilled release alchemy's own packages pin, so the vendor SDK is
-one copy in the workspace. The Effect entries carry a caret on purpose: `packages/*` declares them
-as `catalog:` peers, so the catalog *is* the range a consumer is promised, while the lockfile pins
-the resolved 4.2.1. `alchemy` stays exact because it is a beta.
+The catalog is at `alchemy` / `@alchemy.run/*` `2.0.0-beta.88`, the Effect line `^4.2.1` and
+`@distilled.cloud/*` `1.0.0-rc.23`. The Effect entries carry a caret on purpose: `packages/*`
+declares them as `catalog:` peers, so the catalog *is* the range a consumer is promised, while the
+lockfile pins the resolved 4.2.1. `alchemy` stays exact because it is a beta, and every
+`@alchemy.run/*` package moves with it.
 
-`2.0.0-beta.88` is the newest Alchemy release and it is not a bump yet: it peers `effect ~4.2.0`,
-which the catalog now satisfies, but its `@distilled.cloud/*` `1.0.0-rc.23` still declares
-`effect ~4.1.7`, so one package's peer range is the only declaration left between the two. It is a
-declaration, not a demonstrated incompatibility: pnpm installs the pair against one `effect` copy,
-rc.23's declarations typecheck against 4.2.1 and its ESM entry points load, and
-`peerDependencyRules.allowedVersions` silences `pnpm peers check`. What is not free is the three
-changes below.
+`1.0.0-rc.23` still declares `effect ~4.1.7` — its own dev range copied into `peerDependencies` —
+while beta.88 peers `~4.2.0`, so `pnpm-workspace.yaml` states the pair we actually run in
+`peerDependencyRules`: one `effect` copy is installed, rc.23's declarations typecheck against 4.2.1,
+and both vendor suites run it. Remove the rule when a distilled release widens its peer.
 
-- **`Command` no longer carries a `target`.** The instance id moves into the command's `input` and
-  `Domain.Aggregate` gains a `keyOf` that derives it, so `client.send(target, command)` becomes
-  `client.send(command)`. For paykit that means every command payload gains an `account` field and a
-  call site can name an account the binding did not — the invariant `docs/` and the bindings are built
-  around ("the account is the bind, so a request cannot name another"). Moving it needs an ADR, not a
-  find-and-replace.
-- **`Domain.Platform` now requires `keys`**, a `KeyStore` whose Vault signs receipts. Choosing what a
-  deployment signs, and where it keeps the key, is a security decision per host: `SqlPlatform`'s
-  `Platform.of` here has no answer for it yet, and neither do the three SQL stores.
-- **`Domain.Api` drops `aggregates` and adds `queries`.** That change is already in beta.87: the
-  admin Api's whole-aggregate read is gone (nothing used it; `BillingState` and `Entitlements` are
-  the guarded reads), and a future `Query` is the shape a cross-account read would take.
+`@alchemy.run/domain` and `alchemy` name their own members in their declarations, so two physical
+copies in the workspace are two distinct types and the port reports `cannot be named without a
+reference to 'Internals'` and `Provider<any>` mismatches. The workspace sets `dedupePeerDependents`
+and pins `vite` to one exact version for that reason; with one instance those errors disappear, and
+the two that remain are `Paykit.world`'s success type leaking `Internals`, which only Alchemy can fix
+by exporting it.
 
-### What the beta.87 port changed
+### What the beta.88 port changed
 
-`Aggregate.Client.state` is `get`, `View.Host.query` is `get`, a View's `validate` moved off the
-declaration onto its `toLayer` (`EntitlementsLive` and `BillingStateLive`, merged into
-`PaykitHandlers`), `schedule` takes a `name` and re-arms instead of refusing (`AlreadyExecuted` left
-every policy path), `@alchemy.run/cloudflare/Domain` is `@alchemy.run/domain/Cloudflare`, and
-`Model.layer` requires `SecureRandom`, which `Paykit.world` provides from Web Crypto. The store
-schedules under the kernel's name, upserting the row and resetting its delivery, so an arming moves
-its deadline without a second cancel.
-
-A surface now exposes nothing by default: `toToolkit`/`toMcp` take an explicit `expose` list, so
-`Surfaces.ts` names every tenant and admin call and a command added to an Api no longer reaches an
-agent by accident. A view is eventual, so a read that must see a write states `atLeast` (the MCP test
-passes the command's receipt).
-
-Distilled rc.20 keeps `PolarProtocol`/`StripeProtocol` as layers, `withRequestOptions` for a Stripe
-idempotency key and an `Effect<Config, ConfigError>` `Credentials`; its checkout and order request
-types wrap the body, which is the whole delta the vendor clients carry. The workspace stays on
-**one** distilled version: rc.23 duplicates the copies alchemy's packages pin, and
-`effecttsgo/duplicate-package` refuses two sets of Effect types.
-
-Two facts make the next attempt cheaper:
-
-- **`effect` is `^4.2.1`, and it is no longer the blocker.** `2.0.0-beta.87` peers `^4.1.4` and
-  distilled rc.20 peers `^4.1.2` (the `~4.1.7` range that earlier notes attributed to rc.20 belongs
-  to rc.21 and later), and both accept 4.2.1. The port to `.88` waits on distilled `1.0.0-rc.23`'s
-  `~4.1.7` declaration, or on a `peerDependencyRules` entry for it. The install also pruned
-  `foldkit` from the lockfile — the removed console's optional peer, which pinned `~4.1.0` and was
-  the other thing 4.2 would have tripped over.
-- **A type split, not a type error.** `@alchemy.run/domain` and `alchemy` name their own members in
-  their declarations, so two physical copies in the workspace are two distinct types and the port
-  reports `cannot be named without a reference to 'Internals'` and `Provider<any>` mismatches. The
-  workspace sets `dedupePeerDependents` and pins `vite` to one exact version for that reason; with one
-  instance the port's 56 portability errors disappear, and the two that remain are `Paykit.world`'s
-  success type leaking `Internals`, which only Alchemy can fix by exporting it.
+- **A command carries its account.** `Domain.Command` no longer has a `target`: every command's
+  `input` gains `account`, `Subscription` declares `keyOf: (command) => command.account`, and
+  `send`/`schedule` take the command alone. `Session` reads the account from `payload.input.account`
+  (a view read still names a `target`), so "the account is the bind" survives the move: a binding
+  builds the command from the account it was called with, and the guard refuses a payload that names
+  another.
+- **`Domain.Platform` requires `keys`.** `SqlPlatform` provides an in-memory `KeyStore`; paykit's
+  model declares no `Vault`, so nothing reads it. A deployment that starts signing receipts must
+  replace it with a durable store — a per-isolate key cannot verify another isolate's.
+- **Reads and external systems state `RuntimeContext`.** `Domain.Read` and `Domain.ExternalSystem`
+  put it in their requirements so a user hook may reach the host. paykit's reads are SQL and its
+  providers HTTP, so `src/HostRuntime.ts` (`atModel`, `atModelFn`, `atModelService`,
+  `atModelBinding`) drops it once per boundary — the same cast Alchemy's Api makes, with the reason
+  written down.
+- **Smaller renames.** `ViewSnapshot` is `StoredViewSnapshot` on `Platform`; `predict` no longer
+  takes `id` (it derives the instance from the command); `Story.when` takes the command alone; and a
+  `commandId` reused with a different input fails with `CommandIdReused` instead of silently
+  replaying — the admin `changeTier` surfaces it, and `PaymentsMemory` now returns the invoice it
+  already opened so a retried `SetQuantity` is the same change.
+- **Distilled rc.23.** `PolarProtocol`/`StripeProtocol` are values baked into each operation, not
+  layers; a Stripe idempotency key is a request field, not `withRequestOptions`; Polar's `Credentials`
+  resolves per request and declares no error channel, so a resolution failure is a defect; Polar's
+  orders take `{ body }`; and the webhook format gained `mcp`. The `seat_tiers` patch is re-cut for
+  rc.23, which still reports `tiers`/`minimum_units` for a seat-based price.
 
 Tooling moved and one item did not. `oxfmt` is `0.81.0`, and `quint` `0.35.0`, `blume` `2.2.7`,
 `better-auth` `1.7.29`, `mysql2` `3.26.1`, `pg` `8.23.1` and the type packages are current, all green.

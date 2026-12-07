@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite";
-import type { Delivery, ViewSnapshot } from "@alchemy.run/domain/Platform";
+import type { Delivery, StoredViewSnapshot } from "@alchemy.run/domain/Platform";
 import { describe, it } from "@alchemy.run/test";
 import * as Arbitrary from "effect/Arbitrary";
 import * as Effect from "effect/Effect";
@@ -56,7 +56,11 @@ describe("delivery dedupe", () => {
             targets: [],
             consumerSingleSource: () => false,
             deliver: () => Effect.void,
-            apply: (_key: string, snapshot: ViewSnapshot, deliveries: ReadonlyArray<Delivery>) =>
+            apply: (
+              _key: string,
+              snapshot: StoredViewSnapshot,
+              deliveries: ReadonlyArray<Delivery>,
+            ) =>
               Effect.sync(() => {
                 seen.push(...deliveries.map((delivery) => delivery.seq));
 

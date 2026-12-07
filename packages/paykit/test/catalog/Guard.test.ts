@@ -18,6 +18,7 @@ import { messages } from "../../src/Feature.ts";
 import { ChangePlans, type PlanMove } from "../../src/Subscription/ChangePlans.command.ts";
 import { DEFAULT_PLAN_GROUP, type PlanRow } from "../../src/Subscription/PlanSet.ts";
 import { tier } from "../../src/Tier.ts";
+import { propertyAccount } from "../properties/Arbitraries.ts";
 
 const freeTier = tier({ id: "free", grants: [allowance(messages, { included: 100 })] });
 
@@ -407,12 +408,14 @@ describe("the catalog guard layer over a plan set", () => {
   it("refuses a forged move and a forged cancellation fallback", () => {
     const move = guardRefusal(
       new ChangePlans({
+        account: propertyAccount,
         moves: [moveOf("pro", { price: { amount: 100, currency: "usd", interval: "month" } })],
       }),
     );
 
     const fallback = guardRefusal(
       new ChangePlans({
+        account: propertyAccount,
         moves: [],
         cancels: [
           {
@@ -432,10 +435,13 @@ describe("the catalog guard layer over a plan set", () => {
   });
 
   it("passes a valid move and a valid fallback through the layer", () => {
-    expect(guardRefusal(new ChangePlans({ moves: [moveOf("pro")] }))).toBe(null);
+    expect(
+      guardRefusal(new ChangePlans({ account: propertyAccount, moves: [moveOf("pro")] })),
+    ).toBe(null);
     expect(
       guardRefusal(
         new ChangePlans({
+          account: propertyAccount,
           moves: [],
           cancels: [{ group: DEFAULT_PLAN_GROUP, fallback: fallbackOf("pro") }],
         }),

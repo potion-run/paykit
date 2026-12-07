@@ -42,6 +42,7 @@ const testCatalog = Effect.runSync(
 const proAllowances = planItemsOf(testCatalog, "pro")!;
 const proPrice = { amount: 1900, currency: "usd", interval: "month" as const };
 const account = "acct_admin_reads";
+const accountId = Subscription.ref(account).id;
 
 const ModelWorld = PaykitModel.layer(PaykitHandlers.pipe(Layer.provide(MemoryBillingReadStore)))
   .pipe(Layer.provide(Domain.InMemory))
@@ -81,8 +82,8 @@ const row = (id: string, overrides: Partial<BillingReadRow> = {}): BillingReadRo
 const subscribeToPro = Effect.gen(function* () {
   const subscription = yield* Subscription;
   yield* subscription.send(
-    Subscription.ref(account),
     new Subscribe({
+      account: accountId,
       tier: "pro",
       allowances: proAllowances,
       price: proPrice,
@@ -173,8 +174,8 @@ describe("the admin read port", () => {
       const subscription = yield* Subscription;
       const ref = Subscription.ref(account);
       yield* subscription.send(
-        ref,
         new Hold({
+          account: ref.id,
           holdId: "hold-old",
           feature: "messages",
           amount: 100,
@@ -182,8 +183,8 @@ describe("the admin read port", () => {
         }),
       );
       yield* subscription.send(
-        ref,
         new Hold({
+          account: ref.id,
           holdId: "hold-new",
           feature: "messages",
           amount: 200,

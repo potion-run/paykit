@@ -38,8 +38,8 @@ export class SubscriptionCanceled extends Domain.Event("SubscriptionCanceled", {
  * plan or a deployment that collects the money another way.
  */
 export class CancelImmediately extends Domain.Command("CancelImmediately", {
-  target: AccountId,
   input: {
+    account: AccountId,
     refund: Schema.optionalKey(ImmediateRefund),
   },
   events: [SubscriptionCanceled, UsageReleased, CreditsExpired, RefundRecorded],

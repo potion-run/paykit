@@ -99,8 +99,8 @@ const subscribed = (tierId: string, grant: typeof creditsTerms) =>
     Story.provide(Actor, system("test")),
     Story.clock(start),
     Story.when(
-      account,
       new Subscribe({
+        account: account.id,
         tier: tierId,
         allowances: planItemsOf(testCatalog, tierId)!,
         price,
@@ -132,7 +132,9 @@ const subscribed = (tierId: string, grant: typeof creditsTerms) =>
 it.effect("spends the pool at rate × amount, by dimension", () =>
   story(
     ...subscribed("credits", creditsTerms),
-    Story.when(account, new TrackUsage({ feature: "ai", amount: 100, dimension: "gpt-large" })),
+    Story.when(
+      new TrackUsage({ account: account.id, feature: "ai", amount: 100, dimension: "gpt-large" }),
+    ),
     Story.then(
       account,
       new UsageRecorded({
@@ -145,7 +147,7 @@ it.effect("spends the pool at rate × amount, by dimension", () =>
       }),
     ),
     // No dimension prices at the card's default.
-    Story.when(account, new TrackUsage({ feature: "ai", amount: 5 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "ai", amount: 5 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -181,14 +183,18 @@ it.effect("refuses an overspend and leaves the pool untouched", () =>
   story(
     ...subscribed("credits", creditsTerms),
     // 6,000 units at 10 credits is 60,000: more than the pool holds.
-    Story.when(account, new TrackUsage({ feature: "ai", amount: 6_000, dimension: "gpt-large" })),
+    Story.when(
+      new TrackUsage({ account: account.id, feature: "ai", amount: 6_000, dimension: "gpt-large" }),
+    ),
     Story.rejected(new CreditExceeded({ feature: "ai", cost: 60_000, balance: 50_000 })),
     // Nothing was recorded, so the pool is still whole.
     Story.view(Entitlements, account, {
       credits: 50_000,
       features: { ai: creditFeature({ remaining: 50_000 }) },
     }),
-    Story.when(account, new TrackUsage({ feature: "ai", amount: 5_000, dimension: "gpt-large" })),
+    Story.when(
+      new TrackUsage({ account: account.id, feature: "ai", amount: 5_000, dimension: "gpt-large" }),
+    ),
     Story.then(
       account,
       new UsageRecorded({
@@ -201,7 +207,7 @@ it.effect("refuses an overspend and leaves the pool untouched", () =>
       }),
     ),
     // The pool is empty, so one more credit is refused.
-    Story.when(account, new TrackUsage({ feature: "ai", amount: 1 })),
+    Story.when(new TrackUsage({ account: account.id, feature: "ai", amount: 1 })),
     Story.rejected(new CreditExceeded({ feature: "ai", cost: 1, balance: 0 })),
   ),
 );
@@ -212,8 +218,13 @@ it.effect("holds credits at the captured rate, and settles that price into the p
     // 100 units of the large model reserve 1,000 credits, at the rate the
     // catalog states today.
     Story.when(
-      account,
-      new Hold({ holdId: "hold_ai", feature: "ai", amount: 100, dimension: "gpt-large" }),
+      new Hold({
+        account: account.id,
+        holdId: "hold_ai",
+        feature: "ai",
+        amount: 100,
+        dimension: "gpt-large",
+      }),
     ),
     Story.then(
       account,
@@ -238,7 +249,7 @@ it.effect("holds credits at the captured rate, and settles that price into the p
       },
     }),
     // 60 units ran. The bill is the rate captured at hold time.
-    Story.when(account, new SettleHold({ holdId: "hold_ai", amount: 60 })),
+    Story.when(new SettleHold({ account: account.id, holdId: "hold_ai", amount: 60 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -270,8 +281,13 @@ it.effect("a rate change after the hold does not change the bill", () =>
   story(
     ...subscribed("credits", creditsTerms),
     Story.when(
-      account,
-      new Hold({ holdId: "hold_ai", feature: "ai", amount: 100, dimension: "gpt-large" }),
+      new Hold({
+        account: account.id,
+        holdId: "hold_ai",
+        feature: "ai",
+        amount: 100,
+        dimension: "gpt-large",
+      }),
     ),
     Story.then(
       account,
@@ -289,8 +305,8 @@ it.effect("a rate change after the hold does not change the bill", () =>
     ),
     // The standing now prices the big model at 99: a deploy moved the catalog.
     Story.when(
-      account,
       new ChangeTier({
+        account: account.id,
         tier: "smaller",
         allowances: planItemsOf(testCatalog, "smaller")!,
         price,
@@ -319,7 +335,7 @@ it.effect("a rate change after the hold does not change the bill", () =>
     ),
     // 60 units ran. The bill is the 10 credits a unit was priced at when the
     // hold was taken, not the 99 the catalog says now.
-    Story.when(account, new SettleHold({ holdId: "hold_ai", amount: 60 })),
+    Story.when(new SettleHold({ account: account.id, holdId: "hold_ai", amount: 60 })),
     Story.then(
       account,
       new UsageRecorded({
@@ -395,7 +411,9 @@ it.effect("keeps a pool whose grant never expires", () =>
 it.effect("a tier change carries the balance over instead of re-granting", () =>
   story(
     ...subscribed("credits", creditsTerms),
-    Story.when(account, new TrackUsage({ feature: "ai", amount: 1_000, dimension: "gpt-large" })),
+    Story.when(
+      new TrackUsage({ account: account.id, feature: "ai", amount: 1_000, dimension: "gpt-large" }),
+    ),
     Story.then(
       account,
       new UsageRecorded({
@@ -408,8 +426,8 @@ it.effect("a tier change carries the balance over instead of re-granting", () =>
       }),
     ),
     Story.when(
-      account,
       new ChangeTier({
+        account: account.id,
         tier: "smaller",
         allowances: planItemsOf(testCatalog, "smaller")!,
         price,
@@ -455,8 +473,8 @@ it.live("check prices a request from the pool, by dimension, on every read path"
     const ref = Subscription.ref(account.id);
 
     const receipt = yield* subscription.send(
-      ref,
       new Subscribe({
+        account: ref.id,
         tier: "credits",
         allowances: planItemsOf(testCatalog, "credits")!,
         price,

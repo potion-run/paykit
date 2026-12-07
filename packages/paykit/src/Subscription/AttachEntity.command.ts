@@ -43,8 +43,8 @@ export class EntityAttached extends Domain.Event("EntityAttached", {
  * @provides Paykit.Entities
  */
 export class AttachEntity extends Domain.Command("AttachEntity", {
-  target: AccountId,
   input: {
+    account: AccountId,
     entityId: EntityId,
     name: Schema.optionalKey(Schema.String),
   },

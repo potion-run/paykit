@@ -39,6 +39,7 @@ import {
   isAccepted,
   start,
   subscribedIn,
+  propertyAccount,
 } from "./Arbitraries.ts";
 
 const price = { amount: 1_900, currency: "usd", interval: "month" as const };
@@ -201,7 +202,12 @@ describe("a seat is a quantity that is set", () => {
 
           const decision = decideAt(
             state,
-            new SetQuantity({ feature: "seats", quantity, dedupeKey: key }),
+            new SetQuantity({
+              account: propertyAccount,
+              feature: "seats",
+              quantity,
+              dedupeKey: key,
+            }),
             at,
             key,
           );
@@ -268,7 +274,12 @@ describe("a seat is a quantity that is set", () => {
           // Setting the quantity the account already holds records nothing.
           const replay = decideAt(
             next,
-            new SetQuantity({ feature: "seats", quantity, dedupeKey: `${key}-replay` }),
+            new SetQuantity({
+              account: propertyAccount,
+              feature: "seats",
+              quantity,
+              dedupeKey: `${key}-replay`,
+            }),
             at,
             `${key}-replay`,
           );
@@ -298,7 +309,12 @@ describe("a seat is a quantity that is set", () => {
 
     const onMessages = decideAt(
       state,
-      new SetQuantity({ feature: "messages", quantity: 10, dedupeKey: "messages:1" }),
+      new SetQuantity({
+        account: propertyAccount,
+        feature: "messages",
+        quantity: 10,
+        dedupeKey: "messages:1",
+      }),
       start,
       "messages",
     );
@@ -306,13 +322,20 @@ describe("a seat is a quantity that is set", () => {
     expect(isAccepted(onMessages)).toBe(false);
     expect(tagOf(onMessages)).toBe("FeatureNotConsumable");
 
-    const usage = decideAt(state, new TrackUsage({ feature: "seats", amount: 1 }), start, "use");
+    const usage = decideAt(
+      state,
+      new TrackUsage({ account: propertyAccount, feature: "seats", amount: 1 }),
+      start,
+      "use",
+    );
+
     expect(isAccepted(usage)).toBe(false);
     expect(tagOf(usage)).toBe("FeatureNotConsumable");
 
     const held = decideAt(
       state,
       new Hold({
+        account: propertyAccount,
         holdId: "seat-hold",
         feature: "seats",
         amount: 1,
@@ -391,7 +414,12 @@ describe("a seat is a quantity that is set", () => {
 
         const set = decideAt(
           opened,
-          new SetQuantity({ feature: "seats", quantity, dedupeKey: "seats:set" }),
+          new SetQuantity({
+            account: propertyAccount,
+            feature: "seats",
+            quantity,
+            dedupeKey: "seats:set",
+          }),
           at,
           "seats:set",
         );
@@ -415,7 +443,7 @@ describe("a seat is a quantity that is set", () => {
         if (scheduled) {
           const schedule = decideAt(
             state,
-            new ScheduleTierChange({ tier: nextTier, ...target }),
+            new ScheduleTierChange({ account: propertyAccount, tier: nextTier, ...target }),
             at,
             "schedule",
           );
@@ -429,7 +457,7 @@ describe("a seat is a quantity that is set", () => {
 
           const close = decideAt(
             pending,
-            new ClosePeriod({ periodEnd: boundary }),
+            new ClosePeriod({ account: propertyAccount, periodEnd: boundary }),
             boundary,
             "close",
           );
@@ -459,6 +487,7 @@ describe("a seat is a quantity that is set", () => {
         const change = decideAt(
           state,
           new ChangeTier({
+            account: propertyAccount,
             tier: nextTier,
             ...target,
             ...(proration === undefined ? {} : { proration }),
@@ -501,7 +530,12 @@ describe("a seat is a quantity that is set", () => {
     expect(quantityOf(opened, "seats", allowanceOf)).toBe(5);
     expect(occupiedOf(opened, "seats")).toBe(0);
 
-    const set = decideAt(opened, new SetUsage({ feature: "seats", usage: 3 }), start, "use");
+    const set = decideAt(
+      opened,
+      new SetUsage({ account: propertyAccount, feature: "seats", usage: 3 }),
+      start,
+      "use",
+    );
 
     expect(isAccepted(set)).toBe(true);
 
@@ -519,14 +553,25 @@ describe("a seat is a quantity that is set", () => {
     expect(used.remaining.seats).toBe(2);
 
     // Setting the same occupancy again records nothing.
-    const replay = decideAt(used, new SetUsage({ feature: "seats", usage: 3 }), start, "use-2");
+    const replay = decideAt(
+      used,
+      new SetUsage({ account: propertyAccount, feature: "seats", usage: 3 }),
+      start,
+      "use-2",
+    );
+
     expect(isAccepted(replay)).toBe(true);
     expect(replay).toHaveLength(0);
 
     // Lowering the purchase below occupancy is allowed; remaining goes negative.
     const down = decideAt(
       used,
-      new SetQuantity({ feature: "seats", quantity: 2, dedupeKey: "seats:down" }),
+      new SetQuantity({
+        account: propertyAccount,
+        feature: "seats",
+        quantity: 2,
+        dedupeKey: "seats:down",
+      }),
       start,
       "down",
     );
@@ -547,7 +592,7 @@ describe("a seat is a quantity that is set", () => {
     // a metered feature.
     const usageOfSeat = decideAt(
       below,
-      new TrackUsage({ feature: "seats", amount: 1 }),
+      new TrackUsage({ account: propertyAccount, feature: "seats", amount: 1 }),
       start,
       "t",
     );
@@ -556,7 +601,7 @@ describe("a seat is a quantity that is set", () => {
 
     const usageOfMessages = decideAt(
       below,
-      new SetUsage({ feature: "messages", usage: 1 }),
+      new SetUsage({ account: propertyAccount, feature: "messages", usage: 1 }),
       start,
       "m",
     );
@@ -567,14 +612,25 @@ describe("a seat is a quantity that is set", () => {
   it("records occupancy going away and back", () => {
     const opened = subscribedIn(seatsCatalog, "team");
 
-    const one = decideAt(opened, new SetUsage({ feature: "seats", usage: 5 }), start, "one");
+    const one = decideAt(
+      opened,
+      new SetUsage({ account: propertyAccount, feature: "seats", usage: 5 }),
+      start,
+      "one",
+    );
 
     if (!isAccepted(one)) throw new Error("expected five");
     const atFive = evolveAt(opened, one, start, "one");
 
     if (atFive._tag !== "Subscribed") throw new Error("expected a standing");
 
-    const two = decideAt(atFive, new SetUsage({ feature: "seats", usage: 3 }), start, "two");
+    const two = decideAt(
+      atFive,
+      new SetUsage({ account: propertyAccount, feature: "seats", usage: 3 }),
+      start,
+      "two",
+    );
+
     expect(isAccepted(two)).toBe(true);
 
     if (!isAccepted(two)) throw new Error("expected three");
@@ -585,13 +641,25 @@ describe("a seat is a quantity that is set", () => {
   it("refuses a raise on a blocked standing, and still frees a seat there", () => {
     const opened = subscribedIn(seatsCatalog, "team");
     const ended: SubscribedState = { ...opened, status: "canceled" };
-    const raised = decideAt(ended, new SetUsage({ feature: "seats", usage: 1 }), start, "raise");
+
+    const raised = decideAt(
+      ended,
+      new SetUsage({ account: propertyAccount, feature: "seats", usage: 1 }),
+      start,
+      "raise",
+    );
 
     expect(isAccepted(raised)).toBe(false);
     expect(tagOf(raised)).toBe("StandingBlocksUsage");
 
     // Freeing a seat is a cleanup a terminal standing may still do.
-    const freed = decideAt(ended, new SetUsage({ feature: "seats", usage: 0 }), start, "free");
+    const freed = decideAt(
+      ended,
+      new SetUsage({ account: propertyAccount, feature: "seats", usage: 0 }),
+      start,
+      "free",
+    );
+
     expect(isAccepted(freed)).toBe(true);
   });
 
@@ -611,7 +679,12 @@ describe("a seat is a quantity that is set", () => {
 
         const first = decideAt(
           opened,
-          new SetQuantity({ feature: "seats", quantity, dedupeKey: "seats:one" }),
+          new SetQuantity({
+            account: propertyAccount,
+            feature: "seats",
+            quantity,
+            dedupeKey: "seats:one",
+          }),
           at,
           "seats:one",
         );
@@ -622,7 +695,12 @@ describe("a seat is a quantity that is set", () => {
 
         const changed = decideAt(
           state,
-          new SetQuantity({ feature: "seats", quantity: quantityAfter, dedupeKey: "seats:two" }),
+          new SetQuantity({
+            account: propertyAccount,
+            feature: "seats",
+            quantity: quantityAfter,
+            dedupeKey: "seats:two",
+          }),
           at,
           "seats:two",
         );
@@ -644,6 +722,7 @@ describe("a seat is a quantity that is set", () => {
           const credit = decideAt(
             nextState,
             new RecordQuantityProrationInvoice({
+              account: propertyAccount,
               prorationId: "seats:two",
               invoiceId: "in_credit",
               amount: entry.proration.due,
@@ -659,6 +738,7 @@ describe("a seat is a quantity that is set", () => {
         const invoice = decideAt(
           nextState,
           new RecordQuantityProrationInvoice({
+            account: propertyAccount,
             prorationId: "seats:two",
             invoiceId: "in_quantity",
             amount: entry.proration.due,
@@ -682,6 +762,7 @@ describe("a seat is a quantity that is set", () => {
         const retry = decideAt(
           invoiced,
           new RecordQuantityProrationInvoice({
+            account: propertyAccount,
             prorationId: "seats:two",
             invoiceId: "in_again",
             amount: entry.proration.due,
@@ -701,6 +782,7 @@ describe("a seat is a quantity that is set", () => {
         const unknown = decideAt(
           nextState,
           new RecordQuantityProrationInvoice({
+            account: propertyAccount,
             prorationId: "seats:unknown",
             invoiceId: "in_unknown",
             amount: 1,

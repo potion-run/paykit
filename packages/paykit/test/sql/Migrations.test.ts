@@ -84,7 +84,7 @@ describe("migrations", () => {
     expect(index).not.toContain('"billing"."billing_event_command"');
   });
 
-  it("carries every migration as statements and a canonical SQL string", () =>
+  it.effect("carries every migration as statements and a canonical SQL string", () =>
     Effect.gen(function* () {
       const records = yield* readMigrationFiles({ dialect: "sqlite" });
       expect(records.length).toBe(shipped.length);
@@ -103,7 +103,8 @@ describe("migrations", () => {
       expect(all).toContain("billing_rm_backfill");
       expect(all).toContain("billing_rm_view_outbox");
       expect(all).toContain("billing_outbox");
-    }));
+    }),
+  );
 
   it.effect("renders deterministic, qualified DDL for every scope", () => {
     const Scope = Schema.Struct({

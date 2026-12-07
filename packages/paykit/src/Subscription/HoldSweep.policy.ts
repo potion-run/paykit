@@ -19,7 +19,7 @@ export const HoldSweepLive = HoldSweep.toLayer(
     const subscriptions = yield* Subscription;
 
     return Effect.fn("Paykit.HoldSweep.react")(function* ({ key, event }) {
-      yield* subscriptions.schedule(key, new HoldElapsed({ holdId: event.holdId }), {
+      yield* subscriptions.schedule(new HoldElapsed({ account: key.id, holdId: event.holdId }), {
         at: event.expiresAt,
         // The hold's own id makes the deadline derivable, so a redelivered
         // `UsageReserved` schedules the same deadline once.

@@ -61,8 +61,8 @@ export class RefundReversed extends Domain.Event("RefundReversed", {
  * provider call is why its binding sits in the process that holds the provider.
  */
 export class ReverseRefund extends Domain.Command("ReverseRefund", {
-  target: AccountId,
   input: {
+    account: AccountId,
     /** The provider's id for the refund that came back. */
     refundId: Schema.String,
     /** Minor units. A non-positive amount records nothing. */

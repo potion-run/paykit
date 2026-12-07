@@ -10,8 +10,10 @@ import { AccountId } from "./Subscription.id.ts";
  * it without handling a rejection.
  */
 export class HoldElapsed extends Domain.Command("HoldElapsed", {
-  target: AccountId,
-  input: { holdId: Schema.String },
+  input: {
+    account: AccountId,
+    holdId: Schema.String,
+  },
   events: [UsageReleased],
   rejects: [],
 }) {}

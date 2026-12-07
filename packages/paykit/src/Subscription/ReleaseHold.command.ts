@@ -34,8 +34,10 @@ export class UsageReleased extends Domain.Event("UsageReleased", {
  * and an id nobody issued is `HoldUnknown`.
  */
 export class ReleaseHold extends Domain.Command("ReleaseHold", {
-  target: AccountId,
-  input: { holdId: Schema.String },
+  input: {
+    account: AccountId,
+    holdId: Schema.String,
+  },
   events: [UsageReleased],
   rejects: [HoldUnknown, HoldSettled],
   // The units this release returned, from the event it committed.

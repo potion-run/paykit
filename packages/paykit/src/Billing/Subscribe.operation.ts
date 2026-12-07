@@ -1,9 +1,11 @@
+import type { RuntimeContext } from "alchemy/RuntimeContext";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type { Allowance } from "../Allowance.ts";
 import { asSystem } from "../Auth/Actor.ts";
 import { planOf } from "../Catalog.ts";
 import { CatalogService } from "../CatalogService.ts";
+import { atModel } from "../HostRuntime.ts";
 import {
   type PaymentError,
   Payments,
@@ -68,7 +70,8 @@ const purchasePath = (
   negotiated: boolean,
 ): Effect.Effect<
   { readonly url: string; readonly reference?: string } | { readonly invoiceId: string },
-  PaymentError
+  PaymentError,
+  RuntimeContext
 > => {
   if (provider !== null) {
     if (negotiated) {
@@ -215,7 +218,10 @@ export const subscribeOperation = Effect.fn("Paykit.Subscribe")(function* () {
         return yield* new PlanNotInCatalog({ tier: input.tier });
       }
 
-      const receipt = yield* asSystem(subscription.send(ref, new SubscribeCommand(terms)));
+      const receipt = yield* asSystem(
+        subscription.send(new SubscribeCommand({ ...terms, account: ref.id })),
+      );
+
       yield* entitlements.get(ref, { atLeast: receipt });
 
       return { activated: true } as const satisfies SubscribeResult;
@@ -247,15 +253,17 @@ export const subscribeOperation = Effect.fn("Paykit.Subscribe")(function* () {
       const service = Option.getOrThrow(payments);
       const providerName = chosen?.provider.name ?? Option.getOrNull(provider)?.name ?? "provider";
 
-      const purchase = yield* purchasePath(
-        service,
-        Option.getOrNull(provider),
-        input.account,
-        tier.id,
-        kind,
-        price.amount,
-        price.currency,
-        negotiated,
+      const purchase = yield* atModel(
+        purchasePath(
+          service,
+          Option.getOrNull(provider),
+          input.account,
+          tier.id,
+          kind,
+          price.amount,
+          price.currency,
+          negotiated,
+        ),
       );
 
       // The vendor's own id for the purchase is the reference, not the URL: a
@@ -266,8 +274,8 @@ export const subscribeOperation = Effect.fn("Paykit.Subscribe")(function* () {
         "url" in purchase ? (purchase.reference ?? purchase.url) : purchase.invoiceId;
 
       yield* subscription.send(
-        ref,
         new AttachProviderRef({
+          account: ref.id,
           provider: providerName,
           refs: { checkout: reference },
           ...(terms === null

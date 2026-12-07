@@ -58,8 +58,8 @@ export class RefundRecorded extends Domain.Event("RefundRecorded", {
  * shape as a spend cap — a ceiling, not a change to the standing.
  */
 export class Refund extends Domain.Command("Refund", {
-  target: AccountId,
   input: {
+    account: AccountId,
     /** The provider's reference for what is being refunded. */
     chargeId: Schema.String,
     /** The provider's id for the refund it took. */
