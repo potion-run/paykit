@@ -3,7 +3,7 @@ title: "Attach"
 description: "Exports `Attach`, `Update`, `PreviewAttach`, `PreviewUpdate`."
 ---
 
-> **Source:** [`packages/paykit/src/Billing/Attach.binding.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Billing/Attach.binding.ts#L820)
+> **Source:** [`packages/paykit/src/Billing/Attach.binding.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Billing/Attach.binding.ts#L822)
 
 ## Attach
 

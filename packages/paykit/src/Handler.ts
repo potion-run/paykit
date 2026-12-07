@@ -21,14 +21,25 @@ import {
 import { BillingAdminApi } from "./BillingAdminApi.api.ts";
 import { BillingApi } from "./BillingApi.api.ts";
 import { httpStatus } from "./HttpStatus.ts";
-import { ProviderCapabilityMissing, type MoneyProvider } from "./Payments.ts";
+import {
+  PaymentsRouter,
+  ProviderCapabilityMissing,
+  type AnyProvider,
+  type MoneyProvider,
+  type ProviderSet,
+  isProvider,
+} from "./Payments.ts";
 import type { WebhookRequest } from "./Webhooks.ts";
 
 /**
  * The two money paths as a binding, the way every other paykit primitive is
  * built: the services resolve once, at the edge, and each request is a call
- * into the captured bindings. Pure in the provider, so a test can hand it one
- * that needs no key.
+ * into the captured bindings.
+ *
+ * The provider supplies the delivery decoder and the name a refusal reports; it
+ * does not choose who takes a purchase. A purchase is the world's `Subscribe`,
+ * which resolves the account's provider from `PaymentsRouter` and the refs it
+ * already holds — the account's history is what sells it again.
  *
  * `Paykit.handler` uses it; a deployment that mounts its own paths gets the same
  * pair rather than a copy of it, which is what happened in two examples before
@@ -134,16 +145,32 @@ export interface PaykitHandler {
 
 export interface HandlerOptions {
   /**
-   * The provider the money paths sell through and verify deliveries from.
-   * Omitted, the handler mounts no `/checkout` and no `/webhooks`.
+   * Which provider's decoder verifies a delivery, and whose name a refusal
+   * reports.
+   *
+   * It never chooses who takes a purchase: `Subscribe` resolves the account's
+   * provider from the world's `PaymentsRouter` and the refs the account already
+   * holds. This option is the delivery edge only.
+   *
+   * Omitted, the handler takes the router's fallback — the provider a new
+   * account starts on — so a deployment with one provider needs no option at
+   * all. A string or a `Provider` tag names one provider in the router, for a
+   * process that mounts a delivery path per provider. A `MoneyProvider` value
+   * is an explicit override, for a test that provides no router.
    */
-  readonly provider?: MoneyProvider;
+  readonly provider?: MoneyProvider | AnyProvider | string;
   /**
    * The account a `/checkout` request acts for, read from the deployment's own
    * session. Identity is the identity provider's file, so the handler will not
    * guess it: with no `accountOf`, a purchase answers 401.
+   *
+   * It may return an `Effect`, so a session resolver that already answers in
+   * Effect (a cookie, a database, `SessionResolver`) is the same function the
+   * guards use, not a synchronous copy.
    */
-  readonly accountOf?: (request: HttpServerRequest.HttpServerRequest) => string | null;
+  readonly accountOf?: (
+    request: HttpServerRequest.HttpServerRequest,
+  ) => string | null | Effect.Effect<string | null>;
   /** Which Api surfaces to mount. Defaults to `"both"`. */
   readonly surfaces?: HandlerSurfaces;
   /** Where the built-in surfaces answer. */
@@ -169,13 +196,36 @@ const matchesMount = (path: string, base: string): boolean => {
 };
 
 /**
+ * The provider a handler's money paths use. The world's router is the source of
+ * truth: an omitted option takes its fallback, a name resolves through it, and a
+ * value is the caller's explicit override. `null` is no provider, which is a
+ * world that mounts no money paths.
+ */
+const providerForHandler = (
+  requested: HandlerOptions["provider"],
+  router: ProviderSet | null,
+): MoneyProvider | null => {
+  if (requested === undefined) return router?.fallback ?? null;
+
+  if (typeof requested === "string") return router?.byName.get(requested) ?? null;
+
+  if (isProvider(requested)) return router?.byName.get(requested.providerName) ?? null;
+
+  return requested;
+};
+
+/**
  * The built-in paths every paykit deployment serves, as one request handler.
  *
  * The handler builds no world: it requires `BillingApi` and `BillingAdminApi`
  * and never constructs them, so the process that provides the world is the one
- * that answers, and a route cannot serve a second copy of the model. A host
- * whose bindings exist only inside a request — a D1 binding, on Cloudflare —
- * keeps its `Effect.provide` at the call site.
+ * that answers, and a route cannot serve a second copy of the model. It also
+ * takes the delivery decoder from the world's `PaymentsRouter` instead of a
+ * second copy of the provider: omitting `provider` takes the router's fallback,
+ * and a name selects one. A purchase is always the world's `Subscribe`, which
+ * resolves the account's provider from its refs. A host whose bindings exist
+ * only inside a request — a D1 binding, on Cloudflare — keeps its
+ * `Effect.provide` at the call site.
  *
  * A refusal answers `Paykit.httpStatus`, so the examples cannot disagree
  * about what a `PlanNotInCatalog` or a spent `RefundExceedsCharged` returns. A
@@ -191,14 +241,15 @@ const matchesMount = (path: string, base: string): boolean => {
  * ### A Worker's paths
  * **Example:** The tenant Api, the console, checkout and webhooks
  * ```typescript
- * const BillingLive = Paykit.world({ catalog, providers: [Provider], guards });
+ * const BillingLive = Paykit.world({ catalog, money: [Provider], guards });
  *
  * export default class BillingWorker extends Cloudflare.Worker<BillingWorker>()(
  *   "BillingWorker",
  *   { main: import.meta.url },
  *   Effect.gen(function* () {
+ *     // The world holds the provider; naming one here is only for a process
+ *     // that mounts a delivery path per provider.
  *     const handler = yield* Paykit.handler({
- *       provider: Provider,
  *       accountOf: (request) => Paykit.accountFromHeaders(request.headers),
  *     });
  *
@@ -215,8 +266,37 @@ export const handler = (options: HandlerOptions = {}) =>
     const tenant = surfaces === "tenant" || surfaces === "both" ? yield* BillingApi : null;
     const commands = tenant === null ? null : yield* BillingCommandsServer;
     const admin = surfaces === "admin" || surfaces === "both" ? yield* BillingAdminApi : null;
-    const money = options.provider === undefined ? null : yield* moneyRoutes(options.provider);
+
+    const router = Option.getOrNull(yield* Effect.serviceOption(PaymentsRouter));
+    const chosen = providerForHandler(options.provider, router);
+
+    // A name the world does not run is a deployment mistake, not a request a
+    // handler can answer: mounting no money paths would hide a Worker that
+    // sells nothing.
+    if (typeof options.provider === "string" && chosen === null) {
+      return yield* Effect.die(
+        new Error(`Paykit.handler: the world has no provider named "${options.provider}"`),
+      );
+    }
+
+    // An explicit provider is the caller's promise that the tenant bindings are
+    // there, as before. An implicit one mounts only when the world can sell and
+    // deliver, so a world that serves one binding surface does not start
+    // requiring the other's services.
+    const implicit =
+      options.provider === undefined &&
+      (Option.isNone(yield* Effect.serviceOption(Subscribe)) ||
+        Option.isNone(yield* Effect.serviceOption(Webhook)));
+
+    const money = chosen === null || implicit ? null : yield* moneyRoutes(chosen);
     const accountOf = options.accountOf ?? (() => null);
+
+    const accountOfEffect = (request: HttpServerRequest.HttpServerRequest) => {
+      const account = accountOf(request);
+
+      return Effect.isEffect(account) ? account : Effect.succeed(account);
+    };
+
     const attach = Option.getOrNull(yield* Effect.serviceOption(Attach));
     const update = Option.getOrNull(yield* Effect.serviceOption(Update));
     const previewAttach = Option.getOrNull(yield* Effect.serviceOption(PreviewAttach));
@@ -254,7 +334,7 @@ export const handler = (options: HandlerOptions = {}) =>
       if (admin !== null && matchesMount(path, mount.admin)) return yield* admin.fetch;
 
       if (attach !== null && path === `${mount.plans}/attach`) {
-        const account = accountOf(request);
+        const account = yield* accountOfEffect(request);
 
         if (account === null) return text("an account is required", 401);
 
@@ -273,7 +353,7 @@ export const handler = (options: HandlerOptions = {}) =>
       }
 
       if (update !== null && path === `${mount.plans}/update`) {
-        const account = accountOf(request);
+        const account = yield* accountOfEffect(request);
 
         if (account === null) return text("an account is required", 401);
 
@@ -292,7 +372,7 @@ export const handler = (options: HandlerOptions = {}) =>
       }
 
       if (previewAttach !== null && path === `${mount.plans}/preview-attach`) {
-        const account = accountOf(request);
+        const account = yield* accountOfEffect(request);
 
         if (account === null) return text("an account is required", 401);
 
@@ -311,7 +391,7 @@ export const handler = (options: HandlerOptions = {}) =>
       }
 
       if (previewUpdate !== null && path === `${mount.plans}/preview-update`) {
-        const account = accountOf(request);
+        const account = yield* accountOfEffect(request);
 
         if (account === null) return text("an account is required", 401);
 
@@ -330,7 +410,7 @@ export const handler = (options: HandlerOptions = {}) =>
       }
 
       if (money !== null && path === mount.checkout) {
-        const account = accountOf(request);
+        const account = yield* accountOfEffect(request);
 
         if (account === null) return text("an account is required", 401);
 

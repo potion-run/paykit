@@ -1,4 +1,5 @@
 import { Paykit } from "@potion.run/paykit";
+import { Polar } from "@potion.run/paykit-polar";
 
 /**
  * The catalog the deploy, the Worker and the test share. It is plain data and
@@ -38,3 +39,9 @@ export const polarTiers = {
     usage: { messages: messagePrice },
   },
 };
+
+/**
+ * The provider declaration: the deploy validates this tag and the Worker backs
+ * it with `Polar.layer`. The product ids live in the environment, never here.
+ */
+export class Billing extends Paykit.Provider<Billing>()("polar", Polar.declaration(polarTiers)) {}

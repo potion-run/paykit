@@ -1,4 +1,5 @@
 import { Paykit } from "@potion.run/paykit";
+import { Stripe } from "@potion.run/paykit-stripe";
 
 /**
  * The catalog the deploy, the Worker and the test share. It is plain data and
@@ -38,3 +39,13 @@ export const stripeTiers = {
     usage: { messages: messagePrice },
   },
 };
+
+/**
+ * The provider declaration: the deploy validates this tag and the Worker backs
+ * it with `Stripe.layer`. The vendor handles live in the environment, never
+ * here.
+ */
+export class Billing extends Paykit.Provider<Billing>()(
+  "stripe",
+  Stripe.declaration(stripeTiers),
+) {}

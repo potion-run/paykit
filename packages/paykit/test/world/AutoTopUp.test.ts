@@ -52,7 +52,7 @@ const crossing = (options: { readonly install: boolean }) =>
 
     const worldLayer = world({
       catalog: testCatalog,
-      providers: [memory],
+      money: [memory],
       guards: InsecureDevGuards,
       ...(options.install ? { autoTopUp: { pack: pack.id } } : {}),
     });

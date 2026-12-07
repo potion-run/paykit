@@ -55,6 +55,21 @@ derived once. `PaymentsManual`, `PaymentsStripe` and `PaymentsPolar` are now the
 nothing else, and a third provider is one declaration rather than a copy of four. `BillingVendor`
 names what a `*Billing` returns, so `StripeBilling` and `PolarBilling` implement one contract.
 
+A provider is also a `Provider` tag. The declaration carries the name, kind, capabilities and price
+map the deploy validates; a layer (`manualLayer()`, `memoryLayer()`, `Stripe.layer`,
+`Polar.layer`) backs it with the runtime value. `BillingStack` and `world` take the tag, and
+`Layer.provide` is the swap. The `MoneyProvider` value stays the lower-level form a test or a
+conformance suite uses, and `defineMoneyProvider` remains the builder for it.
+
+The composition root is one object. `BillingStackProps` and `PaykitWorldOptions` name the money
+plane as `money`, and both accept the same `database` layer: `BillingStack` migrates through it and
+`world` hosts on it, so a D1 declaration is a deploy and a Worker without `Effect.provide` in
+between. `Database/Executor` layers an executor a test already opened, which is what replaces the
+`billingOn*` assembly. A vendor `*Billing` returns `bindings` (the flat environment with the sold
+handles) and the package exports `Stripe.live` / `Polar.live` (plus `value` for a test), so the
+Worker's environment is the deploy's record and no price map is repeated. `handler.accountOf` may
+return an Effect, so the session resolver the guards use is the checkout's resolver too.
+
 The other half landed with it: `PaymentsStripe.ts` and `PaymentsPolar.ts` moved into
 `paykit-stripe` and `paykit-polar`, so `@potion.run/paykit` names no vendor. The blocker was the
 conformance suite — it ran every implementation from one test file, and a test cannot import across

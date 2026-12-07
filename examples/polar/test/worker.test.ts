@@ -1,6 +1,6 @@
 import { expect, it } from "@alchemy.run/test";
+import type { PolarEnv } from "@potion.run/paykit-polar";
 import * as Effect from "effect/Effect";
-import type { PolarEnv } from "../src/Billing.ts";
 import Worker from "../src/PolarWorker.ts";
 
 /**
@@ -9,9 +9,11 @@ import Worker from "../src/PolarWorker.ts";
  */
 const env: PolarEnv = {
   POLAR_API_KEY: "polar_sandbox_test",
+  POLAR_SERVER: "sandbox",
+  POLAR_ORIGIN: "https://app.example.com",
   POLAR_WEBHOOK_SECRET: "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
   POLAR_PRODUCT_PRO: "prod_test",
-  POLAR_MESSAGES_METER: "meter_test",
+  POLAR_METER_MESSAGES: "meter_test",
 };
 
 const ask = (path: string, init?: RequestInit) =>

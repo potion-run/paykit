@@ -88,7 +88,7 @@ describe("the provider set a world builds", () => {
           world({
             catalog: testCatalog,
             guards: InsecureDevGuards,
-            providers: [first.provider, second.provider],
+            money: [first.provider, second.provider],
           }),
         ),
       );
@@ -116,7 +116,7 @@ describe("the provider set a world builds", () => {
           world({
             catalog: testCatalog,
             guards: InsecureDevGuards,
-            providers: [only.provider],
+            money: [only.provider],
           }),
         ),
       );
@@ -146,7 +146,7 @@ describe("the provider set a world builds", () => {
           world({
             catalog: testCatalog,
             guards: InsecureDevGuards,
-            providers: [only.provider],
+            money: [only.provider],
           }),
         ),
       );
@@ -177,7 +177,7 @@ describe("the provider set a world builds", () => {
           world({
             catalog: priced,
             guards: InsecureDevGuards,
-            providers: [first.provider, second.provider],
+            money: [first.provider, second.provider],
           }),
         ),
       );

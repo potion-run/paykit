@@ -1,5 +1,6 @@
 import { Paykit } from "@potion.run/paykit";
-import { billing } from "./billing.config.ts";
+import * as Layer from "effect/Layer";
+import { billing, ProviderLive } from "./billing.config.ts";
 
 /** The catalog the deploy declares, for a test or a page that reads it. */
 export const Catalog = billing.catalog;
@@ -11,4 +12,4 @@ export const Catalog = billing.catalog;
 export const BillingTestLive = Paykit.world({
   ...billing,
   guards: Paykit.InsecureDevGuards,
-});
+}).pipe(Layer.provide(ProviderLive));

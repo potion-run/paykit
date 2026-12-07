@@ -1,8 +1,13 @@
 import {
+  normalizeTierPrice,
   PaymentDeclined,
   type MoneyProvider,
+  type PaymentCapability,
   type PlanKind,
   type Price,
+  type ProviderClass,
+  type ProviderOptions,
+  type TierPrice,
   type UnitPrice,
   type UsageLine,
   unitPriceKey,
@@ -315,36 +320,7 @@ export const polarBindings = (
   };
 };
 
-/**
- * Polar as a merchant of record, ready for `Paykit.BillingStack`.
- *
- * One call, no bindings to wire: `Polar()` returns the `Provider` the catalog
- * needs, with the tier → product mapping and the price the catalog states, so
- * `BillingStack` can refuse a mapping that disagrees at deploy time.
- *
- * It owns tax, receipts and payments; paykit keeps the entitlement. Polar's
- * benefits are written as a consequence of a tier change and never read back —
- * `check()` answers from paykit's own read model.
- *
- * Polar is the one vendor with no Alchemy package, which is why paykit publishes
- * this one. It is paykit-shaped on purpose: a general provider would need its
- * own users and release train to justify the same maintenance.
- *
- * ### Selling a product with Polar
- * **Example:** A merchant of record behind the catalog
- * ```typescript
- * const polar = Polar({
- *   accessToken: yield* Config.string("POLAR_API_KEY"),
- *   origin: "https://app.example.com",
- *   tiers: { pro: { price: proPrice, productId: "prod_123" } },
- * });
- *
- * yield* Paykit.BillingStack("Billing", { providers: [polar], catalog });
- * ```
- *
- * @primitive
- */
-export const Polar = (props: PolarProps): MoneyProvider<"merchant_of_record"> => {
+const polarProvider = (props: PolarProps): MoneyProvider<"merchant_of_record"> => {
   const client =
     props.client ??
     distilledPolarClient({
@@ -374,10 +350,199 @@ export const Polar = (props: PolarProps): MoneyProvider<"merchant_of_record"> =>
   });
 };
 
+/** The capabilities a Polar deployment can declare. */
+export const POLAR_CAPABILITIES: ReadonlyArray<PaymentCapability> = [
+  "checkout",
+  "invoice",
+  "refund",
+  "portal",
+  "setup",
+  "usage",
+  "quantity",
+];
+
+/** Back a provider declaration with Polar. */
+export const polarLayer = <Self>(
+  tag: ProviderClass<Self, string>,
+  props: PolarProps,
+): Layer.Layer<Self> => tag.layerValue(() => polarProvider(props));
+
+/** The environment keys the deploy writes and the Worker reads. */
+const envPart = (value: string): string => value.toUpperCase().replace(/[^A-Z0-9]/g, "_");
+
+export const polarEnvKey = {
+  apiKey: "POLAR_API_KEY",
+  server: "POLAR_SERVER",
+  origin: "POLAR_ORIGIN",
+  webhookSecret: "POLAR_WEBHOOK_SECRET",
+  product: (tier: string) => `POLAR_PRODUCT_${envPart(tier)}`,
+  meter: (feature: string) => `POLAR_METER_${envPart(feature)}`,
+} as const;
+
+/** The runtime environment: the keys `polarBindings` writes, as strings. */
+export type PolarEnv = Readonly<Record<string, string>>;
+
+/** The deploy's bindings: the same keys, with Outputs the deploy resolves. */
+export type PolarEnvBindings = Readonly<
+  Record<
+    string,
+    | Output.Output<string, never>
+    | Output.Output<Redacted.Redacted<string>, never>
+    | Redacted.Redacted<string>
+    | string
+  >
+>;
+
+type PolarBindingValue =
+  | Output.Output<string, never>
+  | Output.Output<Redacted.Redacted<string>, never>
+  | Redacted.Redacted<string>
+  | string;
+
+/** The flat env a deploy installs for the Worker, derived from the sold products. */
+export const polarEnvBindings = (
+  props: Pick<PolarProps, "server" | "origin">,
+  sold: {
+    readonly products: Readonly<Record<string, Output.Output<string>>>;
+    readonly meters: Readonly<Record<string, string>>;
+  },
+  webhookSecret: Output.Output<Redacted.Redacted<string>, never>,
+  accessToken: Redacted.Redacted<string>,
+) => {
+  const bindings = new Map<string, PolarBindingValue>([
+    [polarEnvKey.apiKey, accessToken],
+    [polarEnvKey.server, props.server ?? "production"],
+    [polarEnvKey.origin, props.origin],
+    [polarEnvKey.webhookSecret, webhookSecret],
+  ]);
+
+  for (const [tier, product] of Object.entries(sold.products)) {
+    // SAFETY: a sold product is an Output from a resource with no error channel.
+    bindings.set(polarEnvKey.product(tier), product as Output.Output<string, never>);
+  }
+
+  for (const [feature, meter] of Object.entries(sold.meters)) {
+    bindings.set(polarEnvKey.meter(feature), meter);
+  }
+
+  return Object.fromEntries(bindings);
+};
+
+/** The runtime tier map the declaration states, filled with the deploy's products. */
+const polarRuntimeTiers = (
+  tiers: Readonly<Record<string, TierPrice>> | undefined,
+  env: PolarEnv,
+): Readonly<Record<string, PolarTier>> =>
+  Object.fromEntries(
+    Object.entries(tiers ?? {}).map(([tier, value]) => {
+      const mapped = normalizeTierPrice(value);
+
+      return [
+        tier,
+        {
+          price: mapped.price,
+          productId: env[polarEnvKey.product(tier)] ?? "",
+          ...(mapped.kind === "one_off" || Object.keys(mapped.usage).length === 0
+            ? {}
+            : { usage: mapped.usage }),
+          ...(mapped.kind === "one_off" || Object.keys(mapped.seats).length === 0
+            ? {}
+            : { seats: mapped.seats }),
+        } satisfies PolarTier,
+      ];
+    }),
+  );
+
+/** The meters the declaration's usage features name, filled from the environment. */
+const polarRuntimeMeters = (
+  tiers: Readonly<Record<string, TierPrice>> | undefined,
+  env: PolarEnv,
+): Readonly<Record<string, string>> => {
+  const features = new Set(
+    Object.values(tiers ?? {}).flatMap((value) => Object.keys(normalizeTierPrice(value).usage)),
+  );
+
+  return Object.fromEntries(
+    [...features].map((feature) => [feature, env[polarEnvKey.meter(feature)] ?? ""]),
+  );
+};
+
+/**
+ * The runtime value behind a declaration, from the Worker's environment. A test
+ * can hand this to `moneyRoutes`; a Worker provides `Polar.live`.
+ */
+export const polarValue = <Self>(
+  tag: ProviderClass<Self, string>,
+  env: PolarEnv,
+  client?: PolarClient,
+): MoneyProvider<"merchant_of_record"> =>
+  polarProvider({
+    accessToken: env[polarEnvKey.apiKey] ?? "",
+    server: env[polarEnvKey.server] === "production" ? "production" : "sandbox",
+    origin: env[polarEnvKey.origin] ?? "http://localhost",
+    tiers: polarRuntimeTiers(tag.tiers, env),
+    meters: polarRuntimeMeters(tag.tiers, env),
+    ...(env[polarEnvKey.webhookSecret] === undefined
+      ? {}
+      : { webhookSecret: Redacted.make(env[polarEnvKey.webhookSecret]) }),
+    ...(client === undefined ? {} : { client }),
+  });
+
+/** The layer behind a declaration, from the Worker's environment. */
+export const polarLive = <Self>(
+  tag: ProviderClass<Self, string>,
+  env: PolarEnv,
+  client?: PolarClient,
+): Layer.Layer<Self> => tag.layerValue(() => polarValue(tag, env, client));
+
+/** The declaration a Polar tag starts from: kind, capabilities, webhook, tiers. */
+export const polarDeclaration = (tiers: Readonly<Record<string, TierPrice>>): ProviderOptions => ({
+  kind: "merchant_of_record",
+  capabilities: POLAR_CAPABILITIES,
+  tiers,
+  webhook: true,
+});
+
+/**
+ * Polar as a merchant of record, ready for `Paykit.BillingStack`.
+ *
+ * One call, no bindings to wire: `Polar()` returns the `Provider` the catalog
+ * needs, with the tier → product mapping and the price the catalog states, so
+ * `BillingStack` can refuse a mapping that disagrees at deploy time.
+ *
+ * It owns tax, receipts and payments; paykit keeps the entitlement. Polar's
+ * benefits are written as a consequence of a tier change and never read back —
+ * `check()` answers from paykit's own read model.
+ *
+ * Polar is the one vendor with no Alchemy package, which is why paykit publishes
+ * this one. It is paykit-shaped on purpose: a general provider would need its
+ * own users and release train to justify the same maintenance.
+ *
+ * A deployment declares a `Provider` tag and backs it with `Polar.live`; the
+ * value form below is the lower-level provider a test or conformance suite uses.
+ *
+ * **Example:** A merchant of record behind the catalog
+ * ```typescript
+ * const polar = Polar({
+ *   accessToken: yield* Config.string("POLAR_API_KEY"),
+ *   origin: "https://app.example.com",
+ *   tiers: { pro: { price: proPrice, productId: "prod_123" } },
+ * });
+ *
+ * yield* Paykit.BillingStack("Billing", { money: [polar], catalog });
+ * ```
+ *
+ * @primitive
+ */
+export const Polar = Object.assign(polarProvider, {
+  layer: polarLayer,
+  value: polarValue,
+  live: polarLive,
+  envKey: polarEnvKey,
+  capabilities: POLAR_CAPABILITIES,
+  declaration: polarDeclaration,
+});
+
 /** The price a tier is sold at, or `null` when Polar has no mapping for it. */
 export const polarPriceOf = (props: Pick<PolarProps, "tiers">, tier: string): Price | null =>
   props.tiers?.[tier]?.price ?? null;
-
-/** A layer that provides nothing; kept so `Polar` composes with `Layer.mergeAll`. */
-// SAFETY: a thrown value is untyped; an empty layer satisfies any service requirement, and the error formatter reads the one field it reports.
-export const polarLayer = Layer.empty as Layer.Layer<never>;

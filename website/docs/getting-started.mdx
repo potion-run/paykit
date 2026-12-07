@@ -59,11 +59,12 @@ Worker and the tests all read it:
 import { Paykit, type BillingStackProps } from "@potion.run/paykit";
 import { catalog } from "./catalog.ts";
 
-export const Provider = Paykit.Manual();
+export const Provider = Paykit.ManualProvider;
+export const ProviderLive = Paykit.manualLayer();
 
 export const billing = {
   catalog,
-  providers: [Provider],
+  money: [Provider],
   store: Paykit.MemoryStore(),
 } satisfies BillingStackProps;
 ```
@@ -116,10 +117,17 @@ to warn you:
 
 ```ts title="src/billing.ts"
 import { InsecureDevGuards, Paykit } from "@potion.run/paykit";
-import { billing } from "./billing.config.ts";
+import * as Layer from "effect/Layer";
+import { billing, ProviderLive } from "./billing.config.ts";
 
-export const Billing = Paykit.world({ ...billing, guards: InsecureDevGuards });
+export const Billing = Paykit.world({ ...billing, guards: InsecureDevGuards }).pipe(
+  Layer.provide(ProviderLive),
+);
 ```
+
+`ManualProvider` is the declaration the deploy validates; `ProviderLive` is the
+runtime the world is provided. Swapping the layer for `Stripe.layer(...)` or
+`Polar.layer(...)` is the whole change a real vendor needs.
 
 `Paykit.handler` mounts the tenant API, the operator API, the checkout path and
 the webhook path. The Worker returns the handler's own fetch:
@@ -128,15 +136,14 @@ the webhook path. The Worker returns the handler's own fetch:
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { Paykit } from "@potion.run/paykit";
 import * as Effect from "effect/Effect";
-import { billing, Provider } from "./billing.config.ts";
 import { Billing } from "./billing.ts";
 
 export default class Api extends Cloudflare.Worker<Api>()(
   "Api",
   { main: import.meta.url },
   Effect.gen(function* () {
+    // The world holds the provider, so the handler resolves it from there.
     const handler = yield* Paykit.handler({
-      provider: Provider,
       accountOf: (request) => Paykit.accountFromHeaders(request.headers),
       surfaces: "tenant",
     });

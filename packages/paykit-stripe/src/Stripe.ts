@@ -1,14 +1,22 @@
 import {
+  asPricing,
+  normalizeTierPrice,
   PaymentDeclined,
   type MoneyProvider,
+  type PaymentCapability,
   type PlanKind,
   type Price,
+  type PricedTier,
+  type ProviderClass,
+  type ProviderOptions,
+  type TierPrice,
   type UsageLine,
   unitPriceKey,
 } from "@potion.run/paykit";
 import * as Output from "alchemy/Output";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import {
   PaymentsStripe,
@@ -16,6 +24,7 @@ import {
   type StripeTier,
   type StripeUsagePrice,
 } from "./Payments.ts";
+import type { SoldPrices } from "./Prices.ts";
 import { distilledStripeClient } from "./StripeClient.ts";
 import { stripeWebhook } from "./Webhooks.ts";
 
@@ -368,31 +377,7 @@ export const stripeClientBindings = (client: StripeClient, where: StripeOrigin) 
   return { bindings };
 };
 
-/**
- * Stripe as a processor, ready for `Paykit.BillingStack`.
- *
- * One call, no bindings to wire: `Stripe()` returns the `Provider` the catalog
- * needs, with the tier → price mapping and the price the catalog states, so
- * `BillingStack` can refuse a mapping that disagrees at deploy time.
- *
- * It moves money; paykit keeps the entitlement, and `check()` answers from
- * paykit's own read model rather than from anything read back out of Stripe.
- *
- * ### Selling a tier with Stripe
- * **Example:** A processor behind the catalog
- * ```typescript
- * const stripe = Stripe({
- *   secretKey: yield* Config.redacted("STRIPE_SECRET_KEY"),
- *   origin: "https://app.example.com",
- *   tiers: { pro: { price: proPrice, priceId: "price_123" } },
- * });
- *
- * yield* Paykit.BillingStack("Billing", { providers: [stripe], catalog });
- * ```
- *
- * @primitive
- */
-export const Stripe = (props: StripeProps): MoneyProvider<"processor"> => {
+const stripeProvider = (props: StripeProps): MoneyProvider<"processor"> => {
   const client =
     props.client ??
     distilledStripeClient({
@@ -420,6 +405,240 @@ export const Stripe = (props: StripeProps): MoneyProvider<"processor"> => {
     ...(webhook === undefined ? {} : { webhook }),
   });
 };
+
+/** The environment keys the deploy writes and the Worker reads. */
+const envPart = (value: string): string => value.toUpperCase().replace(/[^A-Z0-9]/g, "_");
+
+export const stripeEnvKey = {
+  secret: "STRIPE_SECRET_KEY",
+  origin: "STRIPE_ORIGIN",
+  webhookSecret: "STRIPE_WEBHOOK_SECRET",
+  price: (tier: string) => `STRIPE_PRICE_${envPart(tier)}`,
+  usage: (tier: string, feature: string) => `STRIPE_USAGE_${envPart(tier)}_${envPart(feature)}`,
+  seat: (tier: string, feature: string) => `STRIPE_SEAT_${envPart(tier)}_${envPart(feature)}`,
+  meter: (feature: string) => `STRIPE_METER_${envPart(feature)}`,
+} as const;
+
+/** The runtime environment: the keys `stripeBindings` writes, as strings. */
+export type StripeEnv = Readonly<Record<string, string>>;
+
+/** The deploy's bindings: the same keys, with Outputs the deploy resolves. */
+export type StripeEnvBindings = Readonly<
+  Record<
+    string,
+    | Output.Output<string, never>
+    | Output.Output<Redacted.Redacted<string>, never>
+    | Redacted.Redacted<string>
+    | string
+  >
+>;
+
+type StripeBindingValue =
+  | Output.Output<string, never>
+  | Output.Output<Redacted.Redacted<string>, never>
+  | Redacted.Redacted<string>
+  | string;
+
+/** The flat env a deploy installs for the Worker, derived from the sold handles. */
+export const stripeBindings = (
+  props: Pick<StripeProps, "secretKey" | "origin">,
+  sold: SoldPrices,
+  webhookSecret: Output.Output<Redacted.Redacted<string>, never> | Redacted.Redacted<string>,
+) => {
+  const bindings = new Map<string, StripeBindingValue>([
+    [stripeEnvKey.secret, props.secretKey],
+    [stripeEnvKey.origin, props.origin],
+    [stripeEnvKey.webhookSecret, webhookSecret],
+  ]);
+
+  for (const [tier, key] of Object.entries(sold.prices)) {
+    bindings.set(stripeEnvKey.price(tier), key);
+  }
+
+  for (const [tier, byFeature] of Object.entries(sold.usage)) {
+    for (const [feature, key] of Object.entries(byFeature)) {
+      bindings.set(stripeEnvKey.usage(tier, feature), key);
+    }
+  }
+
+  for (const [tier, byFeature] of Object.entries(sold.seats)) {
+    for (const [feature, key] of Object.entries(byFeature)) {
+      bindings.set(stripeEnvKey.seat(tier, feature), key);
+    }
+  }
+
+  for (const [feature, meter] of Object.entries(sold.meters)) {
+    bindings.set(stripeEnvKey.meter(feature), meter);
+  }
+
+  return Object.fromEntries(bindings);
+};
+
+/** The runtime tier map the declaration states, filled with the deploy's handles. */
+const stripeRuntimeTiers = (
+  tiers: Readonly<Record<string, TierPrice>> | undefined,
+  env: StripeEnv,
+): Readonly<Record<string, StripeTier>> =>
+  Object.fromEntries(
+    Object.entries(tiers ?? {}).map(([tier, value]) => {
+      const mapped = normalizeTierPrice(value);
+      const priceKey = env[stripeEnvKey.price(tier)];
+
+      const usage = Object.fromEntries(
+        Object.entries(mapped.usage).map(([feature, pricing]) => {
+          const lookupKey = env[stripeEnvKey.usage(tier, feature)];
+
+          return [
+            feature,
+            {
+              pricing: asPricing(pricing),
+              ...(lookupKey === undefined ? {} : { lookupKey }),
+            },
+          ];
+        }),
+      );
+
+      const seats = Object.fromEntries(
+        Object.entries(mapped.seats).map(([feature, unitPrice]) => {
+          const lookupKey = env[stripeEnvKey.seat(tier, feature)];
+
+          return [feature, { unitPrice, ...(lookupKey === undefined ? {} : { lookupKey }) }];
+        }),
+      );
+
+      return [
+        tier,
+        {
+          price: mapped.price,
+          ...(priceKey === undefined ? {} : { lookupKey: priceKey }),
+          ...(Object.keys(usage).length === 0 ? {} : { usage }),
+          ...(Object.keys(seats).length === 0 ? {} : { seats }),
+        } satisfies StripeTier,
+      ];
+    }),
+  );
+
+/** The meters the declaration's usage features name, filled from the environment. */
+const stripeRuntimeMeters = (
+  tiers: Readonly<Record<string, TierPrice>> | undefined,
+  env: StripeEnv,
+): Readonly<Record<string, string>> => {
+  const features = new Set(
+    Object.values(tiers ?? {}).flatMap((value) => Object.keys(normalizeTierPrice(value).usage)),
+  );
+
+  return Object.fromEntries(
+    [...features].map((feature) => [feature, env[stripeEnvKey.meter(feature)] ?? ""]),
+  );
+};
+
+/**
+ * The runtime value behind a declaration, from the Worker's environment. A test
+ * can hand this to `moneyRoutes`; a Worker provides `Stripe.live`.
+ */
+export const stripeValue = <Self>(
+  tag: ProviderClass<Self, string>,
+  env: StripeEnv,
+  client?: StripeClient,
+): MoneyProvider<"processor"> =>
+  stripeProvider({
+    secretKey: Redacted.make(env[stripeEnvKey.secret] ?? ""),
+    origin: env[stripeEnvKey.origin] ?? "http://localhost",
+    tiers: stripeRuntimeTiers(tag.tiers, env),
+    meters: stripeRuntimeMeters(tag.tiers, env),
+    ...(env[stripeEnvKey.webhookSecret] === undefined
+      ? {}
+      : { webhookSecret: Redacted.make(env[stripeEnvKey.webhookSecret]) }),
+    ...(client === undefined ? {} : { client }),
+  });
+
+/** The layer behind a declaration, from the Worker's environment. */
+export const stripeLive = <Self>(
+  tag: ProviderClass<Self, string>,
+  env: StripeEnv,
+  client?: StripeClient,
+): Layer.Layer<Self> => tag.layerValue(() => stripeValue(tag, env, client));
+
+/** The capabilities a Stripe deployment can declare. */
+export const STRIPE_CAPABILITIES: ReadonlyArray<PaymentCapability> = [
+  "checkout",
+  "invoice",
+  "charge",
+  "refund",
+  "portal",
+  "setup",
+  "usage",
+  "quantity",
+];
+
+/**
+ * Back a provider declaration with Stripe. The tag is the deploy's declaration;
+ * this layer is the runtime the world is provided.
+ */
+export const stripeLayer = <Self>(
+  tag: ProviderClass<Self, string>,
+  props: StripeProps,
+): Layer.Layer<Self> => tag.layerValue(() => stripeProvider(props));
+
+export const stripeDeclaration = (
+  tiers: Readonly<Record<string, PricedTier>>,
+): ProviderOptions => ({
+  kind: "processor",
+  capabilities: STRIPE_CAPABILITIES,
+  tiers,
+  webhook: true,
+});
+
+/**
+ * Stripe as a processor, ready for `Paykit.BillingStack`.
+ *
+ * One call, no bindings to wire: `Stripe()` returns the `Provider` the catalog
+ * needs, with the tier → price mapping and the price the catalog states, so
+ * `BillingStack` can refuse a mapping that disagrees at deploy time.
+ *
+ * It moves money; paykit keeps the entitlement, and `check()` answers from
+ * paykit's own read model rather than from anything read back out of Stripe.
+ *
+ * A deployment declares a `Provider` tag and backs it with `Stripe.layer`; the
+ * value form above is the lower-level provider a test or conformance suite uses.
+ *
+ * ```typescript
+ * export class Billing extends Paykit.Provider<Billing>()("stripe", {
+ *   kind: "processor",
+ *   capabilities: STRIPE_CAPABILITIES,
+ *   tiers: stripeTiers,
+ *   webhook: true,
+ * }) {}
+ *
+ * const World = Paykit.world({ ...billing, money: [Billing] }).pipe(
+ *   Layer.provide(Stripe.layer(Billing, stripeProps)),
+ * );
+ * ```
+ *
+ * ### Selling a tier with Stripe
+ * **Example:** A processor behind the catalog
+ * ```typescript
+ * const stripe = Stripe({
+ *   secretKey: yield* Config.redacted("STRIPE_SECRET_KEY"),
+ *   origin: "https://app.example.com",
+ *   tiers: { pro: { price: proPrice, priceId: "price_123" } },
+ * });
+ *
+ * yield* Paykit.BillingStack("Billing", { money: [stripe], catalog });
+ * ```
+ *
+ * @primitive
+ */
+
+/** The declaration a Stripe tag starts from: kind, capabilities, webhook, tiers. */
+export const Stripe = Object.assign(stripeProvider, {
+  layer: stripeLayer,
+  value: stripeValue,
+  live: stripeLive,
+  envKey: stripeEnvKey,
+  capabilities: STRIPE_CAPABILITIES,
+  declaration: stripeDeclaration,
+});
 
 /** The price a tier is sold at, or `null` when Stripe has no mapping for it. */
 export const stripePriceOf = (props: Pick<StripeProps, "tiers">, tier: string): Price | null =>

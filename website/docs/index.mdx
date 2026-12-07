@@ -51,7 +51,7 @@ import { catalog } from "./src/catalog.ts";
 
 const billing = {
   catalog,
-  providers: [Paykit.Manual()],
+  money: [Paykit.Manual()],
   store: Paykit.MemoryStore(),
 };
 

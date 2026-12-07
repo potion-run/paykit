@@ -101,7 +101,7 @@ Two files, not the atom client:
   that session instead of a cookie the demo mints. `examples/auth` is the
   `GuardsFrom` version of this seam.
 - `src/billing.config.ts`: swap `MemoryStore` for `Paykit.SqlAggregateStore` over
-  D1, and `Manual()` for `Polar(...)` or `Stripe(...)`.
+  D1, and the `ManualProvider` tag/layer pair for a Stripe or Polar tag and its layer.
 
 The catalog, the model, the atom declarations and every command atom stay as
 they are.

@@ -1,6 +1,16 @@
 // Stripe for paykit: one call that returns a `Payments` provider.
 // This package is paykit-shaped on purpose — see ../../AGENTS.md (Providers are ports).
-export { Stripe, stripeClientBindings, stripePriceOf } from "./Stripe.ts";
+export {
+  STRIPE_CAPABILITIES,
+  Stripe,
+  stripeClientBindings,
+  stripeDeclaration,
+  stripeEnvKey,
+  stripeLayer,
+  stripeLive,
+  stripePriceOf,
+  stripeValue,
+} from "./Stripe.ts";
 
 // The port mapping `Stripe` wraps, for a caller that brings its own bindings.
 export { PaymentsStripe } from "./Payments.ts";
@@ -9,6 +19,8 @@ export type { PaymentsStripeProps, StripeBindings } from "./Payments.ts";
 
 export type {
   StripeClient,
+  StripeEnv,
+  StripeEnvBindings,
   StripeOrigin,
   StripeProps,
   StripeTier,

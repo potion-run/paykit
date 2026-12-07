@@ -1,53 +1,18 @@
-import { InsecureDevGuards, type MoneyProvider, type PaykitWorldOptions } from "@potion.run/paykit";
-import { Stripe, type StripeClient } from "@potion.run/paykit-stripe";
-import * as Redacted from "effect/Redacted";
-import { billingCatalog, messagePrice, proPrice } from "./catalog.ts";
+import { InsecureDevGuards, type MoneyProvider } from "@potion.run/paykit";
+import { Stripe, type StripeClient, type StripeEnv } from "@potion.run/paykit-stripe";
+import type * as Layer from "effect/Layer";
+import { Billing, billingCatalog } from "./catalog.ts";
 
 /**
- * The values the deploy writes into the Worker's environment.
- *
- * Stripe's lookup keys and meter event name are deterministic, but they are
- * still the deploy's outputs: they carry the stage, so the Worker reads them
- * from its environment rather than rebuilding a second convention. The secret
- * key and the webhook secret are secrets.
- */
-export interface StripeEnv {
-  readonly STRIPE_SECRET_KEY: string;
-  /** The signing secret the deploy minted with the endpoint it created. */
-  readonly STRIPE_WEBHOOK_SECRET: string;
-  /** The base price's lookup key, from `StripeBilling("...").sold.prices.pro`. */
-  readonly STRIPE_PRICE_PRO: string;
-  /** The metered price's lookup key, from `sold.usage.pro.messages`. */
-  readonly STRIPE_MESSAGES_PRICE: string;
-  /** The meter's event name, from `sold.meters.messages`. */
-  readonly STRIPE_MESSAGES_METER: string;
-}
-
-/**
- * The runtime provider. Stripe owns the money plane, so the lookup keys are
- * what checkout resolves; the catalog's price travels beside them so the model
- * and the Stripe invoice agree.
+ * The runtime provider from the deploy's bindings. `Stripe.value` reads the
+ * flat keys `StripeBilling` wrote; the tier map comes from the `Billing`
+ * declaration, so a price is not repeated here.
  *
  * `client` is only for a test. A deployment omits it and Stripe builds the
  * distilled client from the secret key.
  */
 export const providerOf = (env: StripeEnv, client?: StripeClient): MoneyProvider<"processor"> =>
-  Stripe({
-    secretKey: Redacted.make(env.STRIPE_SECRET_KEY),
-    origin: "https://app.example.com",
-    tiers: {
-      pro: {
-        price: proPrice,
-        lookupKey: env.STRIPE_PRICE_PRO,
-        usage: {
-          messages: { unitPrice: messagePrice, lookupKey: env.STRIPE_MESSAGES_PRICE },
-        },
-      },
-    },
-    meters: { messages: env.STRIPE_MESSAGES_METER },
-    webhookSecret: Redacted.make(env.STRIPE_WEBHOOK_SECRET),
-    ...(client === undefined ? {} : { client }),
-  });
+  Stripe.value(Billing, env, client);
 
 /**
  * The world the Worker and the test build around one provider. The tenant
@@ -58,11 +23,21 @@ export const providerOf = (env: StripeEnv, client?: StripeClient): MoneyProvider
  * tenant bindings and a caller cannot ask this process for the operator
  * surface it never built.
  */
-export const worldOptions = (
-  provider: MoneyProvider,
-): PaykitWorldOptions<never, never, "tenant"> => ({
+export const worldOptions = (provider: MoneyProvider) => ({
   catalog: billingCatalog,
-  providers: [provider],
+  money: [provider],
   guards: InsecureDevGuards,
-  bindings: "tenant",
+  bindings: "tenant" as const,
 });
+
+/** The deploy's declaration, with the runtime the Worker provides. */
+export const taggedWorldOptions = () => ({
+  catalog: billingCatalog,
+  money: [Billing],
+  guards: InsecureDevGuards,
+  bindings: "tenant" as const,
+});
+
+/** The Stripe runtime behind the `Billing` tag, built per world. */
+export const stripeLive = (env: StripeEnv, client?: StripeClient): Layer.Layer<typeof Billing> =>
+  Stripe.live(Billing, env, client);

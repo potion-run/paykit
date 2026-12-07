@@ -12,15 +12,23 @@ import { CatalogGuardLive } from "./CatalogGuard.ts";
 import { evaluateCheck } from "./Check.ts";
 import { paymentsConformance } from "./Conformance.ts";
 import { Database } from "./Database/Database.ts";
+import { Executor } from "./Database/Executor.ts";
 import { registerMigrations } from "./Database/Migrate.ts";
 import { doctor } from "./Doctor.ts";
 import { feature } from "./Feature.ts";
 import { handler, moneyRoutes } from "./Handler.ts";
 import { httpStatus } from "./HttpStatus.ts";
 import { PaykitHandlers, PaykitModel } from "./Paykit.model.ts";
-import { defineMoneyProvider, paymentsRouter, providerSet, resolveProvider } from "./Payments.ts";
-import { PaymentsManual } from "./PaymentsManual.ts";
-import { PaymentsMemory } from "./PaymentsMemory.ts";
+import {
+  Provider,
+  defineMoneyProvider,
+  isProvider,
+  paymentsRouter,
+  providerSet,
+  resolveProvider,
+} from "./Payments.ts";
+import { ManualProvider, PaymentsManual, manualLayer } from "./PaymentsManual.ts";
+import { MemoryProvider, PaymentsMemory, memoryLayer } from "./PaymentsMemory.ts";
 import { plan } from "./Plan.ts";
 import { planItem, prorationOf, resetOf, rolloverOf } from "./PlanItem.ts";
 import { providers } from "./Providers.ts";
@@ -75,7 +83,7 @@ import { world } from "./World.ts";
  *
  * const billing = yield* Paykit.BillingStack("Billing", {
  *   store: Paykit.MemoryStore(),
- *   providers: [Paykit.Manual()],
+ *   money: [Paykit.ManualProvider],
  *   catalog: { features: [messages], tiers: [free, pro] },
  * });
  *
@@ -120,6 +128,7 @@ export const Paykit = {
   mysqlExecutor,
   toPostgresPlaceholders,
   Database,
+  Executor,
   registerMigrations,
   // runtime — the tenant surface, one binding per command
   Attach: Billing.Attach,
@@ -215,9 +224,15 @@ export const Paykit = {
   BillingApi,
   BillingAdminApi,
   // providers
+  Provider,
   Memory: PaymentsMemory,
+  MemoryProvider,
+  memoryLayer,
   Manual: PaymentsManual,
+  ManualProvider,
+  manualLayer,
   defineMoneyProvider,
+  isProvider,
   paymentsConformance,
   paymentsRouter,
   providerSet,

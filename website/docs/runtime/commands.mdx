@@ -54,7 +54,6 @@ change never rewrites what an account was sold at.
 
 ```ts title="src/worker.ts"
 const handler = yield* Paykit.handler({
-  provider: Provider,
   accountOf: (request) => Paykit.accountFromHeaders(request.headers),
   surfaces: "tenant",
   mount: { tenant: "/api", checkout: "/pay", webhooks: "/hooks" },
@@ -64,8 +63,10 @@ return { fetch: handler.fetch };
 ```
 
 The handler builds no world. Provide one, as
-[Getting started](/getting-started) does. `surfaces: "tenant"` serves the tenant
-API only, so a process that should not expose operator commands cannot.
+[Getting started](/getting-started) does; the provider the money paths verify is
+the world's, and a `provider` name selects one from its router when the process
+mounts a delivery path per provider. `surfaces: "tenant"` serves the tenant API
+only, so a process that should not expose operator commands cannot.
 
 ## The same commands over HTTP, MCP and a CLI
 

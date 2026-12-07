@@ -1,8 +1,11 @@
 import { Paykit } from "@potion.run/paykit";
+import type { PolarEnv } from "@potion.run/paykit-polar";
 import * as Effect from "effect/Effect";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
-import { providerOf, worldOptions, type PolarEnv } from "./Billing.ts";
+import * as Layer from "effect/Layer";
+import { polarLive, taggedWorldOptions } from "./Billing.ts";
+import { Billing } from "./catalog.ts";
 
 /** The account a request acts for. A deployment reads its own session here. */
 const accountOf = (request: HttpServerRequest.HttpServerRequest): string | null =>
@@ -38,15 +41,14 @@ const home = (provider: string) =>
  * repeats a vendor id and no one sets the secret by hand.
  */
 const handle = (request: Request, env: PolarEnv) => {
-  const provider = providerOf(env);
   const incoming = HttpServerRequest.fromWeb(request);
+  const world = Paykit.world(taggedWorldOptions()).pipe(Layer.provide(polarLive(env)));
 
   return Effect.gen(function* () {
     const handler = yield* Paykit.handler({
-      provider,
       accountOf,
       surfaces: "none",
-      routes: [{ path: "/", handle: () => Effect.succeed(home(provider.name)) }],
+      routes: [{ path: "/", handle: () => Effect.succeed(home(Billing.providerName)) }],
     });
 
     const response = yield* handler.fetch.pipe(
@@ -54,7 +56,7 @@ const handle = (request: Request, env: PolarEnv) => {
     );
 
     return HttpServerResponse.toWeb(response);
-  }).pipe(Effect.provide(Paykit.world(worldOptions(provider))), Effect.orDie);
+  }).pipe(Effect.provide(world), Effect.orDie);
 };
 
 export default {

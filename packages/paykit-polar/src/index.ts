@@ -1,9 +1,27 @@
 // Polar for paykit: one call that returns a `Payments` provider, and the
 // products its tiers are sold as, provisioned from the catalog.
 // This package is paykit-shaped on purpose — see ../../AGENTS.md (Providers are ports).
-export { Polar, polarBindings, polarLayer, polarPriceOf } from "./Polar.ts";
+export {
+  POLAR_CAPABILITIES,
+  Polar,
+  polarBindings,
+  polarDeclaration,
+  polarEnvBindings,
+  polarEnvKey,
+  polarLayer,
+  polarLive,
+  polarPriceOf,
+  polarValue,
+} from "./Polar.ts";
 
-export type { PolarClient, PolarProps, PolarServer, PolarTier } from "./Polar.ts";
+export type {
+  PolarClient,
+  PolarEnv,
+  PolarEnvBindings,
+  PolarProps,
+  PolarServer,
+  PolarTier,
+} from "./Polar.ts";
 
 // The port mapping `Polar` wraps, for a caller that brings its own bindings.
 export { PaymentsPolar, resolvePolarProductId } from "./Payments.ts";

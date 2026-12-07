@@ -1,7 +1,6 @@
 import { describe, expect, it } from "@alchemy.run/test";
 import { moneyRoutes, Paykit, Subscription } from "@potion.run/paykit";
 import * as Effect from "effect/Effect";
-import { Provider } from "../src/billing.config.ts";
 import { MemoryLive } from "../src/Billing.layer.ts";
 import { billingCatalog, free, messages, pro } from "../src/catalog.ts";
 
@@ -28,7 +27,8 @@ describe("the in-memory example", () => {
 
   it.live("the manual provider sells a priced tier through an invoice", () =>
     Effect.gen(function* () {
-      const routes = yield* moneyRoutes(Provider);
+      // The binding takes the runtime value; the deploy and the world name the tag.
+      const routes = yield* moneyRoutes(Paykit.Manual());
       const purchase = yield* routes.purchase(account.id, pro.id);
 
       expect("invoiceId" in purchase).toBe(true);

@@ -5,7 +5,8 @@ A Cloudflare Worker whose billing database is Postgres, reached through
 is Alchemy's own integration: `Cloudflare.Hyperdrive.Connection` and `Connect`,
 `@alchemy.run/sql/Postgres` (an `@effect/sql-pg` client), and
 `@alchemy.run/sql/Migrations` for the deploy's schema. paykit contributes
-`Paykit.postgresExecutor` and the SQL stores.
+`Paykit.world` with the `Postgres` database layer, `Paykit.postgresExecutor`
+and the SQL stores.
 
 ```sh
 POSTGRES_URL=postgres://user:pass@host:5432/paykit \
@@ -26,8 +27,8 @@ pnpm --filter @potion.run/example-postgres dev    # alchemy dev, using the dev o
 | `src/catalog.ts` | Two plans over one meter. Plain data, no provider ids. |
 | `src/billing.config.ts` | The provider, the catalog and the Postgres store record. |
 | `src/Hyperdrive.ts` | The Hyperdrive configuration, with a `dev` origin parsed from `POSTGRES_URL`. |
-| `src/SqlBilling.ts` | The model on the SQL log, platform and read store, in the `billing` schema. |
-| `src/PostgresWorker.ts` | One Worker: `/api`, `/checkout` and `/webhooks`, with `handler.fetch`. |
+| `src/SqlBilling.ts` | The test host: the same world over an executor, in the `billing` schema. |
+| `src/PostgresWorker.ts` | One Worker on `database: Postgres(hyperdrive.connectionString)`: `/api`, `/checkout` and `/webhooks`, with `handler.fetch`. |
 | `alchemy.run.ts` | `BillingStack` with `migrate: true`, the Hyperdrive connection and the Worker. |
 
 ## The schema

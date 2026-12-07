@@ -3,7 +3,7 @@ title: "paymentsConformance"
 description: "The Payments port's contract, as cases any runner can run against one provider."
 ---
 
-> **Source:** [`packages/paykit/src/Conformance.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Conformance.ts#L148)
+> **Source:** [`packages/paykit/src/Conformance.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Conformance.ts#L152)
 > **Kind:** Primitive
 
 The `Payments` port's contract, as cases any runner can run against one

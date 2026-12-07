@@ -1,7 +1,6 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { Paykit } from "@potion.run/paykit";
 import * as Effect from "effect/Effect";
-import { Provider } from "./billing.config.ts";
 import { MemoryLive } from "./Billing.layer.ts";
 
 /**
@@ -24,7 +23,6 @@ export default class BillingWorker extends Cloudflare.Worker<BillingWorker>()(
   { main: import.meta.url },
   Effect.gen(function* () {
     const handler = yield* Paykit.handler({
-      provider: Provider,
       accountOf: (request) => Paykit.accountFromHeaders(request.headers),
       surfaces: "tenant",
     });

@@ -2,7 +2,10 @@ import { Paykit, type BillingStackProps } from "@potion.run/paykit";
 import { tanstackCatalog } from "./catalog.ts";
 
 /** `Manual` sells through an invoice; a declaration of its own, not a positional read. */
-export const Provider = Paykit.Manual();
+export const Provider = Paykit.ManualProvider;
+
+/** A fresh manual provider for every world build. */
+export const ProviderLive = Paykit.manualLayer();
 
 /**
  * The one declaration every surface reads: the deploy, the Worker and the
@@ -11,6 +14,6 @@ export const Provider = Paykit.Manual();
  */
 export const billing = {
   catalog: tanstackCatalog,
-  providers: [Provider],
+  money: [Provider],
   store: Paykit.DurableObjectStore(),
 } satisfies BillingStackProps;

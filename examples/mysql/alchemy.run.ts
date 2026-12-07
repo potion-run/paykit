@@ -16,7 +16,8 @@ import { billing } from "./src/billing.config.ts";
  * value recorded in state.
  *
  * The model itself is hosted by whichever process runs it — a Bun service, a
- * Lambda, or a Worker through Hyperdrive — with `billingOnMysql(mysqlExecutor(client), { now })`.
+ * Lambda, or a Worker through Hyperdrive — with
+ * `Paykit.world({ ...billing, database: MySQL(connectionString) })`.
  */
 const MySQLExample = Alchemy.Stack(
   "PaykitMySQLExample",

@@ -19,8 +19,8 @@ import PostgresWorker from "./src/PostgresWorker.ts";
  * released; the Worker itself connects through Hyperdrive only.
  *
  * `Paykit.BillingStack` records the catalog and the Postgres store kind. The
- * record is deploy-time state; the Worker's runtime store is the SQL world in
- * `src/PostgresSql.ts`.
+ * record is deploy-time state; the Worker builds the same world on
+ * `Postgres(hyperdrive.connectionString)` in `src/PostgresWorker.ts`.
  */
 const PostgresExample = Alchemy.Stack(
   "PaykitPostgresExample",

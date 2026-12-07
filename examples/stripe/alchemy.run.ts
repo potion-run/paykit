@@ -6,12 +6,12 @@ import * as Alchemy from "alchemy";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { billingCatalog, stripeTiers } from "./src/catalog.ts";
+import { Billing, billingCatalog } from "./src/catalog.ts";
 
 /**
  * The stack: `StripeBilling` creates the products, prices, meters and webhook
- * endpoint the catalog states and returns the provider `BillingStack` validates,
- * so the tier prices are declared once. The Worker receives the lookup keys and
+ * endpoint the catalog states and returns the deploy's sold handles; `BillingStack`
+ * validates the `Billing` tag, so the tier prices are declared once. The Worker receives the lookup keys and
  * meter name from `billing.sold`, and the signing secret the endpoint minted,
  * through its environment; nothing in `src/StripeWorker.ts` names a vendor id.
  *
@@ -35,33 +35,27 @@ const StripeExample = Alchemy.Stack(
 
     // The Stripe resources are declared here, so the stack's provider
     // collection is provided to the call that creates them.
-    const billing = yield* StripeBilling("StripeBilling", {
+    const stripe = yield* StripeBilling("StripeBilling", {
       secretKey,
       origin: "https://app.example.com",
-      tiers: stripeTiers,
+      tiers: Billing.tiers ?? {},
     }).pipe(Effect.provide(Stripe.providers()));
 
     const recorded = yield* Paykit.BillingStack("Billing", {
       catalog: billingCatalog,
-      providers: [billing],
+      money: [Billing],
     });
 
     const worker = yield* Cloudflare.Worker("StripeWorker", {
       main: "./src/StripeWorker.ts",
-      env: {
-        STRIPE_SECRET_KEY: secretKey,
-        STRIPE_WEBHOOK_SECRET: billing.webhookEndpoint.secret,
-        STRIPE_PRICE_PRO: billing.sold.prices.pro,
-        STRIPE_MESSAGES_PRICE: billing.sold.usage.pro.messages,
-        STRIPE_MESSAGES_METER: billing.sold.meters.messages,
-      },
+      env: stripe.bindings,
     });
 
     return {
       url: worker.url.as<string>(),
       tiers: recorded.tiers,
-      prices: billing.sold.prices,
-      meters: billing.sold.meters,
+      prices: stripe.sold.prices,
+      meters: stripe.sold.meters,
     };
   }).pipe(Effect.orDie),
 );

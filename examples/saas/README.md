@@ -34,8 +34,8 @@ pnpm --filter @potion.run/example-saas dev    # alchemy dev
 | `src/Billing.layer.ts` | That declaration as the world, on `Domain.InMemory`. |
 | `src/Workspace.ts` | The project verbs: create, grant, transfer, occupy, add the add-on, archive. |
 | `src/Agent.ts` | The metered turn, and the customer's guardrails in product words. |
-| `src/SqlBilling.ts` | The same model on SQL: `billingOn(d1, { now })` is what the Worker and the SQL test both call. |
-| `src/BillingDatabase.ts` | The D1 database, with the generated migration file. |
+| `src/SqlBilling.ts` | The SQL test host: the same world over a D1-shaped executor. |
+| `src/BillingDatabase.ts` | The D1 resource and the `Database` layer the deploy migrates and the Worker hosts on. |
 | `src/SaasWorker.ts` | `/api`, `/plans`, `/checkout`, `/webhooks` and the product's own `/ask`. |
 | `alchemy.run.ts` | `Paykit.BillingStack` validates the catalog and records it; the Worker is released beside it. |
 | `test/signup.test.ts` | Sign-up, the free plan, the idempotent project create. |
@@ -185,9 +185,10 @@ do not change.
 ## What this example does not wire
 
 - **A real model and a real provider.** `/ask` echoes the prompt, and
-  `Paykit.Memory()` moves no money. Swapping either keeps the billing shape: the
-  provider is one line in `billing.config.ts`, and the model call is the one line
-  between the checks and the writes.
+  `Paykit.MemoryProvider` with `memoryLayer()` moves no money. Swapping either
+  keeps the billing shape: the tag and its layer are one pair in
+  `billing.config.ts`, and the model call is the one line between the checks and
+  the writes.
 - **Tax, a portal and dunning** stay the provider's; the library records the
   facts an operator console reads back through `BillingAdminApi`.
 

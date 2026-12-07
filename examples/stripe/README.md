@@ -2,10 +2,12 @@
 
 A Worker that sells one paykit tier through Stripe. The deploy provisions the
 product, its price, its meter, its metered price and the webhook endpoint with
-`StripeBilling`, then hands the lookup keys, the meter name and the signing
-secret the endpoint minted to the Worker through its environment. The runtime
-builds `Stripe({ tiers, meters, webhookSecret })` from those values, so the
-catalog and the vendor mapping are stated once.
+`StripeBilling`, then hands the Worker one `bindings` record (the secret key,
+the origin, the lookup keys, the meter name and the signing secret the endpoint
+minted) as its environment. The catalog
+declares a `Billing` provider tag; `BillingStack` validates it, and the runtime
+backs it with `Stripe.layer(Billing, { tiers, meters, webhookSecret })` from
+those values, so the catalog and the vendor mapping are stated once.
 
 ```sh
 STRIPE_API_KEY=sk_test_… \
@@ -22,9 +24,9 @@ the Worker receives the same outputs as bindings:
 
 | File | What it declares |
 | --- | --- |
-| `src/catalog.ts` | Two tiers and the prices `StripeBilling` copies onto the price and meter. |
+| `src/catalog.ts` | Two tiers, the prices `StripeBilling` copies onto the price and meter, and the `Billing` tag. |
 | `alchemy.run.ts` | `StripeBilling` (products, prices, meters, the endpoint), `BillingStack`, and the Worker with the lookup keys and the minted secret in its env. |
-| `src/Billing.ts` | The runtime `Stripe` provider, its world, and the two money routes. |
+| `src/Billing.ts` | The `Stripe.live` layer behind the `Billing` tag, its world, and the two money routes. |
 | `src/StripeWorker.ts` | `GET /checkout?tier=pro` and `POST /webhooks/stripe`, served by `Paykit.handler`, plus the `/` page this example owns. |
 | `test/example.test.ts` | The same routes with a fake Stripe client and a signed delivery. |
 

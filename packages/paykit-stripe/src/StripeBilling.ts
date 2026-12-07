@@ -4,7 +4,7 @@ import * as Output from "alchemy/Output";
 import * as Effect from "effect/Effect";
 import type * as Redacted from "effect/Redacted";
 import { StripePrices, soldTiers, type SoldPrices, type TierPrice } from "./Prices.ts";
-import { Stripe, type StripeProps } from "./Stripe.ts";
+import { Stripe, stripeBindings, type StripeEnvBindings, type StripeProps } from "./Stripe.ts";
 import {
   DEFAULT_WEBHOOK_PATH,
   StripeWebhookSecretMissing,
@@ -55,6 +55,11 @@ export interface StripeBillingProvider extends BillingVendor<"processor"> {
   /** The lookup keys and meter names the deploy created, for a console or a test. */
   readonly sold: SoldPrices;
   /**
+   * The flat environment the Worker installs: the secret key, the origin, the
+   * endpoint's secret and every sold handle under the keys `Stripe.live` reads.
+   */
+  readonly bindings: StripeEnvBindings;
+  /**
    * The delivery destination. The secret is always present — given when the
    * endpoint is managed by hand, minted here when the deploy owns it — because
    * the provider's webhook decoder needs it either way.
@@ -96,7 +101,7 @@ export interface StripeBillingProvider extends BillingVendor<"processor"> {
  *   },
  * });
  *
- * yield* Paykit.BillingStack("Billing", { catalog, providers: [stripe] });
+ * yield* Paykit.BillingStack("Billing", { catalog, money: [stripe] });
  * // The Worker receives `stripe.webhookEndpoint.secret` as an Output, minted by
  * // the endpoint this call created at https://app.example.com/webhooks/stripe.
  * ```
@@ -130,6 +135,7 @@ export const StripeBilling = Effect.fn("Stripe.Billing")(function* (
 
     return Object.assign(providerOf(webhookSecret), {
       sold,
+      bindings: stripeBindings(stripeProps, sold, managedSecret),
       webhookEndpoint: { resource: undefined, secret: managedSecret },
     }) satisfies StripeBillingProvider;
   }
@@ -154,6 +160,7 @@ export const StripeBilling = Effect.fn("Stripe.Billing")(function* (
 
   return Object.assign(providerOf(secret), {
     sold,
+    bindings: stripeBindings(stripeProps, sold, secret),
     webhookEndpoint: { resource: endpoint, secret },
   }) satisfies StripeBillingProvider;
 });

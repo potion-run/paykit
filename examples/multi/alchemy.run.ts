@@ -40,7 +40,7 @@ const MultiExample = Alchemy.Stack(
     // not what an existing one moves to.
     const recorded = yield* Paykit.BillingStack("Billing", {
       catalog: billingCatalog,
-      providers: [Paykit.Manual(), polar],
+      money: [Paykit.Manual(), polar],
     });
 
     const worker = yield* Cloudflare.Worker("MultiWorker", {
@@ -56,7 +56,7 @@ const MultiExample = Alchemy.Stack(
     return {
       url: worker.url.as<string>(),
       tiers: recorded.tiers,
-      providers: recorded.providers.map((provider) => provider.name),
+      providers: recorded.money.map((provider) => provider.name),
       products: polar.sold.products,
       meters: polar.sold.meters,
     };

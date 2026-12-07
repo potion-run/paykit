@@ -5,7 +5,7 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import { Credentials } from "./Credentials.ts";
-import { Polar, type PolarProps } from "./Polar.ts";
+import { Polar, polarEnvBindings, type PolarEnvBindings, type PolarProps } from "./Polar.ts";
 import { PolarPrices, soldTiers, type SoldPrices, type TierPrice } from "./Prices.ts";
 import {
   DEFAULT_WEBHOOK_PATH,
@@ -71,6 +71,11 @@ export interface PolarBillingWebhook {
 export interface PolarBillingProvider extends BillingVendor<"merchant_of_record"> {
   /** The product ids, meters and seat prices the deploy created, for a console or a test. */
   readonly sold: SoldPrices;
+  /**
+   * The flat environment the Worker installs: the token, origin, endpoint
+   * secret and every sold product and meter under the keys `Polar.live` reads.
+   */
+  readonly bindings: PolarEnvBindings;
   /**
    * The delivery destination. The secret is always present — given when the
    * endpoint is managed by hand, minted here when the deploy owns it — because
@@ -149,7 +154,7 @@ const credentialsOf = Effect.fn("Polar.credentials")(function* (id: string) {
  *   },
  * });
  *
- * yield* Paykit.BillingStack("Billing", { catalog, providers: [polar] });
+ * yield* Paykit.BillingStack("Billing", { catalog, money: [polar] });
  * // The Worker receives `polar.accessToken` and `polar.webhookEndpoint.secret`,
  * // plus the ids in `polar.sold`.
  * ```
@@ -199,6 +204,7 @@ export const PolarBilling = Effect.fn("Polar.Billing")(function* (
 
     return Object.assign(providerOf(webhookSecret), {
       sold,
+      bindings: polarEnvBindings(props, sold, managedSecret, resolved.accessToken),
       webhookEndpoint: { resource: undefined, secret: managedSecret },
       accessToken: resolved.accessToken,
     }) satisfies PolarBillingProvider;
@@ -222,6 +228,7 @@ export const PolarBilling = Effect.fn("Polar.Billing")(function* (
 
   return Object.assign(providerOf(secret), {
     sold,
+    bindings: polarEnvBindings(props, sold, secret, resolved.accessToken),
     webhookEndpoint: { resource: endpoint, secret },
     accessToken: resolved.accessToken,
   }) satisfies PolarBillingProvider;

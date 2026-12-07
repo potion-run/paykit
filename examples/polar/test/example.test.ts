@@ -1,8 +1,8 @@
 import { describe, expect, it } from "@alchemy.run/test";
 import { Check, moneyRoutes, Paykit } from "@potion.run/paykit";
-import type { PolarClient } from "@potion.run/paykit-polar";
+import { type PolarClient, type PolarEnv } from "@potion.run/paykit-polar";
 import * as Effect from "effect/Effect";
-import { providerOf, worldOptions, type PolarEnv } from "../src/Billing.ts";
+import { providerOf, worldOptions } from "../src/Billing.ts";
 import { pro, proPrice } from "../src/catalog.ts";
 
 const account = "acct_polar_example";
@@ -10,9 +10,11 @@ const secret = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw";
 
 const env: PolarEnv = {
   POLAR_API_KEY: "polar_test",
+  POLAR_SERVER: "sandbox",
+  POLAR_ORIGIN: "https://app.example.com",
   POLAR_WEBHOOK_SECRET: secret,
   POLAR_PRODUCT_PRO: "prod_example",
-  POLAR_MESSAGES_METER: "paykit_test_messages",
+  POLAR_METER_MESSAGES: "paykit_test_messages",
 };
 
 /** A stand-in for Polar: no key, no account, the same calls a deployment makes. */

@@ -2,11 +2,14 @@ import { Paykit, type BillingStackProps } from "@potion.run/paykit";
 import { billingCatalog } from "./catalog.ts";
 
 /**
- * `Manual` sells through an invoice, so the example needs no provider key. It
- * is a declaration of its own, so the provider keeps its own type rather than
- * being read out of an array.
+ * `Manual` sells through an invoice, so the example needs no provider key. The
+ * tag is the declaration the deploy validates; the layer is the runtime the
+ * world is provided.
  */
-export const Provider = Paykit.Manual();
+export const Provider = Paykit.ManualProvider;
+
+/** A fresh manual provider for every world build. */
+export const ProviderLive = Paykit.manualLayer();
 
 /**
  * The one declaration the deploy, the Worker and the test read. `MemoryStore`
@@ -16,6 +19,6 @@ export const Provider = Paykit.Manual();
  */
 export const billing = {
   catalog: billingCatalog,
-  providers: [Provider],
+  money: [Provider],
   store: Paykit.MemoryStore(),
 } satisfies BillingStackProps;

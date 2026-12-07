@@ -1,6 +1,6 @@
 import { expect, it } from "@alchemy.run/test";
+import type { StripeEnv } from "@potion.run/paykit-stripe";
 import * as Effect from "effect/Effect";
-import type { StripeEnv } from "../src/Billing.ts";
 import Worker from "../src/StripeWorker.ts";
 
 /**
@@ -10,9 +10,10 @@ import Worker from "../src/StripeWorker.ts";
 const env: StripeEnv = {
   STRIPE_SECRET_KEY: "sk_test_worker",
   STRIPE_WEBHOOK_SECRET: "whsec_stripe_worker_secret",
+  STRIPE_ORIGIN: "https://app.example.com",
   STRIPE_PRICE_PRO: "paykit_dev_pro",
-  STRIPE_MESSAGES_PRICE: "paykit_dev_messages",
-  STRIPE_MESSAGES_METER: "paykit_dev_messages",
+  STRIPE_USAGE_PRO_MESSAGES: "paykit_dev_messages",
+  STRIPE_METER_MESSAGES: "paykit_dev_messages",
 };
 
 const ask = (path: string, init?: RequestInit) =>

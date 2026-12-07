@@ -63,10 +63,10 @@ const subscribed = (provider: string) =>
     );
   });
 
-const worldOf = (providers: Parameters<typeof world>[0]["providers"]) =>
+const worldOf = (providers: Parameters<typeof world>[0]["money"]) =>
   world({
     catalog: testCatalog,
-    providers,
+    money: providers,
     guards: InsecureDevGuards,
     bindings: "tenant",
   });

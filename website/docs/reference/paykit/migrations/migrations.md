@@ -3,7 +3,7 @@ title: "Migrations"
 description: "Exports `migrationFiles`, `schemaFingerprint`, `migrationFingerprint`, `migrateDryRun`, `migrate`, `sync`."
 ---
 
-> **Source:** [`packages/paykit/src/Migrations/index.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Migrations/index.ts#L85)
+> **Source:** [`packages/paykit/src/Migrations/index.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Migrations/index.ts#L88)
 
 ## migrationFiles
 

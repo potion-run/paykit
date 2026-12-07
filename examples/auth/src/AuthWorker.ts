@@ -9,7 +9,7 @@ import * as Layer from "effect/Layer";
 import * as Result from "effect/Result";
 import { Auth, AuthGuards, SessionResolver } from "./Auth.ts";
 import { AuthDatabase } from "./AuthDatabase.ts";
-import { billing } from "./billing.config.ts";
+import { billing, ProviderLive } from "./billing.config.ts";
 import { planWithId } from "./catalog.ts";
 import { Page } from "./Page.ts";
 
@@ -124,7 +124,7 @@ const World = Layer.mergeAll(
     ...billing,
     bindings: "both",
     platform: DomainCloudflare.layerDurableObjects(),
-  }),
+  }).pipe(Layer.provide(ProviderLive)),
   AuthGuards,
 ).pipe(Layer.provideMerge(Auth.layer.pipe(Layer.provide(CloudflareD1(AuthDatabase)))));
 

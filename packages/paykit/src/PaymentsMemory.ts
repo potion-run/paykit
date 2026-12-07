@@ -1,6 +1,7 @@
 import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import {
+  Provider,
   defineMoneyProvider,
   PaymentDeclined,
   type MoneyProvider,
@@ -267,3 +268,16 @@ export const PaymentsMemory = (): MemoryPayments => {
     quantities,
   };
 };
+
+/**
+ * The declaration for the in-memory provider: every capability, and no
+ * delivery decoder. A test or `alchemy dev` provides `memoryLayer()`; each
+ * world build gets its own state.
+ */
+export class MemoryProvider extends Provider<MemoryProvider>()("memory", {
+  kind: "memory",
+  capabilities: ["checkout", "invoice", "charge", "refund", "portal", "setup", "usage", "quantity"],
+}) {}
+
+/** A fresh in-memory provider per world. */
+export const memoryLayer = () => MemoryProvider.layerValue(PaymentsMemory);

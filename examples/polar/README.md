@@ -2,11 +2,13 @@
 
 A Worker that sells one paykit tier through Polar. The deploy provisions the
 product, its meter and its metered price with `PolarBilling`, reconciles the
-webhook endpoint Polar delivers to at `origin + /webhooks/polar`, and hands the
-product id, the meter name and the endpoint's signing secret to the Worker
-through its environment. The runtime builds `Polar({ tiers, meters,
-webhookSecret })` from those values, so the catalog and the vendor mapping are
-stated once.
+webhook endpoint Polar delivers to at `origin + /webhooks/polar`, and hands
+the Worker one `bindings` record (the token, the server, the origin, the product
+ids, the meter names and the endpoint's signing secret) as its environment. The
+catalog declares a `Billing` provider tag;
+`BillingStack` validates it, and the runtime backs it with
+`Polar.layer(Billing, { tiers, meters, webhookSecret })` from those values, so
+the catalog and the vendor mapping are stated once.
 
 ```sh
 POLAR_API_KEY=polar_sandbox_… \
@@ -26,9 +28,9 @@ the route.
 
 | File | What it declares |
 | --- | --- |
-| `src/catalog.ts` | Two tiers and the prices `PolarBilling` copies onto the product. |
+| `src/catalog.ts` | Two tiers, the prices `PolarBilling` copies onto the product, and the `Billing` tag. |
 | `alchemy.run.ts` | `PolarBilling`, `BillingStack`, and the Worker with the product id, meter name and webhook secret in its env. |
-| `src/Billing.ts` | The runtime `Polar` provider, its world, and the two money routes. |
+| `src/Billing.ts` | The `Polar.live` layer behind the `Billing` tag, its world, and the two money routes. |
 | `src/PolarWorker.ts` | `GET /checkout?tier=pro` and `POST /webhooks/polar`, served by `Paykit.handler`, plus the `/` page this example owns. |
 | `test/example.test.ts` | The same routes with a fake Polar client and a signed delivery. |
 

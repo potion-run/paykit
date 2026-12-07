@@ -48,7 +48,7 @@ const plan = planChangeTier(catalog, "enterprise", state, now);
 if (plan !== null) {
   const granted = withGrants(catalog, plan.input, request.grants, request.price);
   if (granted.mismatch !== null) return yield* granted.mismatch;
-  yield* subscription.send(ref, new ChangeTier(granted.input), { commandId });
+  yield* subscription.send(new ChangeTier({ ...(granted.input), account: ref.id }), { commandId });
 }
 ```
 
@@ -115,7 +115,7 @@ command that will decide it.
 ```typescript
 const plan = planChangeTier(catalog, "scale", state, now);
 if (plan !== null) {
-  yield* subscription.send(ref, new ChangeTier(plan.input), { commandId });
+  yield* subscription.send(new ChangeTier({ ...(plan.input), account: ref.id }), { commandId });
   return { due: plan.proration?.due ?? 0 };
 }
 ```

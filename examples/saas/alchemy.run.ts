@@ -1,11 +1,9 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { Paykit } from "@potion.run/paykit";
-import { D1 } from "@potion.run/paykit/Database/D1";
 import * as Alchemy from "alchemy";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { billing } from "./src/billing.config.ts";
-import { BillingDatabase } from "./src/BillingDatabase.ts";
 import SaasWorker from "./src/SaasWorker.ts";
 
 /**
@@ -27,7 +25,6 @@ const SaasExample = Alchemy.Stack(
   },
   Effect.gen(function* () {
     const recorded = yield* Paykit.BillingStack("Billing", { ...billing, migrate: true }).pipe(
-      Effect.provide(D1(BillingDatabase)),
       Effect.orDie,
     );
 

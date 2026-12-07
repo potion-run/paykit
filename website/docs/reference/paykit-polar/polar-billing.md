@@ -3,7 +3,7 @@ title: "PolarBilling"
 description: "Polar provisioning and the Polar provider in one call."
 ---
 
-> **Source:** [`packages/paykit-polar/src/PolarBilling.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit-polar/src/PolarBilling.ts#L109)
+> **Source:** [`packages/paykit-polar/src/PolarBilling.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit-polar/src/PolarBilling.ts#L114)
 > **Kind:** Primitive · **Product:** Polar
 
 Polar provisioning and the Polar provider in one call.
@@ -48,7 +48,7 @@ const polar = yield* PolarBilling("Polar", {
   },
 });
 
-yield* Paykit.BillingStack("Billing", { catalog, providers: [polar] });
+yield* Paykit.BillingStack("Billing", { catalog, money: [polar] });
 // The Worker receives `polar.accessToken` and `polar.webhookEndpoint.secret`,
 // plus the ids in `polar.sold`.
 ```

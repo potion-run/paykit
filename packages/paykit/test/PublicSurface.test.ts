@@ -172,12 +172,12 @@ it.effect("a catalog built through the public helpers is the same one Stack vali
 
     const billing = yield* Paykit.validateStack("Billing", {
       catalog: { features: [Paykit.messages], tiers: [free, pro] },
-      providers: [Paykit.Memory()],
+      money: [Paykit.Memory()],
     });
 
     expect(billing.catalog.features.map((feature) => feature.id)).toEqual(["messages"]);
     expect(billing.catalog.tiers.map((tier) => tier.id)).toEqual(["free", "pro"]);
-    expect(billing.providers[0]?.kind).toBe("memory");
+    expect(billing.money[0]?.kind).toBe("memory");
   }),
 );
 

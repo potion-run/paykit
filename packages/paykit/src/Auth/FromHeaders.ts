@@ -40,7 +40,6 @@ export const actorFromHeaders = (headers: Headers.Input): ActorValue | null => {
  * **Example:** The handler's account resolver over the development header
  * ```typescript
  * const handler = yield* Paykit.handler({
- *   provider,
  *   accountOf: (request) => Paykit.accountFromHeaders(request.headers),
  * });
  * ```

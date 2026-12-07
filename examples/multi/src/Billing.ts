@@ -1,9 +1,4 @@
-import {
-  InsecureDevGuards,
-  Manual,
-  type MoneyProvider,
-  type PaykitWorldOptions,
-} from "@potion.run/paykit";
+import { InsecureDevGuards, Manual, type MoneyProvider } from "@potion.run/paykit";
 import { Polar, type PolarClient } from "@potion.run/paykit-polar";
 import * as Redacted from "effect/Redacted";
 import { billingCatalog, messagePrice, proPrice } from "./catalog.ts";
@@ -67,11 +62,9 @@ export const providersOf = (env: MultiEnv, client?: PolarClient): ReadonlyArray<
  * tenant bindings and a caller cannot ask this process for the operator
  * surface it never built.
  */
-export const worldOptions = (
-  providers: ReadonlyArray<MoneyProvider>,
-): PaykitWorldOptions<never, never, "tenant"> => ({
+export const worldOptions = (providers: ReadonlyArray<MoneyProvider>) => ({
   catalog: billingCatalog,
-  providers,
+  money: providers,
   guards: InsecureDevGuards,
-  bindings: "tenant",
+  bindings: "tenant" as const,
 });

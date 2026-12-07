@@ -1,4 +1,5 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
+import { D1 } from "@potion.run/paykit/Database/D1";
 
 /**
  * The billing database. The schema is no longer a directory of `.sql` files:
@@ -10,3 +11,10 @@ import * as Cloudflare from "@alchemy.run/cloudflare";
  * migrator for one schema.
  */
 export const BillingDatabase = Cloudflare.D1.Database("BillingDatabase");
+
+/**
+ * The database port, declared once on `billing`: `BillingStack` migrates
+ * through it and `Paykit.world` hosts on it. The binding is per execution, so
+ * the same layer serves both without either side reading a URL.
+ */
+export const BillingDatabaseLive = D1(BillingDatabase);

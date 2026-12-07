@@ -3,7 +3,7 @@ title: "Polar"
 description: "Polar as a merchant of record, ready for Paykit.BillingStack."
 ---
 
-> **Source:** [`packages/paykit-polar/src/Polar.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit-polar/src/Polar.ts#L318)
+> **Source:** [`packages/paykit-polar/src/Polar.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit-polar/src/Polar.ts#L506)
 > **Kind:** Primitive
 
 Polar as a merchant of record, ready for `Paykit.BillingStack`.
@@ -20,7 +20,10 @@ Polar is the one vendor with no Alchemy package, which is why paykit publishes
 this one. It is paykit-shaped on purpose: a general provider would need its
 own users and release train to justify the same maintenance.
 
-## Selling a product with Polar
+A deployment declares a `Provider` tag and backs it with `Polar.live`; the
+value form below is the lower-level provider a test or conformance suite uses.
+
+## Examples
 
 ```typescript
 const polar = Polar({
@@ -29,5 +32,5 @@ const polar = Polar({
   tiers: { pro: { price: proPrice, productId: "prod_123" } },
 });
 
-yield* Paykit.BillingStack("Billing", { providers: [polar], catalog });
+yield* Paykit.BillingStack("Billing", { money: [polar], catalog });
 ```

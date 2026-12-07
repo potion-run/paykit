@@ -12,12 +12,19 @@ refund. Paykit records the result and decides no entitlement from it.
 ```ts title="src/billing.config.ts"
 import { Paykit } from "@potion.run/paykit";
 
-export const Provider = Paykit.Manual();
+export class Provider extends Paykit.Provider<Provider>()("manual", {
+  kind: "manual",
+  capabilities: ["invoice", "refund"],
+}) {}
+
+export const ProviderLive = Paykit.manualLayer();
 ```
 
-`providers` is an array on the billing stack. The stack validates each mapping
-against the catalog at deploy, so a plan with no path to pay fails there rather
-than at a customer's checkout.
+A `Provider` tag is the declaration: the stack validates it against the catalog
+at deploy. `ProviderLive` is the runtime the world is provided, so swapping the
+layer for `Stripe.layer(...)` or `Polar.layer(...)` is the change a real vendor
+needs. `providers` is an array on the stack, in preference order; a new account
+starts on the first.
 
 ## The required surface and the declared capabilities
 
@@ -47,29 +54,31 @@ stated once.
 
 ## Building a provider
 
-Every provider is one declaration. `defineMoneyProvider` takes the operations a vendor implements and
-derives the rest: the capability set, the `Payments` layer, the `PaymentsProvider` name the router
-keys by, and the price maps `BillingStack` compares with the catalog.
+A provider is a declaration and a layer. The declaration names the capabilities and prices the
+deploy validates; the layer implements the operations.
 
 ```ts title="src/providers/acme.ts"
 import { Paykit } from "@potion.run/paykit";
 
-export const Acme = ({ client }: { client: AcmeClient }) =>
-  Paykit.defineMoneyProvider({
-    name: "acme",
-    kind: "processor",
-    operations: {
-      createCheckout: ({ account, tier }) => client.checkout({ account, tier }),
-      refund: ({ chargeId, amount }) => client.refund({ chargeId, amount }),
-    },
-    tiers: { pro: { price: proPrice } },
-  });
+export class Acme extends Paykit.Provider<Acme>()("acme", {
+  kind: "processor",
+  capabilities: ["checkout", "refund"],
+  tiers: { pro: { price: proPrice } },
+}) {}
+
+export const AcmeLive = Acme.layer({
+  createCheckout: ({ account, tier }) => client.checkout({ account, tier }),
+  refund: ({ chargeId, amount }) => client.refund({ chargeId, amount }),
+});
 ```
 
-The operations are the capabilities: `Acme.capabilities` is `new Set(["checkout", "refund"])`, and
-asking it for an invoice fails with `ProviderCapabilityMissing` naming `acme` and `createInvoice`.
-There is no second place to declare a capability, so a provider cannot claim one its bindings do not
-implement.
+`AcmeLive` is a `Layer.Layer<Acme>`: provide it where the world is built, and every consumer that
+names `Acme` uses it. A layer that implements a capability the declaration does not name is a defect
+at build time, so the deploy and the runtime cannot disagree about what the provider can do.
+
+`defineMoneyProvider` is the lower-level value form, for a test or a conformance suite that wants a
+`MoneyProvider` directly. It derives the capability set, the `Payments` layer and the price maps from
+the operations, and the tag's `layerValue` can back a declaration with one.
 
 `BillingVendor` is what a deploy-time `*Billing` returns — the provider plus the webhook endpoint and
 the secret the Worker installs — and `StripeBilling` and `PolarBilling` both satisfy it.

@@ -1158,7 +1158,7 @@ export const defineCatalog = (input: CatalogInput): Result.Result<Catalog, Catal
  * ```typescript
  * const billing = yield* Stack("Billing", {
  *   catalog: { features: [messages], tiers: [free, pro] },
- *   providers: [Memory()],
+ *   money: [Memory()],
  * });
  * ```
  */

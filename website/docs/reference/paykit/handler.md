@@ -3,7 +3,7 @@ title: "Handler"
 description: "Exports `moneyRoutes`, `handler`."
 ---
 
-> **Source:** [`packages/paykit/src/Handler.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Handler.ts#L27)
+> **Source:** [`packages/paykit/src/Handler.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Handler.ts#L34)
 
 ## moneyRoutes
 
@@ -11,8 +11,12 @@ description: "Exports `moneyRoutes`, `handler`."
 
 The two money paths as a binding, the way every other paykit primitive is
 built: the services resolve once, at the edge, and each request is a call
-into the captured bindings. Pure in the provider, so a test can hand it one
-that needs no key.
+into the captured bindings.
+
+The provider supplies the delivery decoder and the name a refusal reports; it
+does not choose who takes a purchase. A purchase is the world's `Subscribe`,
+which resolves the account's provider from `PaymentsRouter` and the refs it
+already holds — the account's history is what sells it again.
 
 `Paykit.handler` uses it; a deployment that mounts its own paths gets the same
 pair rather than a copy of it, which is what happened in two examples before
@@ -35,9 +39,13 @@ The built-in paths every paykit deployment serves, as one request handler.
 
 The handler builds no world: it requires `BillingApi` and `BillingAdminApi`
 and never constructs them, so the process that provides the world is the one
-that answers, and a route cannot serve a second copy of the model. A host
-whose bindings exist only inside a request — a D1 binding, on Cloudflare —
-keeps its `Effect.provide` at the call site.
+that answers, and a route cannot serve a second copy of the model. It also
+takes the delivery decoder from the world's `PaymentsRouter` instead of a
+second copy of the provider: omitting `provider` takes the router's fallback,
+and a name selects one. A purchase is always the world's `Subscribe`, which
+resolves the account's provider from its refs. A host whose bindings exist
+only inside a request — a D1 binding, on Cloudflare — keeps its
+`Effect.provide` at the call site.
 
 A refusal answers `Paykit.httpStatus`, so the examples cannot disagree
 about what a `PlanNotInCatalog` or a spent `RefundExceedsCharged` returns. A
@@ -53,14 +61,15 @@ world provided there.
 ### A Worker's paths
 
 ```typescript
-const BillingLive = Paykit.world({ catalog, providers: [Provider], guards });
+const BillingLive = Paykit.world({ catalog, money: [Provider], guards });
 
 export default class BillingWorker extends Cloudflare.Worker<BillingWorker>()(
   "BillingWorker",
   { main: import.meta.url },
   Effect.gen(function* () {
+    // The world holds the provider; naming one here is only for a process
+    // that mounts a delivery path per provider.
     const handler = yield* Paykit.handler({
-      provider: Provider,
       accountOf: (request) => Paykit.accountFromHeaders(request.headers),
     });
 

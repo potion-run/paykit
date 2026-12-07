@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@alchemy.run/test";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
@@ -25,7 +26,7 @@ const provider = PaymentsManual();
  */
 const testWorld = world({
   catalog: testCatalog,
-  providers: [provider],
+  money: [provider],
   guards: InsecureDevGuards,
   bindings: "both",
 });
@@ -89,6 +90,68 @@ describe("the request handler", () => {
       expect(answer.status).toBe(200);
       expect(answer.body).toEqual({ activated: true });
     }),
+  );
+
+  it.live("sells through the world's provider when no provider is passed", () =>
+    Effect.gen(function* () {
+      // The world already holds the provider. Naming it again at the handler is
+      // how the two copies drifted, so the omission is the supported path.
+      const answer = yield* ask({ accountOf, surfaces: "none" }, "/checkout?tier=free");
+
+      expect(answer.status).toBe(200);
+      expect(answer.body).toEqual({ activated: true });
+    }),
+  );
+
+  it.live("resolves an account through an Effect, so the guards' resolver is the handler's", () =>
+    Effect.gen(function* () {
+      const answer = yield* ask(
+        {
+          accountOf: (request) => Effect.sync(() => request.headers["x-paykit-actor"] ?? null),
+          surfaces: "none",
+        },
+        "/checkout?tier=free",
+      );
+
+      expect(answer.status).toBe(200);
+      expect(answer.body).toEqual({ activated: true });
+    }),
+  );
+
+  it.live("verifies a delivery with the world's fallback decoder", () =>
+    Effect.gen(function* () {
+      // The fallback is the provider a new account starts on. A delivery with
+      // no decoder is the provider's own refusal, not a missing route.
+      const answer = yield* ask({ accountOf, surfaces: "none" }, "/webhooks/manual", {
+        method: "POST",
+        body: "{}",
+      });
+
+      expect(answer.status).toBe(501);
+      expect(answer.body).toEqual({ error: "ProviderCapabilityMissing" });
+    }),
+  );
+
+  it.live("names one provider in the world's router", () =>
+    Effect.gen(function* () {
+      const answer = yield* ask(
+        { provider: "manual", accountOf, surfaces: "none" },
+        "/checkout?tier=free",
+      );
+
+      expect(answer.status).toBe(200);
+      expect(answer.body).toEqual({ activated: true });
+    }),
+  );
+
+  it.live("refuses a provider name the world does not run", () =>
+    Effect.gen(function* () {
+      const exit = yield* Effect.exit(handler({ provider: "absent", accountOf, surfaces: "none" }));
+
+      expect(Exit.isFailure(exit)).toBe(true);
+
+      if (Exit.isFailure(exit)) expect(String(exit.cause)).toContain('no provider named "absent"');
+    }).pipe(Effect.provide(testWorld)),
   );
 
   it.live("answers a checkout with no account, and one with no tier", () =>

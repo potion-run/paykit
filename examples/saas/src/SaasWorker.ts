@@ -1,8 +1,6 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare";
-import { Paykit } from "@potion.run/paykit";
-import { D1 } from "@potion.run/paykit/Database/D1";
-import * as Clock from "effect/Clock";
+import { InsecureDevGuards, Paykit } from "@potion.run/paykit";
 import * as Effect from "effect/Effect";
 import * as Headers from "effect/http/Headers";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
@@ -10,11 +8,16 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { answering, type Answered, type TurnPath } from "./Agent.ts";
-import { Provider } from "./billing.config.ts";
-import { BillingDatabase } from "./BillingDatabase.ts";
+import { billing, ProviderLive, refill } from "./billing.config.ts";
 import { type AiModel, AI_RATES } from "./catalog.ts";
-import { billingOn } from "./SqlBilling.ts";
 import { project } from "./Workspace.ts";
+
+/** The world the Worker serves, on the database layer the deploy migrates. */
+const World = Paykit.world({
+  ...billing,
+  guards: InsecureDevGuards,
+  autoTopUp: refill,
+}).pipe(Layer.provide(ProviderLive));
 
 type AskOutcome =
   | { readonly _tag: "answered"; readonly answered: Answered }
@@ -103,7 +106,6 @@ const handle = () =>
     const turns = yield* answering;
 
     const handler = yield* Paykit.handler({
-      provider: Provider,
       accountOf: (incoming) => Paykit.accountFromHeaders(incoming.headers),
       routes: [
         {
@@ -117,23 +119,15 @@ const handle = () =>
   });
 
 /**
- * The Worker's one handler: resolve the database binding the request carries,
- * build the world on it, and serve. The binding is resolved here and not at
- * construction because a D1 binding only exists inside a request — `raw` is the
- * deferred accessor the platform hands back, and `D1Like` is the Promise-shaped
- * slice of it the store asks for.
+ * The Worker's one handler. `Paykit.world` acquires the D1 binding when the
+ * world is built — on this request's scope — so the connection lives as long as
+ * the execution that serves it.
  */
 const serve = () => ({
-  fetch: Effect.gen(function* () {
-    const database = yield* Paykit.Database;
-    const now = yield* Clock.currentTimeMillis;
-    const billing = billingOn(yield* database.runtime, { now: () => now });
-    // The world already carries the deployment's one provider — the same
-    // context a command resolves — so its layer is not merged again here.
-    const world = billing.world;
-
-    return yield* handle().pipe(Effect.provide(world), Effect.orDie);
-  }).pipe(Effect.provide(Layer.mergeAll(D1(BillingDatabase), Cloudflare.D1.QueryDatabaseBinding))),
+  fetch: handle().pipe(
+    Effect.provide(Layer.mergeAll(World, Cloudflare.D1.QueryDatabaseBinding)),
+    Effect.orDie,
+  ),
 });
 
 export default class SaasWorker extends Cloudflare.Worker<SaasWorker>()(

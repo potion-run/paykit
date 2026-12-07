@@ -47,8 +47,10 @@ const handle = (request: Request, env: MultiEnv) => {
     ) ?? providers[0]!;
 
   return Effect.gen(function* () {
+    // The path names the provider; the world holds both. The handler resolves
+    // the decoder by name instead of carrying a second copy of the provider.
     const handler = yield* Paykit.handler({
-      provider: chosen,
+      provider: chosen.name,
       accountOf,
       surfaces: "none",
       mount: {

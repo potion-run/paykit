@@ -1,17 +1,32 @@
 import { describe, expect, it } from "@alchemy.run/test";
-import { PaymentDeclined, Payments, ProviderCapabilityMissing } from "@potion.run/paykit";
+import { PaymentDeclined, Payments, Provider, ProviderCapabilityMissing } from "@potion.run/paykit";
 import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
-import { Polar, polarBindings, polarPriceOf, type PolarClient } from "../src/Polar.ts";
+import {
+  POLAR_CAPABILITIES,
+  Polar,
+  polarBindings,
+  polarLayer,
+  polarPriceOf,
+  type PolarClient,
+} from "../src/Polar.ts";
 import { distilledPolarClient, POLAR_BASE_URL, polarBaseUrl } from "../src/PolarClient.ts";
 import { request, secret } from "./support/Webhook.ts";
 
 /** What the Polar SDK raises: tagged, so it never enters a failure channel as `unknown`. */
 const proPrice = { amount: 1900, currency: "usd", interval: "month" as const };
 const tiers = { pro: { price: proPrice, productId: "prod_123" } };
+
+/** A declaration whose name and kind the Polar layer must match. */
+class DeclaredPolar extends Provider<DeclaredPolar>()("polar", {
+  kind: "merchant_of_record",
+  capabilities: POLAR_CAPABILITIES,
+  tiers: { pro: { price: proPrice } },
+}) {}
 
 /** A stand-in for Polar, recording what the adapter asked for. */
 const recording = (asked: Array<Record<string, unknown>>): PolarClient => ({
@@ -399,6 +414,26 @@ describe("Polar as a paykit provider", () => {
 
       expect(bare.webhook).toBe(undefined);
     }),
+  );
+
+  it.effect("backs a provider declaration with a runtime layer", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const context = yield* Layer.build(
+          polarLayer(DeclaredPolar, {
+            accessToken: "polar_t",
+            origin: "https://app.example.com",
+            tiers,
+            client: recording([]),
+          }),
+        );
+
+        const provider = Context.get(context, DeclaredPolar);
+
+        expect(provider.name).toBe("polar");
+        expect(provider.capabilities.has("checkout")).toBe(true);
+      }),
+    ),
   );
 
   it("declares no portal capability of its own beyond the session it has", () => {

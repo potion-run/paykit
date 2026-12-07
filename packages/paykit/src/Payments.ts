@@ -9,8 +9,8 @@ import type * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import { UnitPrice } from "./Allowance.ts";
-import { asPricing, soleUnitPriceOf, type Pricing, type PricingValue } from "./Pricing.ts";
-import { TierKind, type Price } from "./Tier.ts";
+import { Pricing, asPricing, soleUnitPriceOf, type PricingValue } from "./Pricing.ts";
+import { Price, TierKind } from "./Tier.ts";
 import type { PaymentsWebhook } from "./Webhooks.ts";
 
 /**
@@ -440,16 +440,17 @@ type DeclaredPrices = Pick<MoneyProvider, "prices" | "unitPrices" | "usagePrices
  * with the catalog; a usage line contributes a unit price only where the
  * pricing is one rate, because a package or a ladder has no single number.
  */
-const declaredPrices = (tiers: Readonly<Record<string, PricedTier>>): DeclaredPrices => {
+const declaredPrices = (tiers: Readonly<Record<string, TierPrice>>): DeclaredPrices => {
   const prices: Record<string, Price> = {};
   const unitPrices: Record<string, Record<string, UnitPrice>> = {};
   const usagePrices: Record<string, Record<string, Pricing>> = {};
   const seatPrices: Record<string, Record<string, UnitPrice>> = {};
 
-  for (const [tier, mapped] of Object.entries(tiers)) {
+  for (const [tier, value] of Object.entries(tiers)) {
+    const mapped = normalizeTierPrice(value);
     prices[tier] = mapped.price;
 
-    for (const [feature, usage] of Object.entries(mapped.usage ?? {})) {
+    for (const [feature, usage] of Object.entries(mapped.usage)) {
       const pricing = asPricing(usage);
       (usagePrices[tier] ??= {})[feature] = pricing;
       const sole = soleUnitPriceOf(pricing);
@@ -457,7 +458,7 @@ const declaredPrices = (tiers: Readonly<Record<string, PricedTier>>): DeclaredPr
       if (sole !== null) (unitPrices[tier] ??= {})[feature] = sole;
     }
 
-    if (mapped.seats !== undefined) seatPrices[tier] = { ...mapped.seats };
+    if (Object.keys(mapped.seats).length > 0) seatPrices[tier] = { ...mapped.seats };
   }
 
   return {
@@ -574,7 +575,7 @@ export interface MoneyProviderOptions<Kind extends MoneyProviderKind = MoneyProv
  * });
  *
  * // `acme.capabilities` is `new Set(["checkout", "refund"])`, `acme.prices`
- * // is `{ pro: proPrice }`, and `Paykit.BillingStack(…, { providers: [acme] })`
+ * // is `{ pro: proPrice }`, and `Paykit.BillingStack(…, { money: [acme] })`
  * // refuses a catalog that prices any other tier.
  * ```
  *
@@ -620,6 +621,215 @@ export const defineMoneyProvider = <Kind extends MoneyProviderKind>(
     ...(options.webhook === undefined ? {} : { webhook: options.webhook }),
   };
 };
+
+/** A provider as deploy state can hold it: no layer, no HTTP. */
+export const ProviderDescriptor = Schema.Struct({
+  /** The name `refs` are keyed by, and the router's key. */
+  name: Schema.String,
+  kind: Schema.String,
+  /** Whether this provider can report a payment, which a priced tier needs. */
+  webhook: Schema.Boolean,
+  capabilities: Schema.Array(PaymentCapability),
+  prices: Schema.optional(Schema.Record(Schema.String, Price)),
+  /** What the provider charges per billable unit, per tier and feature. */
+  unitPrices: Schema.optional(
+    Schema.Record(Schema.String, Schema.Record(Schema.String, UnitPrice)),
+  ),
+  /** The full pricing a provider holds per billable feature. */
+  usagePrices: Schema.optional(Schema.Record(Schema.String, Schema.Record(Schema.String, Pricing))),
+  /** What the provider charges per seat, per tier and feature. */
+  seatPrices: Schema.optional(
+    Schema.Record(Schema.String, Schema.Record(Schema.String, UnitPrice)),
+  ),
+  /** Whether the vendor's seat count is per feature or per subscription. */
+  seatScope: Schema.optional(Schema.Literals(["feature", "subscription"])),
+});
+
+export type ProviderDescriptor = typeof ProviderDescriptor.Type;
+
+const ProviderTypeId = "~paykit/Provider" as const;
+
+/** What a provider declares before any layer is built. */
+export interface ProviderOptions {
+  /** A processor, a merchant of record, or an honest fake. */
+  readonly kind: MoneyProviderKind;
+  /**
+   * The operations the provider implements, as the capabilities the deploy
+   * validates. The layer must implement exactly this set; a mismatch is a
+   * defect at layer construction, not a runtime surprise.
+   */
+  readonly capabilities: ReadonlyArray<PaymentCapability>;
+  /** Tier → the catalog price and how the vendor sells it. */
+  readonly tiers?: Readonly<Record<string, TierPrice>>;
+  /** Whether the vendor's quantity is per feature or per subscription. */
+  readonly seatScope?: MoneyProvider["seatScope"];
+  /** Whether the provider carries a delivery decoder. */
+  readonly webhook?: boolean;
+}
+
+/** What a provider's layer supplies beyond the operations. */
+export interface ProviderLayerOptions {
+  /** The provider's webhook decoder, when the declaration says it has one. */
+  readonly webhook?: PaymentsWebhook;
+  /** Whether the vendor's quantity is per feature or per subscription. */
+  readonly seatScope?: MoneyProvider["seatScope"];
+}
+
+/**
+ * A provider declared as a tag, the way `@alchemy.run/ai` declares a model.
+ * The tag carries what the deploy validates — name, kind, capabilities and
+ * prices — and the layer supplies the runtime value. Consumers name the tag;
+ * which vendor answers is the layer provided.
+ */
+export interface ProviderClass<Self, Name extends string> extends Context.ServiceClass<
+  Self,
+  `Paykit.Provider/${Name}`,
+  MoneyProvider
+> {
+  readonly [ProviderTypeId]: true;
+  readonly providerName: Name;
+  readonly kind: MoneyProviderKind;
+  readonly capabilities: ReadonlySet<PaymentCapability>;
+  /** The descriptor a deploy records and validates. */
+  readonly descriptor: ProviderDescriptor;
+  /** Tier → the catalog price and how the vendor sells it. */
+  readonly tiers?: Readonly<Record<string, TierPrice>>;
+  /** Build the runtime value from the operations a provider implements. */
+  layer(
+    operations: ProviderOperations | (() => ProviderOperations),
+    options?: ProviderLayerOptions,
+  ): Layer.Layer<Self>;
+  /** Back the tag with a runtime value, or a thunk that builds a fresh one. */
+  layerValue(value: MoneyProvider | (() => MoneyProvider)): Layer.Layer<Self>;
+}
+
+/** A provider declaration. */
+export type AnyProvider = ProviderClass<any, string>;
+
+/** A provider as a consumer sees it: a declaration or a runtime value. */
+export type ProviderLike = MoneyProvider | AnyProvider;
+
+export const isProvider = (u: unknown): u is AnyProvider =>
+  typeof u === "function" && u !== null && ProviderTypeId in u;
+
+/**
+ * Declare a provider. The tag is what the deploy reads and the world requires;
+ * the layer is where the vendor lives.
+ *
+ * ### Declaring a provider
+ * **Example:** A processor, with two capabilities
+ * ```ts
+ * export class Acme extends Paykit.Provider<Acme>()("acme", {
+ *   kind: "processor",
+ *   capabilities: ["checkout", "refund"],
+ *   tiers: { pro: { price: proPrice } },
+ * }) {}
+ * ```
+ *
+ * @primitive
+ */
+export const Provider =
+  <Self>() =>
+  <const Name extends string>(name: Name, options: ProviderOptions): ProviderClass<Self, Name> => {
+    const capabilities: ReadonlySet<PaymentCapability> = new Set(options.capabilities);
+    const declared = declaredPrices(options.tiers ?? {});
+    const webhook = options.webhook ?? false;
+
+    const descriptor: ProviderDescriptor = {
+      name,
+      kind: options.kind,
+      webhook,
+      capabilities: [...capabilities],
+      ...declared,
+      ...(options.seatScope === undefined ? {} : { seatScope: options.seatScope }),
+    };
+
+    /** The runtime value must be the one the declaration promised. */
+    const checked = (value: MoneyProvider): Effect.Effect<MoneyProvider> =>
+      Effect.suspend(() => {
+        if (value.name !== name) {
+          return Effect.die(
+            new Error(`Paykit.Provider("${name}"): the layer provides "${value.name}"`),
+          );
+        }
+
+        if (value.kind !== options.kind) {
+          return Effect.die(
+            new Error(
+              `Paykit.Provider("${name}"): the layer is a ${value.kind}, the declaration a ${options.kind}`,
+            ),
+          );
+        }
+
+        // The declaration is the upper bound the deploy validates. A layer may
+        // implement fewer capabilities — a test fake often does — but a capability
+        // the declaration does not name would be invisible to the deploy.
+        const extra = [...value.capabilities].filter((capability) => !capabilities.has(capability));
+
+        if (extra.length > 0) {
+          return Effect.die(
+            new Error(
+              `Paykit.Provider("${name}"): the layer implements [${extra.join(", ")}], ` +
+                `which the declaration does not name`,
+            ),
+          );
+        }
+
+        if ((value.webhook !== undefined) !== webhook) {
+          return Effect.die(
+            new Error(
+              `Paykit.Provider("${name}"): the layer ${webhook ? "has no" : "carries a"} webhook decoder`,
+            ),
+          );
+        }
+
+        return Effect.succeed(value);
+      });
+
+    const Tag = Context.Service<Self, MoneyProvider>()(`Paykit.Provider/${name}`);
+
+    const checkedValue = (
+      input: MoneyProvider | (() => MoneyProvider),
+    ): Effect.Effect<MoneyProvider> =>
+      Effect.flatMap(
+        Effect.sync(() => (typeof input === "function" ? input() : input)),
+        checked,
+      );
+
+    const layerValue = (value: MoneyProvider | (() => MoneyProvider)): Layer.Layer<Self> =>
+      Layer.effect(Tag, checkedValue(value));
+
+    const layer = (
+      operations: ProviderOperations | (() => ProviderOperations),
+      layerOptions: ProviderLayerOptions = {},
+    ): Layer.Layer<Self> => {
+      const build = typeof operations === "function" ? operations : () => operations;
+
+      return layerValue(() =>
+        defineMoneyProvider({
+          name,
+          kind: options.kind,
+          operations: build(),
+          ...(layerOptions.webhook === undefined ? {} : { webhook: layerOptions.webhook }),
+          ...(layerOptions.seatScope === undefined ? {} : { seatScope: layerOptions.seatScope }),
+        }),
+      );
+    };
+
+    // SAFETY: the class extends the tag and declares every static member the
+    // interface names, with the values computed above.
+    // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- the class expression's statics are not inferred as the interface's
+    return class extends Tag {
+      static readonly [ProviderTypeId] = true;
+      static readonly providerName = name;
+      static readonly kind = options.kind;
+      static readonly capabilities = capabilities;
+      static readonly descriptor = descriptor;
+      static readonly tiers = options.tiers;
+      static layer = layer;
+      static layerValue = layerValue;
+    } as unknown as ProviderClass<Self, Name>;
+  };
 
 /** The providers a deployment runs, and the one that serves a new account. */
 export interface ProviderSet {

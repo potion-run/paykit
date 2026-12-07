@@ -3,7 +3,7 @@ title: "BillingApiLayer"
 description: "Every paykit tenant binding, implemented over BillingApi — the Api's own Session middleware decides whether this caller may act for this account, and its reply decoding turns a rejection back into the class a caller matches."
 ---
 
-> **Source:** [`packages/paykit/src/Billing/BillingApi.layer.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Billing/BillingApi.layer.ts#L736)
+> **Source:** [`packages/paykit/src/Billing/BillingApi.layer.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Billing/BillingApi.layer.ts#L741)
 > **Kind:** Layer · **Product:** Usage · **Provides:** `Paykit.TrackUsage`, `Paykit.Check`, `Paykit.Hold`, `Paykit.SettleHold`, `Paykit.ReleaseHold`
 
 Every paykit tenant binding, implemented over `BillingApi` — the Api's own

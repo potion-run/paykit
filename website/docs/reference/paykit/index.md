@@ -39,7 +39,7 @@ Billing and entitlement for Alchemy.
 - [make](/reference/paykit/make): Billing as Effect atoms: the tenant bindings, shaped for a client.
 - [Outbound](/reference/paykit/outbound): The outbound edge as a port: the endpoints to notify and the transport that sends a signed request.
 - [Paykit](/reference/paykit/paykit): The four export groups as one namespace, so the docs' Paykit.feature(...) and the flat named exports are the same functions.
-- [Payments](/reference/paykit/payments): Exports `normalizeTierPrice`, `defineMoneyProvider`, `providerSet`, `resolveProvider`.
+- [Payments](/reference/paykit/payments): Exports `normalizeTierPrice`, `defineMoneyProvider`, `Provider`, `providerSet`, `resolveProvider`.
 - [paymentsConformance](/reference/paykit/payments-conformance): The Payments port's contract, as cases any runner can run against one provider.
 - [planVersionOf](/reference/paykit/plan-version-of): The generation of a plan's terms the catalog currently sells, or null when the catalog has no such plan.
 - [providers](/reference/paykit/providers): Every Alchemy provider this package owns, as one Layer, so a stack declares Paykit.providers() beside Cloudflare.providers().
@@ -112,6 +112,7 @@ Billing and entitlement for Alchemy.
 - [D1](/reference/paykit/database/d1): A Cloudflare D1 billing database.
 - [Database](/reference/paykit/database/database): Exports `DatabaseService`, `Database`.
 - [Drizzle](/reference/paykit/database/drizzle): The billing model on a Postgres database a Drizzle instance already opened.
+- [Executor](/reference/paykit/database/executor): A billing database over an executor the host already opened.
 - [MySQL](/reference/paykit/database/my-sql): A MySQL billing database, from any connection source.
 - [Postgres](/reference/paykit/database/postgres): A Postgres billing database, from any connection source: a Hyperdrive connection string, Neon, PlanetScale Postgres, RDS, or a literal URL.
 - [registerMigrations](/reference/paykit/database/register-migrations): Register the deploy-time migration Action for a Database, mirroring Alchemy's own BetterAuth.Migrate.

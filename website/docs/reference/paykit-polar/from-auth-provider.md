@@ -3,7 +3,7 @@ title: "fromAuthProvider"
 description: "Build a Polar Credentials layer that resolves credentials via the Alchemy AuthProvider using the configured profile (defaults to default, overridable with the ALCHEMY_PROFILE env/config value)."
 ---
 
-> **Source:** [`packages/paykit-polar/src/Credentials.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit-polar/src/Credentials.ts#L15)
+> **Source:** [`packages/paykit-polar/src/Credentials.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit-polar/src/Credentials.ts#L16)
 > **Kind:** Layer · **Product:** Polar
 
 Build a Polar `Credentials` layer that resolves credentials via the Alchemy

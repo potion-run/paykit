@@ -1,9 +1,9 @@
 ---
 title: "Payments"
-description: "Exports `normalizeTierPrice`, `defineMoneyProvider`, `providerSet`, `resolveProvider`."
+description: "Exports `normalizeTierPrice`, `defineMoneyProvider`, `Provider`, `providerSet`, `resolveProvider`."
 ---
 
-> **Source:** [`packages/paykit/src/Payments.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Payments.ts#L497)
+> **Source:** [`packages/paykit/src/Payments.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Payments.ts#L503)
 
 ## normalizeTierPrice
 
@@ -49,8 +49,25 @@ const acme = defineMoneyProvider({
 });
 
 // `acme.capabilities` is `new Set(["checkout", "refund"])`, `acme.prices`
-// is `{ pro: proPrice }`, and `Paykit.BillingStack(…, { providers: [acme] })`
+// is `{ pro: proPrice }`, and `Paykit.BillingStack(…, { money: [acme] })`
 // refuses a catalog that prices any other tier.
+```
+
+## Provider
+
+> **Kind:** Primitive
+
+Declare a provider. The tag is what the deploy reads and the world requires;
+the layer is where the vendor lives.
+
+### Declaring a provider
+
+```ts
+export class Acme extends Paykit.Provider<Acme>()("acme", {
+  kind: "processor",
+  capabilities: ["checkout", "refund"],
+  tiers: { pro: { price: proPrice } },
+}) {}
 ```
 
 ## providerSet

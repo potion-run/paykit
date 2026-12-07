@@ -4,8 +4,8 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import { UnitPrice, isQuantityGrant, pricingOf } from "./Allowance.ts";
 import { catalog, type Catalog, type CatalogError, type CatalogInput } from "./Catalog.ts";
-import { PaymentCapability, type MoneyProvider } from "./Payments.ts";
-import { Pricing, pricingKey, soleUnitPriceOf, unitsOf } from "./Pricing.ts";
+import { ProviderDescriptor, isProvider, type ProviderLike } from "./Payments.ts";
+import { pricingKey, soleUnitPriceOf, unitsOf } from "./Pricing.ts";
 import { Price, type Tier } from "./Tier.ts";
 
 /** A provider's price for a tier disagrees with the catalog. */
@@ -36,43 +36,23 @@ export class ProviderDuplicate extends Schema.TaggedError<ProviderDuplicate>()(
   },
 ) {}
 
-/** A provider as deploy state can hold it: no layer, no HTTP. */
-export const ProviderDescriptor = Schema.Struct({
-  /** The name `refs` are keyed by, and the router's key. */
-  name: Schema.String,
-  kind: Schema.String,
-  /** Whether this provider can report a payment, which a priced tier needs. */
-  webhook: Schema.Boolean,
-  capabilities: Schema.Array(PaymentCapability),
-  prices: Schema.optional(Schema.Record(Schema.String, Price)),
-  /** What the provider charges per billable unit, per tier and feature. */
-  unitPrices: Schema.optional(
-    Schema.Record(Schema.String, Schema.Record(Schema.String, UnitPrice)),
-  ),
-  /** The full pricing a provider holds per billable feature. */
-  usagePrices: Schema.optional(Schema.Record(Schema.String, Schema.Record(Schema.String, Pricing))),
-  /** What the provider charges per seat, per tier and feature. */
-  seatPrices: Schema.optional(
-    Schema.Record(Schema.String, Schema.Record(Schema.String, UnitPrice)),
-  ),
-  /** Whether the vendor's seat count is per feature or per subscription. */
-  seatScope: Schema.optional(Schema.Literals(["feature", "subscription"])),
-});
-
-export type ProviderDescriptor = typeof ProviderDescriptor.Type;
+export { ProviderDescriptor };
 
 /** Drop the runtime layer; keep what a deploy needs to validate and record. */
-export const providerDescriptor = (provider: MoneyProvider): ProviderDescriptor => ({
-  name: provider.name,
-  kind: provider.kind,
-  webhook: provider.webhook !== undefined,
-  capabilities: [...provider.capabilities],
-  ...(provider.prices === undefined ? {} : { prices: provider.prices }),
-  ...(provider.unitPrices === undefined ? {} : { unitPrices: provider.unitPrices }),
-  ...(provider.usagePrices === undefined ? {} : { usagePrices: provider.usagePrices }),
-  ...(provider.seatPrices === undefined ? {} : { seatPrices: provider.seatPrices }),
-  ...(provider.seatScope === undefined ? {} : { seatScope: provider.seatScope }),
-});
+export const providerDescriptor = (provider: ProviderLike): ProviderDescriptor =>
+  isProvider(provider)
+    ? provider.descriptor
+    : {
+        name: provider.name,
+        kind: provider.kind,
+        webhook: provider.webhook !== undefined,
+        capabilities: [...provider.capabilities],
+        ...(provider.prices === undefined ? {} : { prices: provider.prices }),
+        ...(provider.unitPrices === undefined ? {} : { unitPrices: provider.unitPrices }),
+        ...(provider.usagePrices === undefined ? {} : { usagePrices: provider.usagePrices }),
+        ...(provider.seatPrices === undefined ? {} : { seatPrices: provider.seatPrices }),
+        ...(provider.seatScope === undefined ? {} : { seatScope: provider.seatScope }),
+      };
 
 /** The store a Stack writes its event log to. */
 export type Store =
@@ -165,7 +145,7 @@ export interface ValidateBillingProps {
    * starts on; an account that already holds a vendor reference stays on the
    * provider that reference names. Every name must be distinct.
    */
-  readonly providers?: ReadonlyArray<MoneyProvider>;
+  readonly money?: ReadonlyArray<ProviderLike>;
 }
 
 /**
@@ -174,7 +154,7 @@ export interface ValidateBillingProps {
  */
 export interface ValidatedBilling {
   readonly catalog: Catalog;
-  readonly providers: ReadonlyArray<MoneyProvider>;
+  readonly money: ReadonlyArray<ProviderLike>;
   readonly descriptors: ReadonlyArray<ProviderDescriptor>;
 }
 
@@ -187,7 +167,8 @@ export interface ValidateStackProps extends ValidateBillingProps {
 export interface ValidatedBillingStack {
   readonly id: string;
   readonly catalog: Catalog;
-  readonly providers: ReadonlyArray<MoneyProvider>;
+  readonly money: ReadonlyArray<ProviderLike>;
+  readonly descriptors: ReadonlyArray<ProviderDescriptor>;
   readonly store: Store;
 }
 
@@ -512,13 +493,13 @@ export const validateBilling = (
 ): Effect.Effect<ValidatedBilling, BillingValidationError> =>
   Effect.gen(function* () {
     const parsed = yield* catalog(props.catalog);
-    const providers = props.providers ?? [];
-    const descriptors = providers.map(providerDescriptor);
+    const money = props.money ?? [];
+    const descriptors = money.map(providerDescriptor);
     const invalid = validateProviderMappings(parsed, descriptors, options);
 
     if (invalid !== null) return yield* invalid;
 
-    return { catalog: parsed, providers, descriptors };
+    return { catalog: parsed, money, descriptors };
   });
 
 /**
@@ -534,6 +515,7 @@ export const validateStack = (
   Effect.map(validateBilling(props), (billing) => ({
     id,
     catalog: billing.catalog,
-    providers: billing.providers,
+    money: billing.money,
+    descriptors: billing.descriptors,
     store: props.store ?? MemoryStore(),
   }));

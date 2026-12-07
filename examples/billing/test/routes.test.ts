@@ -2,6 +2,7 @@ import { describe, expect, it } from "@alchemy.run/test";
 import {
   Check,
   InsecureDevGuards,
+  Manual,
   Paykit,
   moneyRoutes,
   Subscription,
@@ -10,8 +11,11 @@ import {
 import { Polar, type PolarClient } from "@potion.run/paykit-polar";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
-import { billing, Provider } from "../src/billing.config.ts";
+import { billing } from "../src/billing.config.ts";
 import { pro, proPrice } from "../src/catalog.ts";
+
+/** A runtime value for the paths that take one directly; the deploy uses the tag. */
+const Provider = Manual();
 
 const account = "acct_routes";
 const secret = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw";
@@ -41,7 +45,12 @@ const polar = (asked: Array<Record<string, unknown>> = []) =>
   });
 
 const world = (provider: MoneyProvider) =>
-  Paykit.world({ ...billing, providers: [provider], guards: InsecureDevGuards });
+  Paykit.world({
+    ...billing,
+    database: undefined,
+    money: [provider],
+    guards: InsecureDevGuards,
+  });
 
 /** An independent HMAC over Polar's signed string, as a delivery would carry. */
 const signed = (body: unknown): { headers: Record<string, string>; body: string } => {

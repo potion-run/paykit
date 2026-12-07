@@ -23,8 +23,8 @@ pnpm --filter @potion.run/example-billing dev    # alchemy dev
 | `src/billing.config.ts` | The provider, the catalog and the store, as one declaration. |
 | `src/Billing.layer.ts` | That declaration as the world, on `Domain.InMemory`. |
 | `src/Tenant.ts` | The end API: one account's verbs, taking declared features and plans. |
-| `src/SqlBilling.ts` | The same model on SQL: `billingOnSql(d1)` is what the Worker and the SQL test both call. |
-| `src/BillingDatabase.ts` | The D1 database, with the generated migration file. |
+| `src/SqlBilling.ts` | The SQL test host: the same world over a D1-shaped executor. |
+| `src/BillingDatabase.ts` | The D1 resource and the `Database` layer the deploy migrates and the Worker hosts on. |
 | `src/BillingMcp.ts` | The tenant Api as MCP tools, captured from the world the Worker built. |
 | `src/BillingWorker.ts` | `/api` for an account, `/admin` for an operator, `/mcp` for an agent — from one model. |
 | `alchemy.run.ts` | `Paykit.BillingStack` validates the catalog and records it; the Worker is released beside it. |
@@ -145,9 +145,10 @@ what the account it acts for can reach. There is no second tool list to keep in 
 
 ## Where the data lives
 
-`billingOnSql(d1)` is the whole wiring, and `d1` is the only platform-specific piece — which is why
-`test/sql.test.ts` can run the same function over SQLite. In the Worker it is
-`Cloudflare.D1.QueryDatabase(BillingDatabase)`; in a test it is a `D1Like` over `bun:sqlite`.
+`Paykit.world({ database: BillingDatabaseLive })` is the whole wiring: the world builds the event
+log, platform and read store from the port, and the D1 binding is the only platform-specific piece.
+In the Worker the port resolves `Cloudflare.D1.QueryDatabase(BillingDatabase)`; `test/sql.test.ts`
+supplies the same port over a `D1Like` from `bun:sqlite`.
 
 A command writes its events, the state after them, its receipt and its outbox rows in one unit; the
 view that answers `check()` writes its snapshot, its entries and its input rows in one unit. On D1
@@ -157,8 +158,8 @@ same database after a subscribe.
 ## Swapping in a real provider
 
 1. Add the peer: `@alchemy.run/stripe`, or `@potion.run/paykit-polar` for Polar.
-2. Replace `Manual()` with `Stripe()` in `src/billing.config.ts` and map tiers to price handles in the
-   provider config. The catalog does not move, and no file under `src/` changes shape.
+2. Replace the `Provider` tag with a Stripe or Polar tag and provide its layer to the world in
+   `BillingWorker.ts`. The catalog does not move, and no file under `src/` changes shape.
 3. Point the provider's webhook endpoint at `handleWebhook`. The provider's event id becomes the
    command id, so a redelivery is a replay rather than a second charge.
 

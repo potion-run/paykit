@@ -10,14 +10,19 @@ deployment uses it to prove the loop before a payment account exists.
 ```ts title="src/billing.config.ts"
 import { Paykit } from "@potion.run/paykit";
 
-export const Provider = Paykit.Manual();
+export const Provider = Paykit.ManualProvider;
+export const ProviderLive = Paykit.manualLayer();
 
 export const billing = {
   catalog,
-  providers: [Provider],
+  money: [Provider],
   store: Paykit.MemoryStore(),
 } satisfies BillingStackProps;
 ```
+
+The tag is the declaration the deploy validates. `ProviderLive` is the runtime:
+the same world with a different layer runs on [Stripe](/providers/stripe) or
+[Polar](/providers/polar).
 
 ## What it supports
 

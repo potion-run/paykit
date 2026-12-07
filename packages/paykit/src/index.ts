@@ -335,6 +335,8 @@ export type { Column, ColumnType, Index, SchemaDefinition, Table } from "./Migra
 // The billing database: one service, one deploy-time Action, a layer per target.
 export {
   Database,
+  Executor,
+  type ExecutorOptions,
   registerMigrations,
   type DatabaseMigrate,
   type DatabaseService,
@@ -1191,11 +1193,11 @@ export {
 export { TrialDeadlineNotLater } from "./Subscription/TrialDeadlineNotLater.rejection.ts";
 
 // ── 4. providers ────────────────────────────────────────────────────────────
-export { PaymentsMemory as Memory } from "./PaymentsMemory.ts";
+export { MemoryProvider, PaymentsMemory as Memory, memoryLayer } from "./PaymentsMemory.ts";
 
 export type { MemoryPayments, MemoryUsageReport } from "./PaymentsMemory.ts";
 
-export { PaymentsManual as Manual } from "./PaymentsManual.ts";
+export { ManualProvider, PaymentsManual as Manual, manualLayer } from "./PaymentsManual.ts";
 
 // The port's contract as a value, so a vendor package runs the one suite from
 // its own tests.
@@ -1217,7 +1219,9 @@ export {
   PaymentsProvider,
   PaymentsRouter,
   PROVIDER_CAPABILITY,
+  Provider,
   ProviderCapabilityMissing,
+  isProvider,
   MoneyProviderKind,
   defineMoneyProvider,
   normalizeTierPrice,
@@ -1230,6 +1234,7 @@ export {
 export type { ProviderSet } from "./Payments.ts";
 
 export type {
+  AnyProvider,
   BillingVendor,
   MoneyProviderOptions,
   PaymentError,
@@ -1240,7 +1245,11 @@ export type {
   NormalizedTierPrice,
   PricedTier,
   TierPrice,
+  ProviderClass,
+  ProviderLayerOptions,
+  ProviderLike,
   ProviderOperations,
+  ProviderOptions,
   ResolvedProvider,
   UnitPriceMap,
 } from "./Payments.ts";

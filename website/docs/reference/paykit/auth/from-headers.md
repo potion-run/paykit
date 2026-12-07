@@ -20,7 +20,6 @@ in its auth file, and hands the handler that resolver's `actor.id`.
 
 ```typescript
 const handler = yield* Paykit.handler({
-  provider,
   accountOf: (request) => Paykit.accountFromHeaders(request.headers),
 });
 ```

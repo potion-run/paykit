@@ -3,7 +3,7 @@ title: "Paykit"
 description: "The four export groups as one namespace, so the docs' Paykit.feature(...) and the flat named exports are the same functions."
 ---
 
-> **Source:** [`packages/paykit/src/Paykit.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Paykit.ts#L54)
+> **Source:** [`packages/paykit/src/Paykit.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Paykit.ts#L62)
 > **Kind:** Primitive
 
 The four export groups as one namespace, so the docs' `Paykit.feature(...)`
@@ -29,7 +29,7 @@ const pro = Paykit.plan({
 
 const billing = yield* Paykit.BillingStack("Billing", {
   store: Paykit.MemoryStore(),
-  providers: [Paykit.Manual()],
+  money: [Paykit.ManualProvider],
   catalog: { features: [messages], tiers: [free, pro] },
 });
 

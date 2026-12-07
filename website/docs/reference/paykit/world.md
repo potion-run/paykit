@@ -3,7 +3,7 @@ title: "world"
 description: "One deployment graph, built from the parts a host chooses."
 ---
 
-> **Source:** [`packages/paykit/src/World.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/World.ts#L205)
+> **Source:** [`packages/paykit/src/World.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/World.ts#L333)
 > **Kind:** Primitive
 
 One deployment graph, built from the parts a host chooses.
@@ -35,14 +35,32 @@ A tier's `topUp` line is catalog data, but the policy that acts on it is the
 deployment's: `autoTopUp` installs it and names the pack a line without one
 buys. Omitted, a crossing records nothing and the line is inert.
 
+A `database` supplies the event log, the platform and the read store in one
+layer, the way `@alchemy.run/ai`'s host layer supplies the place sessions
+run. A memory host keeps the in-process defaults; a SQL host passes
+`D1(Db)`, `Postgres(...)` or `Sqlite(...)` and nothing else changes.
+
 ## A Worker's world
+
+**The model, the catalog, the guards and both binding surfaces**
 
 ```typescript
 const World = Paykit.world({
   catalog: billingCatalog,
   platform: DomainCloudflare.layerDurableObjects(),
   guards: CookieGuards,
-  providers: [Provider],
+  money: [Provider],
   bindings: "both",
+});
+```
+
+**The same world on the deployment's database**
+
+```typescript
+const World = Paykit.world({
+  catalog: billingCatalog,
+  database: D1(BillingDatabase),
+  guards: CookieGuards,
+  money: [Provider],
 });
 ```

@@ -1,12 +1,16 @@
 import { describe, expect, it } from "@alchemy.run/test";
-import { PaymentDeclined, Payments, ProviderCapabilityMissing } from "@potion.run/paykit";
+import { PaymentDeclined, Payments, Provider, ProviderCapabilityMissing } from "@potion.run/paykit";
 import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import {
   STRIPE_API_BASE_URL,
+  STRIPE_CAPABILITIES,
   Stripe,
+  stripeLayer,
   distilledStripeClient,
   stripeBaseUrl,
   stripeClientBindings,
@@ -59,6 +63,13 @@ const recording = (asked: Array<Record<string, unknown>> = []): StripeClient => 
 
 const runWith = <A, E, R>(provider: ReturnType<typeof Stripe>, effect: Effect.Effect<A, E, R>) =>
   effect.pipe(Effect.provide(provider.payments)) as Effect.Effect<A, E | PaymentDeclined, never>;
+
+/** A declaration whose name and kind the Stripe layer must match. */
+class DeclaredStripe extends Provider<DeclaredStripe>()("stripe", {
+  kind: "processor",
+  capabilities: STRIPE_CAPABILITIES,
+  tiers: { pro: { price: proPrice } },
+}) {}
 
 describe("Stripe as a paykit provider", () => {
   it.effect("sells a tier through one checkout, with the price the catalog maps", () =>
@@ -495,6 +506,26 @@ describe("Stripe as a paykit provider", () => {
     expect(typeof client.createInvoice).toBe("function");
     expect(typeof client.createRefund).toBe("function");
   });
+
+  it.effect("backs a provider declaration with a runtime layer", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const context = yield* Layer.build(
+          stripeLayer(DeclaredStripe, {
+            secretKey: Redacted.make("sk_test_1"),
+            origin: "https://app.example.com",
+            tiers,
+            client: recording(),
+          }),
+        );
+
+        const provider = Context.get(context, DeclaredStripe);
+
+        expect(provider.name).toBe("stripe");
+        expect(provider.capabilities.has("checkout")).toBe(true);
+      }),
+    ),
+  );
 
   it("maps the client to the port without the port knowing Stripe", () => {
     const { bindings } = stripeClientBindings(recording(), { origin: "https://app.example.com" });

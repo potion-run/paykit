@@ -3,7 +3,7 @@ title: "StripeBilling"
 description: "Stripe provisioning and the Stripe provider in one call."
 ---
 
-> **Source:** [`packages/paykit-stripe/src/StripeBilling.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit-stripe/src/StripeBilling.ts#L65)
+> **Source:** [`packages/paykit-stripe/src/StripeBilling.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit-stripe/src/StripeBilling.ts#L70)
 > **Kind:** Primitive · **Product:** Stripe
 
 Stripe provisioning and the Stripe provider in one call.
@@ -39,7 +39,7 @@ const stripe = yield* StripeBilling("Stripe", {
   },
 });
 
-yield* Paykit.BillingStack("Billing", { catalog, providers: [stripe] });
+yield* Paykit.BillingStack("Billing", { catalog, money: [stripe] });
 // The Worker receives `stripe.webhookEndpoint.secret` as an Output, minted by
 // the endpoint this call created at https://app.example.com/webhooks/stripe.
 ```

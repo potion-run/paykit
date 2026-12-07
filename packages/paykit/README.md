@@ -51,9 +51,13 @@ const pro = Paykit.plan({
   grants: [Paykit.planItem(messages, { included: 2000, overage: "bill" })],
 });
 
+// A provider is a tag the deploy validates; its layer is the runtime.
+const Provider = Paykit.MemoryProvider;
+const ProviderLive = Paykit.memoryLayer();
+
 const billing = {
   catalog: { features: [messages], tiers: [free, pro] },
-  providers: [Paykit.Memory()],
+  money: [Provider],
   store: Paykit.MemoryStore(),
 };
 
@@ -61,9 +65,11 @@ const billing = {
 const recorded = yield* Paykit.BillingStack("Billing", billing);
 
 // The runtime graph: the model, the catalog, the router and the bindings.
-// A Worker passes its platform; a test and `alchemy dev` take the default.
+// `Layer.provide(ProviderLive)` is the one line that swaps the provider.
 // A development header guard; a production deployment provides its own session.
-const World = Paykit.world({ ...billing, guards: Paykit.InsecureDevGuards });
+const World = Paykit.world({ ...billing, guards: Paykit.InsecureDevGuards }).pipe(
+  Layer.provide(ProviderLive),
+);
 
 yield* Effect.gen(function* () {
   const subscribe = yield* Paykit.Subscribe("acct_1");
@@ -425,7 +431,7 @@ refuses a mapping whose amount, currency or interval disagrees with the catalog
 | `Paykit.Subscribe(account)` | a hosted checkout URL, an invoice id, or `{ activated: true }` for a free tier |
 | `Paykit.Portal(account)` | the provider's customer portal, when it declares one |
 | `Paykit.Webhook()` | the webhook edge as a binding: `(event) => WebhookAction`, services resolved once |
-| `Paykit.handler({ provider })` | the deployment's paths as a request function and as `handler.fetch`, an `HttpEffect` that reads the ambient request |
+| `Paykit.handler()` | the deployment's paths as a request function and as `handler.fetch`, an `HttpEffect` that reads the ambient request; the money paths use the provider the world was built with |
 
 All money is `Schema.Int` minor units with a currency on every amount. A provider that does not
 implement an optional op fails with `ProviderCapabilityMissing`; nothing degrades silently.
@@ -437,20 +443,26 @@ open holds, not a counter a command writes.
 
 ## SQL hosts
 
-`SqlEventLog`, `SqlPlatform` and `SqlBillingReadStore` are the SQL world; the
-driver is the one platform-specific piece. `Paykit.d1Executor` adapts a D1
-binding, and `Paykit.postgresExecutor` adapts Alchemy's
-`@alchemy.run/sql/Postgres` client (an `@effect/sql-pg` pool) — which is what a
-Worker uses through Hyperdrive. The driver owns the placeholder dialect, the
-transaction and its isolation; the store states what belongs together and the
-driver decides how.
+`Paykit.world({ database })` is the whole SQL host: pass `D1(Db)`,
+`Postgres(...)`, `Sqlite(...)`, `MySQL(...)` or `Drizzle(...)` and the world
+builds the event log, platform and read store from it. The driver is the one
+platform-specific piece.
 
 ```ts
-const client = yield* SQL.Postgres({ url: hyperdrive.connectionString });
-const sql = Paykit.postgresExecutor(client);
-const log = Paykit.SqlEventLog(sql, { now, schema: "billing" });
-const { platform } = Paykit.SqlPlatform(sql, log, { now, schema: "billing" });
+const World = Paykit.world({
+  ...billing,
+  database: Postgres(hyperdrive.connectionString),
+  guards: CookieGuards,
+});
 ```
+
+`SqlEventLog`, `SqlPlatform` and `SqlBillingReadStore` remain the primitives for
+a host that already has an executor and assembles its own graph.
+`Paykit.d1Executor` adapts a D1 binding, and `Paykit.postgresExecutor` adapts
+Alchemy's `@alchemy.run/sql/Postgres` client (an `@effect/sql-pg` pool) — which
+is what a Worker uses through Hyperdrive. The driver owns the placeholder
+dialect, the transaction and its isolation; the store states what belongs
+together and the driver decides how.
 
 `examples/postgres` is the whole wiring: a Hyperdrive configuration, Alchemy's
 migration registry at deploy, and one Worker.
@@ -459,8 +471,8 @@ migration registry at deploy, and one Worker.
 
 | Provider | Kind | Required purchase path | Optional ops |
 | --- | --- | --- | --- |
-| `Paykit.Memory()` | memory | checkout + invoice | charge, refund, portal, setup, usage, quantity |
-| `Paykit.Manual()` | manual | invoice | refund |
+| `MemoryProvider` | memory | checkout + invoice | charge, refund, portal, setup, usage, quantity |
+| `ManualProvider` | manual | invoice | refund |
 
 `Stripe` and `Polar` are their own packages — [`@potion.run/paykit-stripe`](https://github.com/potion-run/paykit/tree/main/packages/paykit-stripe)
 and [`@potion.run/paykit-polar`](https://github.com/potion-run/paykit/tree/main/packages/paykit-polar) — because they own a vendor's HTTP, auth,

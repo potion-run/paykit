@@ -3,7 +3,7 @@ title: "SqlPlatform"
 description: "Exports `SqlPlatform`, `layerSqlPlatform`."
 ---
 
-> **Source:** [`packages/paykit/src/Store/SqlPlatform.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Store/SqlPlatform.ts#L57)
+> **Source:** [`packages/paykit/src/Store/SqlPlatform.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Store/SqlPlatform.ts#L58)
 
 ## SqlPlatform
 

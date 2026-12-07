@@ -7,7 +7,10 @@ import { billingCatalog } from "./catalog.ts";
  * Declaring it separately keeps its own type and leaves no positional read of
  * the world's provider list in user code.
  */
-export const Provider = Paykit.Manual();
+export const Provider = Paykit.ManualProvider;
+
+/** A fresh manual provider for every world build. */
+export const ProviderLive = Paykit.manualLayer();
 
 /**
  * The one declaration the deploy and the test read.
@@ -18,6 +21,6 @@ export const Provider = Paykit.Manual();
  */
 export const billing = {
   catalog: billingCatalog,
-  providers: [Provider],
+  money: [Provider],
   store: Paykit.Postgres({ url: Config.Redacted("POSTGRES_URL"), schema: "billing" }),
 } satisfies BillingStackProps;

@@ -16,16 +16,20 @@ unchanged deploy does no database work.
 The model is hosted by whatever process runs it:
 
 ```ts
-import * as SQL from "@alchemy.run/sql/MySQL";
-import { mysqlExecutor } from "@potion.run/paykit";
+import { Paykit } from "@potion.run/paykit";
+import { MySQL } from "@potion.run/paykit/Database/MySQL";
 
-const client = yield* SQL.MySQL({ url: connectionString });
-const { world } = billingOnMysql(mysqlExecutor(client));
+const World = Paykit.world({
+  ...billing,
+  database: MySQL(connectionString),
+  guards: CookieGuards,
+});
 ```
 
-`SQL.MySQL` is Alchemy's `@effect/sql-mysql2` client: one pool per execution,
-closed when the event settles. MySQL binds `?` natively, so paykit's adapter
-does not rewrite placeholders.
+`MySQL` is the target layer: paykit builds the event log, platform and read
+store from it, and the connection is opened per execution and closed when the
+event settles. MySQL binds `?` natively, so paykit's adapter does not rewrite
+placeholders.
 
 ## What is MySQL-specific
 
@@ -46,6 +50,6 @@ this repo is. Without it the case is skipped so CI stays green; with it the case
 drops the `billing_*` tables, applies the shipped files, runs the model and
 checks the event log. Run it in `live.yml`, not in a pull request from a fork.
 
-A Worker reaches MySQL through a Hyperdrive MySQL origin; point `mysqlExecutor`
-at the client `SQL.MySQL` builds from that connection string. Do not open a
-socket at module scope in a Worker.
+A Worker reaches MySQL through a Hyperdrive MySQL origin; pass that connection
+string to `MySQL(...)` as the world's `database`, and do not open a socket at
+module scope in a Worker.

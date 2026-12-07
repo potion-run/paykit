@@ -1,11 +1,9 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { Paykit } from "@potion.run/paykit";
-import { D1 } from "@potion.run/paykit/Database/D1";
 import * as Alchemy from "alchemy";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { billing } from "./src/billing.config.ts";
-import { BillingDatabase } from "./src/BillingDatabase.ts";
 import BillingWorker from "./src/BillingWorker.ts";
 
 /**
@@ -19,12 +17,9 @@ import BillingWorker from "./src/BillingWorker.ts";
  * `Paykit.providers()` is what makes the resource callable at all: a resource
  * with no provider layer cannot reconcile.
  *
- * The `store` this records is a deploy-time kind, not the Worker's runtime
- * store: the database is the D1 resource beside it, and `billingOnSql` in
- * `src/SqlBilling.ts` is what the Worker and the SQL test actually read. A
- * deployment that manages a Postgres connection records it here as
- * `Paykit.Postgres({ url: Config.Redacted("DATABASE_URL") })`; the recorded
- * kind is what a later deploy diffs.
+ * The `store` this records is a deploy-time kind. The database layer beside it
+ * is the connection: the deploy provides it to migrate, and the Worker provides
+ * the same layer to `Paykit.world` — one declaration of where the ledger lives.
  */
 const BillingExample = Alchemy.Stack(
   "BillingExample",
@@ -36,7 +31,6 @@ const BillingExample = Alchemy.Stack(
     // The database layer is what turns `migrate: true` into the deploy Action:
     // it supplies the target's identity and its two-stage migration connection.
     const recorded = yield* Paykit.BillingStack("Billing", { ...billing, migrate: true }).pipe(
-      Effect.provide(D1(BillingDatabase)),
       Effect.orDie,
     );
 

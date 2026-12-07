@@ -131,7 +131,7 @@ const pro = Paykit.plan({
 const billing = {
   catalog: { features: [messages], tiers: [free, pro] },
   // `Stripe` is from `@potion.run/paykit-stripe`; the core names no vendor.
-  providers: [Stripe({ secretKey, origin, tiers: stripeTiers })],
+  money: [Stripe({ secretKey, origin, tiers: stripeTiers })],
   store: Paykit.Postgres({ url: Config.Redacted("DATABASE_URL"), schema: "billing" }),
 };
 
@@ -809,10 +809,11 @@ else. The root `pnpm typecheck` builds every package through project references,
   both, including that a failed unit commits nothing.
 
   What is missing is the vendor side of the money plane, not the store. The example's Worker runs on
-  a hosted database: `billingOnSql(d1)` builds the platform from the binding, `SqlBillingReadStore`
-  puts the read models in the same schema, and the generated `migrations/*.sql` files — rendered from
-  `migrationFiles` — are the DDL. `examples/billing/test/sql.test.ts` runs that same wiring over SQLite
-  and asserts the event, the view row and the read-model page are rows in one database.
+  a hosted database: `Paykit.world({ ...billing, database: D1(BillingDatabase) })` builds the event
+  log, the platform and the read store from the binding, and the generated `migrations/*.sql` files —
+  rendered from `migrationFiles` — are the DDL. `examples/billing/test/sql.test.ts` runs that same
+  wiring over SQLite and asserts the event, the view row and the read-model page are rows in one
+  database.
 - **Stripe and Polar are both paykit-shaped packages.** `@potion.run/paykit-stripe` and
   `@potion.run/paykit-polar` each build a client on their distilled SDK and return the provider the
   catalog needs, so a deployment writes one call and no bindings. Each package's `Payments.ts` is

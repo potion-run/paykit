@@ -14,10 +14,11 @@ import { catalog } from "../../src/Catalog.ts";
 import { CatalogService } from "../../src/CatalogService.ts";
 import { messages } from "../../src/Feature.ts";
 import { Payments, PaymentsRouter } from "../../src/Payments.ts";
+import type { ProviderLike } from "../../src/Payments.ts";
 import { PaymentsManual } from "../../src/PaymentsManual.ts";
 import { PaymentsMemory } from "../../src/PaymentsMemory.ts";
 import { tier } from "../../src/Tier.ts";
-import { world, type PaykitWorldOptions } from "../../src/World.ts";
+import { world, type PaykitBindings, type PaykitWorldOptions } from "../../src/World.ts";
 
 const testCatalog = Effect.runSync(
   catalog({
@@ -42,7 +43,9 @@ const pricedCatalog = Effect.runSync(
 );
 
 /** Build a world and report the tagged error it refused with, if any. */
-const refusalOf = (options: PaykitWorldOptions) =>
+const refusalOf = <Pv extends ReadonlyArray<ProviderLike>>(
+  options: PaykitWorldOptions<never, never, PaykitBindings, never, Pv>,
+) =>
   Effect.gen(function* () {
     const exit = yield* Effect.exit(
       Effect.serviceOption(CatalogService).pipe(Effect.provide(world(options))),
@@ -147,7 +150,7 @@ describe("world", () => {
       const error = yield* refusalOf({
         catalog: testCatalog,
         guards: InsecureDevGuards,
-        providers: [PaymentsMemory(), PaymentsMemory()],
+        money: [PaymentsMemory(), PaymentsMemory()],
       });
 
       expect(error?._tag).toBe("ProviderDuplicate");
@@ -161,7 +164,7 @@ describe("world", () => {
       const error = yield* refusalOf({
         catalog: pricedCatalog,
         guards: InsecureDevGuards,
-        providers: [
+        money: [
           {
             ...PaymentsMemory(),
             prices: { pro: { amount: 2000, currency: "usd", interval: "month" as const } },
@@ -183,7 +186,7 @@ describe("world", () => {
       const error = yield* refusalOf({
         catalog: pricedCatalog,
         guards: InsecureDevGuards,
-        providers: [{ ...PaymentsManual(), capabilities: new Set(["refund"] as const) }],
+        money: [{ ...PaymentsManual(), capabilities: new Set(["refund"] as const) }],
       });
 
       expect(error?._tag).toBe("NoPurchasePath");
@@ -230,7 +233,7 @@ describe("world", () => {
       expect(yield* provided(Check)).toBe(true);
     }).pipe(
       Effect.provide(
-        world({ catalog: testCatalog, guards: InsecureDevGuards, providers: [PaymentsMemory()] }),
+        world({ catalog: testCatalog, guards: InsecureDevGuards, money: [PaymentsMemory()] }),
       ),
     ),
   );
@@ -257,7 +260,7 @@ describe("world", () => {
         world({
           catalog: testCatalog,
           guards: InsecureDevGuards,
-          providers: [PaymentsMemory(), PaymentsManual()],
+          money: [PaymentsMemory(), PaymentsManual()],
         }),
       ),
     ),

@@ -90,7 +90,7 @@ const open = (tierId: Stock, provider: string) =>
 const worldOf = (provider: MoneyProvider) =>
   world({
     catalog: providerCatalog,
-    providers: [provider],
+    money: [provider],
     guards: InsecureDevGuards,
     bindings: "tenant",
   });

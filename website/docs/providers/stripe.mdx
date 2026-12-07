@@ -9,79 +9,67 @@ then records what Stripe collects.
 
 ## Deploy the vendor objects
 
-`StripeBilling` creates a product per sold plan, a price per price the catalog
-states, and a meter per metered feature. It returns the provider the billing
-stack validates, plus the ids the Worker needs:
+`StripeBilling` creates a product per sold plan, a price per price the catalog states, and a meter
+per metered feature. It returns the deploy's sold handles, the endpoint and the flat `bindings` the
+Worker installs.
 
 ```ts title="alchemy.run.ts"
-import * as Stripe from "@alchemy.run/stripe";
+import * as AlchemyStripe from "@alchemy.run/stripe";
 import { StripeBilling } from "@potion.run/paykit-stripe";
-import * as Layer from "effect/Layer";
+import { Billing, billingCatalog } from "./src/catalog.ts";
 
-const providers = Layer.mergeAll(Cloudflare.providers(), Paykit.providers()).pipe(
-  Layer.provideMerge(Stripe.providers()),
-);
-
-const billing = yield* StripeBilling("StripeBilling", {
+const stripe = yield* StripeBilling("StripeBilling", {
   secretKey,
   origin: "https://app.example.com",
-  tiers: stripeTiers,
-}).pipe(Effect.provide(Stripe.providers()));
+  tiers: Billing.tiers ?? {},
+}).pipe(Effect.provide(AlchemyStripe.providers()));
 
 const recorded = yield* Paykit.BillingStack("Billing", {
   catalog: billingCatalog,
-  providers: [billing],
+  money: [Billing],
+});
+
+const worker = yield* Cloudflare.Worker("StripeWorker", {
+  main: "./src/StripeWorker.ts",
+  env: stripe.bindings,
 });
 ```
 
-`stripeTiers` repeats the catalog's prices in the shape Stripe sells them:
-`{ pro: { price: proPrice, usage: { messages: messagePrice } } }`. The deploy
-copies each price onto the object it creates, so the model and the invoice agree.
+`Billing` is the declaration; `stripeTiers` on it is the catalog price map in the shape Stripe sells
+it. The deploy copies each price onto the object it creates, so the model and the invoice agree.
 
-`billing.sold` carries the ids: `sold.prices.pro`, `sold.usage.pro.messages` and
-`sold.meters.messages`. Bind them into the Worker's environment.
+```ts title="src/catalog.ts"
+import { Paykit } from "@potion.run/paykit";
+import { Stripe } from "@potion.run/paykit-stripe";
 
-`billing.webhookEndpoint` is the endpoint the deploy created: `resource` is the
-vendor object, and `secret` is the signing key Stripe minted at create. Bind the
-secret into the Worker's environment, so no one copies it out of the dashboard:
-
-```ts title="alchemy.run.ts"
-const worker = yield* Cloudflare.Worker("Worker", {
-  main: "./src/Worker.ts",
-  env: { STRIPE_WEBHOOK_SECRET: billing.webhookEndpoint.secret },
-});
+export class Billing extends Paykit.Provider<Billing>()(
+  "stripe",
+  Stripe.declaration(stripeTiers),
+) {}
 ```
+
+`stripe.bindings` is the Worker's environment in one record: the secret key, the origin, the signing
+secret the endpoint minted, and every sold handle under the keys `Stripe.live` reads. The values are
+Outputs, so the deploy installs them when they resolve. `stripe.sold` and `stripe.webhookEndpoint`
+remain for a console or a test.
 
 ## Build the runtime provider
 
-The Worker resolves the lookup keys and the meter name from its environment. A
-lookup key is stable, but it carries the stage, so the Worker reads the deploy's
-output instead of rebuilding the convention:
-
 ```ts title="src/billing.ts"
-import { Stripe } from "@potion.run/paykit-stripe";
-import * as Redacted from "effect/Redacted";
+import { Stripe, type StripeEnv } from "@potion.run/paykit-stripe";
+import * as Layer from "effect/Layer";
 
-export const provider = Stripe({
-  secretKey: Redacted.make(env.STRIPE_SECRET_KEY),
-  origin: "https://app.example.com",
-  tiers: {
-    pro: {
-      price: proPrice,
-      lookupKey: env.STRIPE_PRICE_PRO,
-      usage: {
-        messages: { unitPrice: messagePrice, lookupKey: env.STRIPE_MESSAGES_PRICE },
-      },
-    },
-  },
-  meters: { messages: env.STRIPE_MESSAGES_METER },
-  webhookSecret: Redacted.make(env.STRIPE_WEBHOOK_SECRET),
-});
+export const BillingLive = (env: StripeEnv) => Stripe.live(Billing, env);
+
+const World = Paykit.world({ ...billing, money: [Billing] }).pipe(
+  Layer.provide(BillingLive(env)),
+);
 ```
 
-The provider needs the secret key at runtime. The billing stack takes the same
-key from the same environment variable, so one value drives the deploy and the
-Worker.
+`Stripe.live` reads the flat keys `stripe.bindings` wrote and fills the tier map from `Billing.tiers`,
+so a lookup key is stated once and no price is repeated in the Worker. A test uses
+`Stripe.value(Billing, env, fakeClient)` for the same value; `Stripe.layer(Billing, props)` remains
+for a caller that writes the props by hand.
 
 ## Deliveries
 

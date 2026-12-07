@@ -1,4 +1,5 @@
 import * as Effect from "effect/Effect";
+import type * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { BillingStack as BillingStackResource } from "./BillingStack.resource.ts";
 import type { BillingStore } from "./BillingStack.resource.ts";
@@ -6,7 +7,7 @@ import type { BillingStackShape } from "./BillingStack.resource.ts";
 import type { Catalog, CatalogInput } from "./Catalog.ts";
 import { Database } from "./Database/Database.ts";
 import { registerDatabaseMigration } from "./Database/Migrate.ts";
-import type { MoneyProvider } from "./Payments.ts";
+import type { ProviderLike } from "./Payments.ts";
 import { MemoryStore, type ProviderDescriptor, type Store, validateBilling } from "./Stack.ts";
 
 /**
@@ -15,7 +16,7 @@ import { MemoryStore, type ProviderDescriptor, type Store, validateBilling } fro
  * deployment can export one `billing` object and pass it to `BillingStack`,
  * `world` and `PaykitAtom.make`.
  */
-export interface BillingStackProps {
+export interface BillingStackProps<R = never> {
   /** Plain catalog data; provider ids belong in provider config, never here. */
   readonly catalog: CatalogInput;
   /**
@@ -23,7 +24,16 @@ export interface BillingStackProps {
    * starts on; an account that already holds a vendor reference stays on the
    * provider that reference names. Every name must be distinct.
    */
-  readonly providers?: ReadonlyArray<MoneyProvider>;
+  readonly money?: ReadonlyArray<ProviderLike>;
+  /**
+   * The database the deploy migrates. The same layer is what `world` takes as
+   * `database`, so a deployment declares its ledger once. Absent, a
+   * `Paykit.Database` layer in context is used, as before.
+   *
+   * The layer has no requirements of its own; a target that needs one (a
+   * Drizzle pool built from an Effect) is provided around the call instead.
+   */
+  readonly database?: Layer.Layer<Database, never, R>;
   /**
    * The store kind the deploy records for drift. A host whose ledger lives in a
    * platform — D1, Durable Objects — records that kind, so a later deploy can
@@ -58,7 +68,7 @@ export interface BillingDeployment {
   /** Every tier id the catalog sells. */
   readonly tiers: ReadonlyArray<string>;
   /** The providers as state holds them. */
-  readonly providers: ReadonlyArray<ProviderDescriptor>;
+  readonly money: ReadonlyArray<ProviderDescriptor>;
   /** The store the deployment declared. */
   readonly store: Store;
 }
@@ -96,11 +106,12 @@ const storeKindOf = (store: Store): BillingStore => {
  * store, not in this resource, so teardown never cancels a subscription,
  * refunds a charge or deletes a customer.
  *
- * The props take `MoneyProvider` values because that is what a deployment has.
- * The resource records `ProviderDescriptor`s because state is JSON: a
- * provider's `Layer` is runtime config, and the descriptor is what a later
- * deploy can diff. That mapping happens here, once, so `providerDescriptor`
- * never appears in user code.
+ * The props take provider declarations because that is what a deployment has.
+ * A `Provider` tag carries the descriptor the deploy validates; a runtime
+ * `MoneyProvider` value is the lower-level form. The resource records
+ * `ProviderDescriptor`s because state is JSON: a provider's `Layer` is runtime
+ * config, and the descriptor is what a later deploy can diff. That mapping
+ * happens here, once, so `providerDescriptor` never appears in user code.
  *
  * The error channel is the same tagged union `validateStack` returns, so
  * `Effect.orDie` at the stack boundary is a choice rather than a workaround.
@@ -110,7 +121,7 @@ const storeKindOf = (store: Store): BillingStore => {
  * ```typescript
  * const billing = yield* Paykit.BillingStack("Billing", {
  *   catalog: { features: [messages], tiers: [free, pro] },
- *   providers: [Paykit.Manual()],
+ *   money: [Paykit.ManualProvider],
  *   store: Paykit.MemoryStore(),
  * });
  *
@@ -121,9 +132,9 @@ const storeKindOf = (store: Store): BillingStore => {
  * @primitive
  * @product Billing
  */
-export const BillingStack = Effect.fn("Paykit.BillingStack")(function* (
+export const BillingStack = Effect.fn("Paykit.BillingStack")(function* <R = never>(
   id: string,
-  props: BillingStackProps,
+  props: BillingStackProps<R>,
 ) {
   // One validating Effect for the catalog and the money plane: the same one
   // `validateStack` and `world` run, so a deploy cannot accept a declaration a
@@ -137,10 +148,13 @@ export const BillingStack = Effect.fn("Paykit.BillingStack")(function* (
     store: storeKindOf(store),
   });
 
-  // A `Paykit.Database` layer in context is what turns the declaration into a
-  // migration. Absent — a test, a memory host — the call records the catalog and
-  // does no database work.
-  const database = yield* Effect.serviceOption(Database);
+  // A database layer — declared here or in context — is what turns the
+  // declaration into a migration. Absent, a test or a memory host, the call
+  // records the catalog and does no database work.
+  const database =
+    props.database === undefined
+      ? yield* Effect.serviceOption(Database)
+      : Option.some(yield* Effect.provide(props.database)(Database));
 
   if (Option.isSome(database)) {
     const effect: unknown = registerDatabaseMigration(database.value, id, {
@@ -158,7 +172,7 @@ export const BillingStack = Effect.fn("Paykit.BillingStack")(function* (
     resource,
     catalog: billing.catalog,
     tiers: billing.catalog.tiers.map((tier) => tier.id),
-    providers: billing.descriptors,
+    money: billing.descriptors,
     store,
   };
 });

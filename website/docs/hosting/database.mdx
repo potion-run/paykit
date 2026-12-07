@@ -49,27 +49,44 @@ The driver is a peer dependency, so a Worker that imports the package must not p
 | Postgres (Hyperdrive, Neon, Aurora, plain) | `@potion.run/paykit/Database/Postgres` | Hyperdrive inside a Worker, `pg` where sockets exist | `migrate.connect` uses the origin URL |
 | Postgres a Drizzle instance opened | `@potion.run/paykit/Database/Drizzle` | the `pg` pool behind `db.$client` | the same pool, unless `migrate: false` |
 | MySQL (PlanetScale, RDS, Hyperdrive MySQL) | `@potion.run/paykit/Database/MySQL` | `@effect/sql-mysql2` per execution | `migrate.connect` uses the origin URL |
+| An executor a test or host already opened | `@potion.run/paykit/Database` (`Executor`) | the executor itself | none; the caller owns the schema |
 
-Provide one layer where the deployment builds its world, and declare `migrate` on the billing stack:
+Declare the database on the billing object. The deploy migrates through it and the world hosts on
+it, so there is one declaration rather than a layer in two places:
 
 ```ts
 import { Paykit } from "@potion.run/paykit";
 import { Postgres } from "@potion.run/paykit/Database/Postgres";
 import * as Config from "effect/Config";
-import * as Effect from "effect/Effect";
 
-Effect.gen(function* () {
-  const url = yield* Config.Redacted("POSTGRES_URL");
+const url = yield* Config.Redacted("POSTGRES_URL");
 
-  yield* Paykit.BillingStack("Billing", { ...billing, migrate: true }).pipe(
-    Effect.provide(Postgres(url, { schema: "billing" })),
-  );
-});
+const billing = {
+  catalog,
+  money: [Billing],
+  database: Postgres(url, { schema: "billing" }),
+  store: Paykit.Postgres({ url, schema: "billing" }),
+};
+
+const recorded = yield* Paykit.BillingStack("Billing", { ...billing, migrate: true });
 ```
 
 The boolean mirrors `BetterAuth({ migrate })`: `true` is explicit, absent means "migrate when a
-layer is provided", and `false` opts out — the application's own pipeline owns the tables. A
-request later reads the executor from `Paykit.Database`.
+layer is provided", and `false` opts out — the application's own pipeline owns the tables.
+
+The same layer is the runtime's world. `Paykit.world` builds the event log, the platform and the
+read store from the target, so the deploy and the Worker name the database once:
+
+```ts
+const World = Paykit.world({ ...billing, guards: CookieGuards }).pipe(
+  Layer.provide(BillingLive),
+);
+```
+
+A Worker provides `World` where it builds the handler; the connection is acquired on that request's
+scope. A memory host omits `database` and keeps `Domain.InMemory` and `MemoryBillingReadStore`.
+A `D1` world is the same shape: `database: D1(BillingDatabase)`. A test that already opened a
+migrated executor passes `database: Executor(sql)`.
 
 **SQLite** is the development and test target. One file, one process, migrations and requests share
 the same connection, and there is nothing to provision. It is what the SQL tests run.

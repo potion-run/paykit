@@ -11,8 +11,9 @@ import {
 import * as Effect from "effect/Effect";
 import { HttpServerRequest } from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as Layer from "effect/Layer";
 import * as Result from "effect/Result";
-import { billing } from "./billing.config.ts";
+import { billing, ProviderLive } from "./billing.config.ts";
 import { free } from "./catalog.ts";
 
 /**
@@ -88,7 +89,7 @@ export default class BillingWorker extends Cloudflare.Worker<BillingWorker>()(
         ...billing,
         guards: InsecureDevGuards,
         platform: DomainCloudflare.layerDurableObjects(),
-      }),
+      }).pipe(Layer.provide(ProviderLive)),
     ),
     Effect.orDie,
   ),

@@ -5,6 +5,8 @@
 
 export { Database, type DatabaseMigrate, type DatabaseService } from "./Database.ts";
 
+export { Executor, type ExecutorOptions } from "./Executor.ts";
+
 export {
   registerMigrations,
   type MigrateOutput,

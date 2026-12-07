@@ -1,8 +1,8 @@
 import { describe, expect, it } from "@alchemy.run/test";
 import { Check, moneyRoutes, Paykit, type MoneyProvider } from "@potion.run/paykit";
-import type { StripeClient } from "@potion.run/paykit-stripe";
+import { type StripeClient, type StripeEnv } from "@potion.run/paykit-stripe";
 import * as Effect from "effect/Effect";
-import { providerOf, worldOptions, type StripeEnv } from "../src/Billing.ts";
+import { providerOf, worldOptions } from "../src/Billing.ts";
 import { pro, proPrice } from "../src/catalog.ts";
 
 const account = "acct_stripe_example";
@@ -11,9 +11,10 @@ const secret = "whsec_stripe_example_secret";
 const env: StripeEnv = {
   STRIPE_SECRET_KEY: "sk_test_example",
   STRIPE_WEBHOOK_SECRET: secret,
+  STRIPE_ORIGIN: "https://app.example.com",
   STRIPE_PRICE_PRO: "paykit_dev_pro",
-  STRIPE_MESSAGES_PRICE: "paykit_dev_messages",
-  STRIPE_MESSAGES_METER: "paykit_dev_messages",
+  STRIPE_USAGE_PRO_MESSAGES: "paykit_dev_messages",
+  STRIPE_METER_MESSAGES: "paykit_dev_messages",
 };
 
 /** A stand-in for Stripe: no key, no account, the same calls a deployment makes. */
@@ -97,7 +98,7 @@ describe("the Stripe example", () => {
       expect(asked).toHaveLength(1);
       expect(asked[0]?.priceIds).toEqual([
         `price_${env.STRIPE_PRICE_PRO}`,
-        `price_${env.STRIPE_MESSAGES_PRICE}`,
+        `price_${env.STRIPE_USAGE_PRO_MESSAGES}`,
       ]);
 
       // 2. Stripe says it was paid, signed with its own secret.

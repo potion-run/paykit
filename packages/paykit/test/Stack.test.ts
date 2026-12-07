@@ -55,13 +55,13 @@ describe("Stack", () => {
     Effect.gen(function* () {
       const billing = yield* validateStack("Billing", {
         catalog: proCatalog,
-        providers: [PaymentsMemory()],
+        money: [PaymentsMemory()],
         store: MemoryStore(),
       });
 
       expect(billing.catalog.features.length).toBe(1);
       expect(billing.catalog.tiers.length).toBe(1);
-      expect(billing.providers.length).toBe(1);
+      expect(billing.money.length).toBe(1);
       expect(billing.store._tag).toBe("MemoryStore");
     }),
   );
@@ -70,13 +70,13 @@ describe("Stack", () => {
     Effect.gen(function* () {
       const d1 = yield* validateStack("Billing", {
         catalog: proCatalog,
-        providers: [PaymentsMemory()],
+        money: [PaymentsMemory()],
         store: D1Store(),
       });
 
       const durable = yield* validateStack("Billing", {
         catalog: proCatalog,
-        providers: [PaymentsMemory()],
+        money: [PaymentsMemory()],
         store: DurableObjectStore(),
       });
 
@@ -122,7 +122,7 @@ describe("Stack", () => {
       };
 
       const exit = yield* Effect.exit(
-        validateStack("Billing", { catalog: proCatalog, providers: [provider] }),
+        validateStack("Billing", { catalog: proCatalog, money: [provider] }),
       );
 
       expect(Exit.isFailure(exit)).toBe(true);
@@ -152,10 +152,10 @@ describe("Stack", () => {
 
       const billing = yield* validateStack("Billing", {
         catalog: postpaidCatalog,
-        providers: [provider],
+        money: [provider],
       });
 
-      expect(billing.providers[0]?.unitPrices).toEqual({
+      expect(billing.descriptors[0]?.unitPrices).toEqual({
         postpaid: { messages: unitPrice },
       });
     }),
@@ -170,7 +170,7 @@ describe("Stack", () => {
       };
 
       const error = yield* Effect.flip(
-        validateStack("Billing", { catalog: postpaidCatalog, providers: [provider] }),
+        validateStack("Billing", { catalog: postpaidCatalog, money: [provider] }),
       );
 
       expect(error._tag).toBe("CatalogPriceMismatch");
@@ -192,7 +192,7 @@ describe("Stack", () => {
       };
 
       const error = yield* Effect.flip(
-        validateStack("Billing", { catalog: proCatalog, providers: [provider] }),
+        validateStack("Billing", { catalog: proCatalog, money: [provider] }),
       );
 
       expect(error._tag).toBe("CatalogPriceMismatch");
@@ -209,7 +209,7 @@ describe("Stack", () => {
       };
 
       const error = yield* Effect.flip(
-        validateStack("Billing", { catalog: postpaidCatalog, providers: [provider] }),
+        validateStack("Billing", { catalog: postpaidCatalog, money: [provider] }),
       );
 
       expect(error._tag).toBe("CatalogPriceMismatch");
@@ -254,7 +254,7 @@ describe("Stack", () => {
       const ladderMissing = yield* Effect.flip(
         validateStack("Billing", {
           catalog: { features: [messages], tiers: [ladder] },
-          providers: [{ ...PaymentsMemory(), prices: { ladder: proPrice } }],
+          money: [{ ...PaymentsMemory(), prices: { ladder: proPrice } }],
         }),
       );
 
@@ -266,7 +266,7 @@ describe("Stack", () => {
 
       const ladderBilling = yield* validateStack("Billing", {
         catalog: { features: [messages], tiers: [ladder] },
-        providers: [
+        money: [
           {
             ...PaymentsMemory(),
             prices: { ladder: proPrice },
@@ -291,7 +291,7 @@ describe("Stack", () => {
 
       const packageBilling = yield* validateStack("Billing", {
         catalog: { features: [messages], tiers: [packagePrice] },
-        providers: [
+        money: [
           {
             ...PaymentsMemory(),
             prices: { package: proPrice },
@@ -305,7 +305,7 @@ describe("Stack", () => {
       const packageError = yield* Effect.flip(
         validateStack("Billing", {
           catalog: { features: [messages], tiers: [packagePrice] },
-          providers: [
+          money: [
             {
               ...PaymentsMemory(),
               prices: { package: proPrice },
@@ -339,7 +339,7 @@ describe("Stack", () => {
 
       const billing = yield* validateStack("Billing", {
         catalog: { features: [messages], tiers: [packageTier] },
-        providers: [
+        money: [
           {
             ...PaymentsMemory(),
             prices: { package: proPrice },
@@ -383,7 +383,7 @@ describe("Stack", () => {
       const error = yield* Effect.flip(
         validateStack("Billing", {
           catalog: { features: [messages], tiers: [ladder] },
-          providers: [
+          money: [
             {
               ...PaymentsMemory(),
               prices: { ladder: proPrice },
@@ -456,7 +456,7 @@ describe("Stack", () => {
       const missing = yield* Effect.flip(
         validateStack("Billing", {
           catalog: seatCatalog,
-          providers: [{ ...PaymentsMemory(), prices: { team: proPrice } }],
+          money: [{ ...PaymentsMemory(), prices: { team: proPrice } }],
           store: MemoryStore(),
         }),
       );
@@ -470,7 +470,7 @@ describe("Stack", () => {
 
       const billing = yield* validateStack("Billing", {
         catalog: seatCatalog,
-        providers: [
+        money: [
           {
             ...PaymentsMemory(),
             prices: { team: proPrice },
@@ -520,7 +520,7 @@ describe("Stack", () => {
       const error = yield* Effect.flip(
         validateStack("Billing", {
           catalog: seatCatalog,
-          providers: [
+          money: [
             {
               ...PaymentsMemory(),
               prices: { team: proPrice },
@@ -543,7 +543,7 @@ describe("Stack", () => {
       // valid for a per-feature scope.
       const billing = yield* validateStack("Billing", {
         catalog: seatCatalog,
-        providers: [
+        money: [
           {
             ...PaymentsMemory(),
             prices: { team: proPrice },
@@ -574,7 +574,7 @@ describe("Stack", () => {
 
       const billing = yield* validateStack("Billing", {
         catalog: { features: [messages], tiers: [oneRate] },
-        providers: [
+        money: [
           {
             ...PaymentsMemory(),
             prices: { one: proPrice },
@@ -593,7 +593,7 @@ describe("Stack", () => {
       const manual = { ...PaymentsManual(), capabilities: new Set(["refund"] as const) };
 
       const exit = yield* Effect.exit(
-        validateStack("Billing", { catalog: proCatalog, providers: [manual] }),
+        validateStack("Billing", { catalog: proCatalog, money: [manual] }),
       );
 
       expect(Exit.isFailure(exit)).toBe(true);
@@ -607,7 +607,7 @@ describe("Stack", () => {
     Effect.gen(function* () {
       const billing = yield* validateStack("Billing", {
         catalog: proCatalog,
-        providers: [PaymentsMemory()],
+        money: [PaymentsMemory()],
         store: Postgres({
           url: Redacted.make("postgres://user:pass@localhost/billing"),
           schema: "billing",
@@ -626,10 +626,10 @@ describe("Stack", () => {
     Effect.gen(function* () {
       const billing = yield* validateStack("Billing", {
         catalog: proCatalog,
-        providers: [PaymentsMemory(), PaymentsManual()],
+        money: [PaymentsMemory(), PaymentsManual()],
       });
 
-      expect(billing.providers.map((provider) => provider.name)).toEqual(["memory", "manual"]);
+      expect(billing.money.map((provider) => provider.name)).toEqual(["memory", "manual"]);
     }),
   );
 
@@ -638,7 +638,7 @@ describe("Stack", () => {
       const error = yield* Effect.flip(
         validateStack("Billing", {
           catalog: proCatalog,
-          providers: [PaymentsMemory(), PaymentsMemory()],
+          money: [PaymentsMemory(), PaymentsMemory()],
         }),
       );
 
@@ -665,11 +665,11 @@ describe("Stack", () => {
 
       for (const [tag, providers] of declarations) {
         const throughStack = yield* Effect.flip(
-          validateStack("Billing", { catalog: proCatalog, providers }),
+          validateStack("Billing", { catalog: proCatalog, money: providers }),
         );
 
         const throughBilling = yield* Effect.flip(
-          validateBilling({ catalog: proCatalog, providers }),
+          validateBilling({ catalog: proCatalog, money: providers }),
         );
 
         // `BillingStack` runs `validateBilling` before it touches the stack, so
@@ -708,7 +708,7 @@ describe("Stack", () => {
 
   it("provider descriptors validate the same way the Stack effect does", () => {
     const parsed = Effect.runSync(
-      validateStack("Billing", { catalog: proCatalog, providers: [PaymentsMemory()] }),
+      validateStack("Billing", { catalog: proCatalog, money: [PaymentsMemory()] }),
     );
 
     expect(validateProviderMappings(parsed.catalog, [providerDescriptor(PaymentsMemory())])).toBe(

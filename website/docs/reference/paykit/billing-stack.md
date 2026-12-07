@@ -3,7 +3,7 @@ title: "BillingStack"
 description: "The deploy-time billing stack, in one call."
 ---
 
-> **Source:** [`packages/paykit/src/BillingStack.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/BillingStack.ts#L87)
+> **Source:** [`packages/paykit/src/BillingStack.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/BillingStack.ts#L97)
 > **Kind:** Primitive · **Product:** Billing
 
 The deploy-time billing stack, in one call.
@@ -17,11 +17,12 @@ without calling the provider's (no-op) delete. The event log lives in the
 store, not in this resource, so teardown never cancels a subscription,
 refunds a charge or deletes a customer.
 
-The props take `MoneyProvider` values because that is what a deployment has.
-The resource records `ProviderDescriptor`s because state is JSON: a
-provider's `Layer` is runtime config, and the descriptor is what a later
-deploy can diff. That mapping happens here, once, so `providerDescriptor`
-never appears in user code.
+The props take provider declarations because that is what a deployment has.
+A `Provider` tag carries the descriptor the deploy validates; a runtime
+`MoneyProvider` value is the lower-level form. The resource records
+`ProviderDescriptor`s because state is JSON: a provider's `Layer` is runtime
+config, and the descriptor is what a later deploy can diff. That mapping
+happens here, once, so `providerDescriptor` never appears in user code.
 
 The error channel is the same tagged union `validateStack` returns, so
 `Effect.orDie` at the stack boundary is a choice rather than a workaround.
@@ -31,7 +32,7 @@ The error channel is the same tagged union `validateStack` returns, so
 ```typescript
 const billing = yield* Paykit.BillingStack("Billing", {
   catalog: { features: [messages], tiers: [free, pro] },
-  providers: [Paykit.Manual()],
+  money: [Paykit.ManualProvider],
   store: Paykit.MemoryStore(),
 });
 
