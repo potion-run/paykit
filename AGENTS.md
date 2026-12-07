@@ -297,6 +297,11 @@ of the log, read/write agreement and delivery dedupe; `test/conformance` the cor
 `paymentsConformance`, and each vendor package its own mapping against the same cases;
 `test/surfaces` the derived MCP tool list and CLI; `test/Api.test.ts` each guard's refusals.
 
+`test/entries` and `test/sql/{Targets,Registration}.test.ts` cover the seam instead of the model:
+every published entry stays inside its runtime (no Worker entry reaches the deploy half or a driver),
+every Postgres target answers one `DatabaseService` contract, and migration registration is a
+decided table. A bug in the wiring lands there, as the property that would have caught it.
+
 A bug found in the wild lands as the smallest story that reproduces it, with the event log that
 produced it pasted beside it. `TestClock` everywhere, deterministic ids derived from the test name,
 and bounded `Effect.repeat` + `Schedule` polling.
