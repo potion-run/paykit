@@ -707,6 +707,8 @@ potion/                          # pnpm workspace root (private)
       src/
         index.ts                 # the runtime: model, bindings, providers (a Worker imports this)
         Deploy.ts                # the deploy-time resource, its provider group, the migration Action
+        Cli.ts                   # the paykit process: migrate and doctor over a database URL
+        Test.ts                  # the test world: InsecureDevGuards, both surfaces, no database
         Surfaces.ts              # opt-in: MCP, toolkits, CLI
         Stack.ts                 # the resource that wires store + catalog + providers
         Feature.ts  Allowance.ts  Tier.ts  Catalog.ts  CatalogService.ts

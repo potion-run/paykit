@@ -489,6 +489,28 @@ together and the driver decides how.
 `examples/postgres` is the whole wiring: a Hyperdrive configuration, Alchemy's
 migration registry at deploy, and one Worker.
 
+## The `paykit` process
+
+The package ships one binary for the two jobs that are not a request: applying
+the schema, and checking the read models against the log.
+
+```sh
+paykit migrate --url "$POSTGRES_URL"          # apply and converge
+paykit migrate --dry-run --schema billing     # print the DDL and the files
+paykit doctor  --url "$POSTGRES_URL"          # diff every read model with its log
+```
+
+A deployment does not need it: `Deploy.BillingStack("Billing", { ...billing,
+  migrate: true })` registers the same work as a deploy Action, keyed by the
+target and the shipped fingerprints. The binary is for the database whose schema
+is applied out of band — a manual run, a pre-deploy step, a restored dump — and
+for the operator asking whether a projection drifted.
+
+The exit code is the answer: `0` for success, `1` for drift or a database
+error the command printed, `2` for a command line it could not read. The same
+`main(argv, io)` is importable from `@potion.run/paykit/Cli`, so a script can run
+the commands with its own output and connection.
+
 ## Providers
 
 | Provider | Kind | Required purchase path | Optional ops |
@@ -605,11 +627,11 @@ Implemented and tested:
   generation and plan, so a restart skips a completed consumer and a changed plan without a version
   bump fails the build. `SqlViewStore`/`SqlProjectionStore` reset storage from an earlier generation
   and drop deliveries routed to it.
+- The `paykit` process: `migrate`, `migrate --dry-run` and `doctor` over a Postgres URL, with the
+  exit code as the answer.
 
 Not shipped yet, and deliberately not faked:
 
-- A `paykit migrate` / `paykit doctor` CLI; the library effects (`migrate`, `migrateDryRun`,
-  `doctor`) are ready for it.
 - A durable checkout saga across a crash (the checkout start/complete flow works today).
 
 ## Test layout

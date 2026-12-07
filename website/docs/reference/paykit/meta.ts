@@ -12,6 +12,7 @@ export default defineMeta({
     "catalog",
     "catalog-guard",
     "catalog-rpc",
+    "cli",
     "deploy",
     "doctor",
     "handler",

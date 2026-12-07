@@ -82,6 +82,12 @@ layer is provided", and `false` opts out — the application's own pipeline owns
 target whose connection only exists at runtime is refused rather than skipped, because the next
 request would read an empty ledger.
 
+A database whose schema is applied out of band uses the `paykit` binary instead: `paykit migrate
+--url "$POSTGRES_URL"` applies and converges exactly what a deploy would, `paykit migrate --dry-run`
+prints the DDL and the shipped files without connecting, and `paykit doctor --url …` compares every
+read model with its event log. The exit code is the answer: `0` clean, `1` drift or a database
+error, `2` an unreadable command line.
+
 The same layer is the runtime's world. `Paykit.world` builds the event log, the platform and the
 read store from the target, so the deploy and the Worker name the database once:
 

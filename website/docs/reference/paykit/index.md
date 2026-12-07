@@ -28,6 +28,7 @@ Billing and entitlement for Alchemy.
 | `@potion.run/paykit/Database/Client` | [`src/Database/Client.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Database/Client.ts) |
 | `@potion.run/paykit/Doctor` | [`src/Doctor.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Doctor.ts) |
 | `@potion.run/paykit/Migrations` | [`src/Migrations/index.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Migrations/index.ts) |
+| `@potion.run/paykit/Cli` | [`src/Cli.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Cli.ts) |
 
 ## Modules
 
@@ -38,6 +39,7 @@ Billing and entitlement for Alchemy.
 - [Catalog](/reference/paykit/catalog): Exports `defineCatalog`, `catalogProblems`, `planVersionOf`.
 - [CatalogGuard](/reference/paykit/catalog-guard): Exports `CatalogGuard`, `CatalogGuardLive`.
 - [CatalogRpc](/reference/paykit/catalog-rpc): Exports `PaykitCatalogRpcs`, `PaykitCatalogClient`.
+- [Cli](/reference/paykit/cli): Exports `main`, `connectPostgres`.
 - [Deploy](/reference/paykit/deploy): The deploy-time verbs as one namespace, so a stack reads Deploy.BillingStack the way a Worker reads Paykit.Check.
 - [doctor](/reference/paykit/doctor): Rebuild every read model from billing_event and diff it.
 - [Handler](/reference/paykit/handler): Exports `moneyRoutes`, `handler`.

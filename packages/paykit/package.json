@@ -8,9 +8,13 @@
     "url": "git+https://github.com/potion-run/paykit.git",
     "directory": "packages/paykit"
   },
+  "bin": {
+    "paykit": "./bin/paykit.mjs"
+  },
   "files": [
     "lib",
-    "src"
+    "src",
+    "bin"
   ],
   "type": "module",
   "sideEffects": false,
@@ -32,7 +36,8 @@
     "./Deploy": "./src/Deploy.ts",
     "./Database/Client": "./src/Database/Client.ts",
     "./Doctor": "./src/Doctor.ts",
-    "./Migrations": "./src/Migrations/index.ts"
+    "./Migrations": "./src/Migrations/index.ts",
+    "./Cli": "./src/Cli.ts"
   },
   "publishConfig": {
     "exports": {
@@ -121,6 +126,11 @@
         "types": "./lib/Migrations/index.d.ts",
         "bun": "./src/Migrations/index.ts",
         "default": "./lib/Migrations/index.js"
+      },
+      "./Cli": {
+        "types": "./lib/Cli.d.ts",
+        "bun": "./src/Cli.ts",
+        "default": "./lib/Cli.js"
       }
     },
     "access": "public"
