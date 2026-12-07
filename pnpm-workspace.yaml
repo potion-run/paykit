@@ -40,10 +40,10 @@ catalog:
   "@distilled.cloud/core": "1.0.0-rc.20"
   "@distilled.cloud/polar": "1.0.0-rc.20"
   "@distilled.cloud/stripe": "1.0.0-rc.20"
-  "@effect/atom-react": "4.1.2"
-  "@effect/platform-node": "4.1.7"
-  "@effect/sql-mysql2": "4.1.7"
-  "@effect/sql-pg": "4.1.7"
+  "@effect/atom-react": "4.2.1"
+  "@effect/platform-node": "4.2.1"
+  "@effect/sql-mysql2": "4.2.1"
+  "@effect/sql-pg": "4.2.1"
   # The Effect LSP's Oxlint integration. Pinned exactly: `effect-tsgo patch`
   # rewrites the installed `oxlint` and `oxlint-tsgolint` binaries, and a release
   # only supports the tool versions its README table names. The chain stays on
@@ -64,7 +64,7 @@ catalog:
   blume: "^2.2.7"
   better-auth: "^1.7.29"
   changelogen: "^0.6.2"
-  effect: "4.1.7"
+  effect: "4.2.1"
   husky: "^9.1.7"
   # The host package for the vendored anti-slop Oxlint plugins. Pinned exactly
   # to the installed `oxlint`: the two are one API, so they move together.
@@ -146,6 +146,12 @@ minimumReleaseAgeExclude:
   - "@distilled.cloud/core@1.0.0-rc.23"
   - "@distilled.cloud/polar@1.0.0-rc.23"
   - "@distilled.cloud/stripe@1.0.0-rc.23"
+  - "@effect/atom-react@4.2.1"
+  - "@effect/platform-node-shared@4.2.1"
+  - "@effect/platform-node@4.2.1"
+  - "@effect/sql-mysql2@4.2.1"
+  - "@effect/sql-pg@4.2.1"
+  - effect@4.2.1
 
 permissions:
   "@alchemy.run/domain":

@@ -79,14 +79,18 @@ state names the store the Worker actually uses rather than defaulting to `Memory
 
 ## Dependencies: what is held, and why
 
-The catalog is at `alchemy` / `@alchemy.run/*` `2.0.0-beta.87`, `effect` `4.1.7` and
-`@distilled.cloud/*` `1.0.0-rc.20`. That is the one combination every peer accepts: beta.87 peers
-`effect ^4.1.4`, and rc.20 is the distilled release alchemy's own packages pin, so the vendor SDK is
-one copy in the workspace.
+The catalog is at `alchemy` / `@alchemy.run/*` `2.0.0-beta.87`, `effect` `4.2.1` (the whole
+`@effect/*` family on the same line) and `@distilled.cloud/*` `1.0.0-rc.20`. beta.87 peers
+`effect ^4.1.4` and rc.20 peers `^4.1.2`, so both accept 4.2.1, and rc.20 is the distilled release
+alchemy's own packages pin, so the vendor SDK is one copy in the workspace.
 
 `2.0.0-beta.88` is the newest Alchemy release and it is not a bump yet: it peers `effect ~4.2.0`,
-while the newest distilled release (`1.0.0-rc.23`) still declares `~4.1.7`, so no single `effect`
-version satisfies both. It also carries three changes that need a decision this repo has not taken.
+which the catalog now satisfies, but its `@distilled.cloud/*` `1.0.0-rc.23` still declares
+`effect ~4.1.7`, so one package's peer range is the only declaration left between the two. It is a
+declaration, not a demonstrated incompatibility: pnpm installs the pair against one `effect` copy,
+rc.23's declarations typecheck against 4.2.1 and its ESM entry points load, and
+`peerDependencyRules.allowedVersions` silences `pnpm peers check`. What is not free is the three
+changes below.
 
 - **`Command` no longer carries a `target`.** The instance id moves into the command's `input` and
   `Domain.Aggregate` gains a `keyOf` that derives it, so `client.send(target, command)` becomes
@@ -124,9 +128,12 @@ types wrap the body, which is the whole delta the vendor clients carry. The work
 
 Two facts make the next attempt cheaper:
 
-- **`effect` 4.1.7 is the floor and the ceiling today.** `2.0.0-beta.87` peers `^4.1.4`, distilled
-  rc.20 peers `~4.1.7`, and `2.0.0-beta.88` wants `~4.2.0`. The port to `.88` waits on a distilled
-  release that accepts 4.2, not on this repo.
+- **`effect` is 4.2.1, and it is no longer the blocker.** `2.0.0-beta.87` peers `^4.1.4` and
+  distilled rc.20 peers `^4.1.2` (the `~4.1.7` range that earlier notes attributed to rc.20 belongs
+  to rc.21 and later), and both accept 4.2.1. The port to `.88` waits on distilled `1.0.0-rc.23`'s
+  `~4.1.7` declaration, or on a `peerDependencyRules` entry for it. The install also pruned
+  `foldkit` from the lockfile — the removed console's optional peer, which pinned `~4.1.0` and was
+  the other thing 4.2 would have tripped over.
 - **A type split, not a type error.** `@alchemy.run/domain` and `alchemy` name their own members in
   their declarations, so two physical copies in the workspace are two distinct types and the port
   reports `cannot be named without a reference to 'Internals'` and `Provider<any>` mismatches. The
