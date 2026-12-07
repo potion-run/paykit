@@ -66,7 +66,19 @@ const register = Effect.fn("Paykit.registerMigrations")(function* (
 ) {
   const support = database.migrate;
 
-  if (support === "external") return;
+  if (support === "external") {
+    if (options.migrate === true) {
+      return yield* Effect.die(
+        new Error(
+          `Paykit(${id}): \`migrate: true\` was requested, but the "${database.dialect}" ` +
+            "database layer states that the deployment applies its own schema. Drop " +
+            "`migrate: true`, or provide a layer that migrates.",
+        ),
+      );
+    }
+
+    return;
+  }
 
   if (support === undefined) {
     if (options.migrate === true) {
