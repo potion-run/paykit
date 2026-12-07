@@ -192,16 +192,16 @@ catalogs:
       specifier: 1.0.0-rc.20
       version: 1.0.0-rc.20
     '@effect/atom-react':
-      specifier: 4.2.1
+      specifier: ^4.2.1
       version: 4.2.1
     '@effect/platform-node':
-      specifier: 4.2.1
+      specifier: ^4.2.1
       version: 4.2.1
     '@effect/sql-mysql2':
-      specifier: 4.2.1
+      specifier: ^4.2.1
       version: 4.2.1
     '@effect/sql-pg':
-      specifier: 4.2.1
+      specifier: ^4.2.1
       version: 4.2.1
     '@effect/tsgo':
       specifier: 0.67.1
@@ -252,7 +252,7 @@ catalogs:
       specifier: 1.0.0-rc.5
       version: 1.0.0-rc.5
     effect:
-      specifier: 4.2.1
+      specifier: ^4.2.1
       version: 4.2.1
     husky:
       specifier: ^9.1.7

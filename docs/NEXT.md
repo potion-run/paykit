@@ -79,10 +79,12 @@ state names the store the Worker actually uses rather than defaulting to `Memory
 
 ## Dependencies: what is held, and why
 
-The catalog is at `alchemy` / `@alchemy.run/*` `2.0.0-beta.87`, `effect` `4.2.1` (the whole
-`@effect/*` family on the same line) and `@distilled.cloud/*` `1.0.0-rc.20`. beta.87 peers
-`effect ^4.1.4` and rc.20 peers `^4.1.2`, so both accept 4.2.1, and rc.20 is the distilled release
-alchemy's own packages pin, so the vendor SDK is one copy in the workspace.
+The catalog is at `alchemy` / `@alchemy.run/*` `2.0.0-beta.87`, the Effect line `^4.2.1` and
+`@distilled.cloud/*` `1.0.0-rc.20`. beta.87 peers `effect ^4.1.4` and rc.20 peers `^4.1.2`, so both
+accept 4.2.1, and rc.20 is the distilled release alchemy's own packages pin, so the vendor SDK is
+one copy in the workspace. The Effect entries carry a caret on purpose: `packages/*` declares them
+as `catalog:` peers, so the catalog *is* the range a consumer is promised, while the lockfile pins
+the resolved 4.2.1. `alchemy` stays exact because it is a beta.
 
 `2.0.0-beta.88` is the newest Alchemy release and it is not a bump yet: it peers `effect ~4.2.0`,
 which the catalog now satisfies, but its `@distilled.cloud/*` `1.0.0-rc.23` still declares
@@ -128,7 +130,7 @@ types wrap the body, which is the whole delta the vendor clients carry. The work
 
 Two facts make the next attempt cheaper:
 
-- **`effect` is 4.2.1, and it is no longer the blocker.** `2.0.0-beta.87` peers `^4.1.4` and
+- **`effect` is `^4.2.1`, and it is no longer the blocker.** `2.0.0-beta.87` peers `^4.1.4` and
   distilled rc.20 peers `^4.1.2` (the `~4.1.7` range that earlier notes attributed to rc.20 belongs
   to rc.21 and later), and both accept 4.2.1. The port to `.88` waits on distilled `1.0.0-rc.23`'s
   `~4.1.7` declaration, or on a `peerDependencyRules` entry for it. The install also pruned
