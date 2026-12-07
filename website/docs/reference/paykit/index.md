@@ -35,6 +35,7 @@ Billing and entitlement for Alchemy.
 - [BillingMcp](/reference/paykit/billing-mcp): The surfaces an Api projects onto, without a second declaration.
 - [BillingStack](/reference/paykit/billing-stack): The deploy-time billing stack, in one call.
 - [BillingStack.resource](/reference/paykit/billing-stack-resource): The deploy-time billing stack: it records the validated catalog, the provider descriptors and the store kind, retains on removal, and versions that state shape with BILLING_STACK_VERSION.
+- [Catalog](/reference/paykit/catalog): Exports `defineCatalog`, `catalogProblems`, `planVersionOf`.
 - [CatalogGuard](/reference/paykit/catalog-guard): Exports `CatalogGuard`, `CatalogGuardLive`.
 - [CatalogRpc](/reference/paykit/catalog-rpc): Exports `PaykitCatalogRpcs`, `PaykitCatalogClient`.
 - [Deploy](/reference/paykit/deploy): The deploy-time verbs as one namespace, so a stack reads Deploy.BillingStack the way a Worker reads Paykit.Check.
@@ -46,8 +47,8 @@ Billing and entitlement for Alchemy.
 - [Paykit](/reference/paykit/paykit): The four export groups as one namespace, so the docs' Paykit.feature(...) and the flat named exports are the same functions.
 - [Payments](/reference/paykit/payments): Exports `normalizeTierPrice`, `defineMoneyProvider`, `Provider`, `providerSet`, `resolveProvider`.
 - [paymentsConformance](/reference/paykit/payments-conformance): The Payments port's contract, as cases any runner can run against one provider.
-- [planVersionOf](/reference/paykit/plan-version-of): The generation of a plan's terms the catalog currently sells, or null when the catalog has no such plan.
 - [providers](/reference/paykit/providers): Every Alchemy provider this package owns, as one Layer, so a stack declares Deploy.providers() beside Cloudflare.providers().
+- [Test](/reference/paykit/test): The world a test runs: Paykit.world with the two choices a test should not have to make — the development guards and both binding surfaces — and no database, so every test starts with a fresh Domain.InMemory model and a MemoryBillingReadStore.
 - [TierCommand](/reference/paykit/tier-command): Exports `TierGrantInput`, `withGrants`, `subscribeInputOf`, `scheduleTierChangeInputOf`, `purchaseCreditsInputOf`, `planChangeTier`.
 - [timelineOf](/reference/paykit/timeline-of): Fold a log into a timeline.
 - [Verify](/reference/paykit/verify): Check one account's standing against the catalog and the configured provider.

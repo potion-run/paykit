@@ -702,19 +702,6 @@ export const CatalogError = Schema.Union([
 
 export type CatalogError = typeof CatalogError.Type;
 
-const duplicateOf = <A>(values: ReadonlyArray<A>, key: (value: A) => string): string | null => {
-  const seen = new Set<string>();
-
-  for (const value of values) {
-    const id = key(value);
-
-    if (seen.has(id)) return id;
-    seen.add(id);
-  }
-
-  return null;
-};
-
 /**
  * Validate a catalog: the schema first, then the references the schema cannot
  * see — duplicate declarations, a grant with no declared feature, a tier that
@@ -1185,31 +1172,58 @@ export const allowanceFaultOf = (
  * const result = defineCatalog({ features: [messages], tiers: [free, pro] });
  * ```
  */
-export const defineCatalog = (input: CatalogInput): Result.Result<Catalog, CatalogError> => {
+/** What one check found: a refusal the later rules cannot read past, or every rule the catalog breaks. */
+type CatalogCheck =
+  | { readonly refused: CatalogError }
+  | { readonly catalog: Catalog; readonly problems: ReadonlyArray<CatalogError> };
+
+/** Every id declared more than once, in declaration order, once per id. */
+const duplicatesOf = <A>(
+  values: ReadonlyArray<A>,
+  key: (value: A) => string,
+): ReadonlyArray<string> => {
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+
+  for (const value of values) {
+    const id = key(value);
+
+    if (seen.has(id)) duplicates.add(id);
+    seen.add(id);
+  }
+
+  return [...duplicates];
+};
+
+/**
+ * Every rule one declaration breaks. The schema and a variant's base come
+ * first: an unresolved plan makes every later rule a guess, so those two
+ * refusals are reported alone. Everything after them is collected, which is
+ * what lets one deploy name every mistake instead of one per deploy.
+ */
+const checkCatalog = (input: CatalogInput): CatalogCheck => {
   const decoded = Schema.decodeResult(Catalog)({
     ...input,
     tiers: input.tiers ?? input.plans ?? [],
   });
 
   if (Result.isFailure(decoded)) {
-    return Result.fail(new CatalogInvalid({ message: decoded.failure.message }));
+    return { refused: new CatalogInvalid({ message: decoded.failure.message }) };
   }
 
   const variants = resolveVariants(decoded.success.tiers);
 
-  if (Result.isFailure(variants)) return Result.fail(variants.failure);
+  if (Result.isFailure(variants)) return { refused: variants.failure };
   const catalog: Catalog = { ...decoded.success, tiers: variants.success };
 
-  const duplicateFeature = duplicateOf(catalog.features, (feature) => feature.id);
+  const problems: Array<CatalogError> = [];
 
-  if (duplicateFeature !== null) {
-    return Result.fail(new CatalogDuplicateFeature({ feature: duplicateFeature }));
+  for (const feature of duplicatesOf(catalog.features, (value) => value.id)) {
+    problems.push(new CatalogDuplicateFeature({ feature }));
   }
 
-  const duplicateTier = duplicateOf(catalog.tiers, (tier) => tier.id);
-
-  if (duplicateTier !== null) {
-    return Result.fail(new CatalogDuplicateTier({ tier: duplicateTier }));
+  for (const tier of duplicatesOf(catalog.tiers, (value) => value.id)) {
+    problems.push(new CatalogDuplicateTier({ tier }));
   }
 
   const facts = catalogFactsOf(catalog);
@@ -1219,7 +1233,7 @@ export const defineCatalog = (input: CatalogInput): Result.Result<Catalog, Catal
   for (const feature of catalog.features) {
     const card = featureCardOf(feature);
 
-    if (Result.isFailure(card)) return Result.fail(card.failure);
+    if (Result.isFailure(card)) problems.push(card.failure);
   }
 
   // The packs an auto top-up line may name: a one-off tier is a pack by
@@ -1235,17 +1249,17 @@ export const defineCatalog = (input: CatalogInput): Result.Result<Catalog, Catal
     const kind = tier.kind ?? "subscription";
 
     if (tier.customize !== undefined && tier.variantOf === undefined) {
-      return Result.fail(new CatalogCustomizeWithoutVariant({ tier: tier.id }));
+      problems.push(new CatalogCustomizeWithoutVariant({ tier: tier.id }));
     }
 
     if (kind === "one_off" && tier.variantOf !== undefined) {
-      return Result.fail(new CatalogVariantOnPack({ tier: tier.id }));
+      problems.push(new CatalogVariantOnPack({ tier: tier.id }));
     }
 
     const custom = tier.custom === true;
 
     if (custom && kind === "one_off") {
-      return Result.fail(new CatalogCustomPack({ tier: tier.id }));
+      problems.push(new CatalogCustomPack({ tier: tier.id }));
     }
 
     // A bespoke add-on is allowed: it stacks beside every group, and its items
@@ -1258,33 +1272,31 @@ export const defineCatalog = (input: CatalogInput): Result.Result<Catalog, Catal
     // fallback: `defaultPlanFor` resolves it from `planTermsOf`, so a
     // cancellation re-grants the catalog's terms rather than a bespoke set.
     if (tier.addOn === true && tier.isDefault === true) {
-      return Result.fail(new CatalogDefaultOnAddOn({ tier: tier.id }));
+      problems.push(new CatalogDefaultOnAddOn({ tier: tier.id }));
     }
 
     if (kind === "one_off") {
       // A pack is a price and a number of credits, and nothing else: no
       // allowance (nothing activates), no expiring pool (a close must not wipe
       // it), and a price (otherwise there is no purchase).
-      const first = tier.grants[0];
-
-      if (first !== undefined) {
-        return Result.fail(new CatalogOneOffGrant({ tier: tier.id, feature: first.feature }));
+      for (const grant of tier.grants) {
+        problems.push(new CatalogOneOffGrant({ tier: tier.id, feature: grant.feature }));
       }
 
       if (tier.credits === undefined || tier.credits <= 0) {
-        return Result.fail(new CatalogOneOffCredits({ tier: tier.id }));
+        problems.push(new CatalogOneOffCredits({ tier: tier.id }));
       }
 
       if (tier.creditsExpire !== "never") {
-        return Result.fail(new CatalogOneOffCreditsExpire({ tier: tier.id }));
+        problems.push(new CatalogOneOffCreditsExpire({ tier: tier.id }));
       }
 
       if (tier.price === undefined) {
-        return Result.fail(new CatalogOneOffWithoutPrice({ tier: tier.id }));
+        problems.push(new CatalogOneOffWithoutPrice({ tier: tier.id }));
       }
 
       if (tier.topUp !== undefined) {
-        return Result.fail(new CatalogTopUpOnPack({ tier: tier.id }));
+        problems.push(new CatalogTopUpOnPack({ tier: tier.id }));
       }
 
       continue;
@@ -1294,11 +1306,11 @@ export const defineCatalog = (input: CatalogInput): Result.Result<Catalog, Catal
       (tier.credits !== undefined && tier.credits < 0) ||
       (tier.creditsExpire !== undefined && tier.credits === undefined)
     ) {
-      return Result.fail(new CatalogCreditGrantInvalid({ tier: tier.id }));
+      problems.push(new CatalogCreditGrantInvalid({ tier: tier.id }));
     }
 
     if (tier.grants.length === 0) {
-      return Result.fail(new CatalogEmptyTier({ tier: tier.id }));
+      problems.push(new CatalogEmptyTier({ tier: tier.id }));
     }
 
     // A line may name the pack it buys, and the name is checked here rather
@@ -1306,7 +1318,7 @@ export const defineCatalog = (input: CatalogInput): Result.Result<Catalog, Catal
     const topUpPack = tier.topUp?.pack;
 
     if (topUpPack !== undefined && !packs.has(topUpPack)) {
-      return Result.fail(new CatalogUnknownTopUpPack({ tier: tier.id, pack: topUpPack }));
+      problems.push(new CatalogUnknownTopUpPack({ tier: tier.id, pack: topUpPack }));
     }
 
     // A retry budget a deployment cannot wait out is a loop: `every` has to be a
@@ -1314,19 +1326,19 @@ export const defineCatalog = (input: CatalogInput): Result.Result<Catalog, Catal
     const retry = tier.topUp?.retry;
 
     if (retry !== undefined && Duration.toMillis(retry.every) <= 0) {
-      return Result.fail(new CatalogTopUpRetryInvalid({ tier: tier.id }));
+      problems.push(new CatalogTopUpRetryInvalid({ tier: tier.id }));
     }
 
     // A price may be sold in several currencies, but each one is stated once,
     // and none of them may repeat the base currency.
     if (tier.price !== undefined) {
       const seen = new Set([tier.price.currency]);
+      const repeated = new Set<string>();
 
       for (const entry of tier.price.additionalCurrencies ?? []) {
-        if (seen.has(entry.currency)) {
-          return Result.fail(
-            new CatalogAdditionalCurrency({ tier: tier.id, currency: entry.currency }),
-          );
+        if (seen.has(entry.currency) && !repeated.has(entry.currency)) {
+          problems.push(new CatalogAdditionalCurrency({ tier: tier.id, currency: entry.currency }));
+          repeated.add(entry.currency);
         }
 
         seen.add(entry.currency);
@@ -1337,28 +1349,101 @@ export const defineCatalog = (input: CatalogInput): Result.Result<Catalog, Catal
     // prices in credits; anything else would be a card nothing reads.
     for (const feature of Object.keys(tier.rateCard ?? {})) {
       if (!facts.creditPriced.has(feature)) {
-        return Result.fail(new CatalogRateCardOverride({ tier: tier.id, feature }));
+        problems.push(new CatalogRateCardOverride({ tier: tier.id, feature }));
       }
     }
 
     const granted = new Set<string>();
+    const repeated = new Set<string>();
 
     for (const grant of tier.grants) {
-      if (granted.has(grant.feature)) {
-        return Result.fail(
-          new CatalogDuplicateAllowance({ tier: tier.id, feature: grant.feature }),
-        );
+      if (granted.has(grant.feature) && !repeated.has(grant.feature)) {
+        problems.push(new CatalogDuplicateAllowance({ tier: tier.id, feature: grant.feature }));
+        repeated.add(grant.feature);
       }
 
       granted.add(grant.feature);
 
       const fault = allowanceFaultOf(facts, tier, grant);
 
-      if (fault !== null) return Result.fail(fault);
+      if (fault !== null) problems.push(fault);
     }
   }
 
-  return Result.succeed(catalog);
+  return { catalog, problems };
+};
+
+/**
+ * Validate a catalog: the schema first, then the references the schema cannot
+ * see — duplicate declarations, a grant with no declared feature, a tier that
+ * grants nothing, an unlimited allowance that claims an overage, a flag that
+ * was given a count, a carry that cannot happen, a cap where nothing is billed,
+ * bands that do not form a ladder, and a variant whose base does not exist.
+ * Provider ids never appear here, so the same catalog runs on every provider.
+ *
+ * A failure is the first problem in declaration order. `catalogProblems` is the
+ * same rules read to the end, for a tool that wants every mistake at once.
+ *
+ * ### Validating a catalog
+ * **Example:** A free and a priced tier, both quoting one declared feature
+ * ```typescript
+ * const messages = feature({ id: "messages", name: "Messages" });
+ *
+ * const free = tier({
+ *   id: "free",
+ *   grants: [allowance(messages, { included: 100 })],
+ * });
+ * const pro = tier({
+ *   id: "pro",
+ *   price: { amount: 1900, currency: "usd", interval: "month" },
+ *   grants: [allowance(messages, { included: 2_000, overage: "bill" })],
+ * });
+ *
+ * const result = defineCatalog({ features: [messages], tiers: [free, pro] });
+ * ```
+ *
+ * @primitive
+ */
+export const defineCatalog = (input: CatalogInput): Result.Result<Catalog, CatalogError> => {
+  const checked = checkCatalog(input);
+
+  if ("refused" in checked) return Result.fail(checked.refused);
+
+  const first = checked.problems[0];
+
+  return first === undefined ? Result.succeed(checked.catalog) : Result.fail(first);
+};
+
+/**
+ * Every rule a declaration breaks, in the order a deploy reports them, so one
+ * run tells a catalog author all of it instead of the first mistake per deploy.
+ *
+ * The schema and a variant's base are the two refusals reported alone: an
+ * unresolved plan makes every later rule a guess.
+ *
+ * ### Reading a catalog's problems
+ * **Example:** Every mistake at once, as sentences
+ * ```typescript
+ * const problems = catalogProblems({
+ *   features: [messages],
+ *   tiers: [
+ *     plan({ id: "free", grants: [planItem(messages, { included: "unlimited", overage: "bill" })] }),
+ *     plan({ id: "free", grants: [] }),
+ *   ],
+ * });
+ *
+ * for (const problem of problems) console.log(problem.message);
+ * // Plan 'free' is declared twice
+ * // Plan 'free' gives 'messages' an unlimited allowance and an overage; ...
+ * // Plan 'free' grants no features, so it could never activate
+ * ```
+ *
+ * @primitive
+ */
+export const catalogProblems = (input: CatalogInput): ReadonlyArray<CatalogError> => {
+  const checked = checkCatalog(input);
+
+  return "refused" in checked ? [checked.refused] : checked.problems;
 };
 
 /**

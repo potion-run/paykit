@@ -6,7 +6,7 @@ import * as Billing from "./Billing/index.ts";
 import { BillingAdminApi } from "./BillingAdminApi.api.ts";
 import { BillingApi } from "./BillingApi.api.ts";
 import { planItemsOf, planOf } from "./Catalog.ts";
-import { catalog, defineCatalog } from "./Catalog.ts";
+import { catalog, catalogProblems, defineCatalog } from "./Catalog.ts";
 import { CatalogGuardLive } from "./CatalogGuard.ts";
 import { evaluateCheck } from "./Check.ts";
 import { paymentsConformance } from "./Conformance.ts";
@@ -105,6 +105,7 @@ export const Paykit = {
   planItemsOf,
   PlanTrial,
   catalog,
+  catalogProblems,
   defineCatalog,
   CatalogGuard: CatalogGuardLive,
   validateStack,

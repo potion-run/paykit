@@ -180,6 +180,7 @@ export {
   CatalogUnlimitedOverage,
   CatalogFlagOnMetered,
   catalog,
+  catalogProblems,
   creditRatesOf,
   creditTermsOf,
   defineCatalog,
@@ -219,6 +220,8 @@ export type {
 export { doctor } from "./Doctor.ts";
 
 export { Paykit } from "./Paykit.ts";
+
+export { Test, type TestWorldOptions } from "./Test.ts";
 
 export type { DoctorMismatch } from "./Doctor.ts";
 
