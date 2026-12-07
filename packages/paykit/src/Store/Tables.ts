@@ -1,7 +1,7 @@
 // Identifier quoting is Alchemy's own (`quoteIdentifier` in
 // `@alchemy.run/sql/Migrations`), so a dialect the registry knows is a dialect
 // paykit renders correctly. Only the schema-qualified naming rule is local.
-// Source: https://github.com/alchemy-run/alchemy/blob/v2.0.0-beta.85/packages/sql/src/Migrations/Utils.ts
+// Source: https://github.com/alchemy-run/alchemy/blob/v2.0.0-beta.88/packages/sql/src/Migrations/Utils.ts
 import { quoteIdentifier } from "@alchemy.run/sql/Migrations";
 import type { SqlDialect } from "./Sql.ts";
 

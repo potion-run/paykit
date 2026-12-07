@@ -27,10 +27,14 @@ export class SqlError extends Data.TaggedError("SqlError")<{
  * HTTP, a `pg` client, a `mysql2` connection — is a driver rather than a
  * rewrite of the store.
  *
- * Kept 1:1 with Alchemy's `SqlExecutor` (`query` returning rows, `batch`
- * running statements as one atomic unit) so a driver written for one is a
- * driver for the other.
- * Source: https://github.com/alchemy-run/alchemy/blob/v2.0.0-beta.85/packages/sql/src/Migrations/Format.ts
+ * `query` and `batch` are kept 1:1 with Alchemy's `SqlExecutor` — a query
+ * returns rows, a batch runs statements as one atomic unit — so a driver
+ * written for one is a driver for the other. Since 2.0.0-beta.88 that
+ * interface also carries optional target knobs (`migrationTableId`,
+ * `defaultSchema`, `transactionalDdl`, `applyMigration`) and a `googlesql`
+ * dialect; paykit's adapter sets the two it has and leaves the rest to
+ * Alchemy's defaults, and its own dialect set stays sqlite/postgres/mysql.
+ * Source: https://github.com/alchemy-run/alchemy/blob/v2.0.0-beta.88/packages/sql/src/Migrations/Format.ts
  */
 export interface SqlAsyncExecutor {
   readonly dialect: SqlDialect;

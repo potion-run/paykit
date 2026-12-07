@@ -1,9 +1,12 @@
 // The apply pipeline and its error taxonomy are Alchemy's, pinned by the
-// workspace catalog at v2.0.0-beta.85: applyAlchemyFormat, MigrationRecord,
-// MigrationError and RewrittenMigrationHistoryError all come from
-// @alchemy.run/sql/Migrations. The adapter below mirrors that package's
-// SqlExecutor contract so an upstream bump is a diff, not a fork.
-// Source: https://github.com/alchemy-run/alchemy/blob/v2.0.0-beta.85/packages/sql/src/Migrations/Format.ts
+// workspace catalog at v2.0.0-beta.88: applyAlchemyFormat, MigrationRecord,
+// MigrationError, RewrittenMigrationHistoryError and the newer
+// NonLinearMigrationHistoryError all come from @alchemy.run/sql/Migrations.
+// The adapter below mirrors that package's SqlExecutor contract so an upstream
+// bump is a diff, not a fork. Since .88 the pipeline also carries an applied
+// row to a file renamed with unchanged contents, and refuses a pending file
+// that sorts before an applied one (a fresh database would run it first).
+// Source: https://github.com/alchemy-run/alchemy/blob/v2.0.0-beta.88/packages/sql/src/Migrations/Format.ts
 // Mirrored locally at .agent_sources/github.com/alchemy-run/alchemy/.
 import {
   applyAlchemyFormat,

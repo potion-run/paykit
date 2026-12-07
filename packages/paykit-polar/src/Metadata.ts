@@ -1,4 +1,4 @@
-// Adapted from `@alchemy.run/stripe@2.0.0-beta.85` (`src/Metadata.ts`), the
+// Adapted from `@alchemy.run/stripe@2.0.0-beta.88` (`src/Metadata.ts`), the
 // Alchemy Stripe provider's mapping of Alchemy ownership tags onto a vendor's
 // metadata constraints. Polar's limits are the same: keys are at most 40
 // characters and may only use alphanumerics, dashes and underscores; values are

@@ -1,9 +1,13 @@
 // Adapted from Alchemy's SQLite migration suite, pinned by the workspace
-// catalog at v2.0.0-beta.85. The apply/idempotence, rewritten-history,
+// catalog at v2.0.0-beta.88. The apply/idempotence, rewritten-history,
 // removed-file, failed-batch and lost-reply cases below are kept structurally
 // 1:1 with upstream so a catalog bump shows up as a diff; paykit additions
 // cover the schema option, dry run and the synchronous SqlExecutor adapter.
-// Source: https://github.com/alchemy-run/alchemy/blob/v2.0.0-beta.85/packages/integration-tests/test/SQL/Migrations/Formats.sqlite.test.ts
+// Upstream's `.88` rename/order cases (a renamed file keeps its row, and a
+// pending file that sorts before an applied one is refused) are not mirrored
+// here: `migrate` ships one fixed file list, so it cannot express either. The
+// registry owns that behaviour and paykit surfaces its errors unchanged.
+// Source: https://github.com/alchemy-run/alchemy/blob/v2.0.0-beta.88/packages/integration-tests/test/SQL/Migrations/Formats.sqlite.test.ts
 // Mirrored locally at .agent_sources/github.com/alchemy-run/alchemy/.
 import { MigrationError, RewrittenMigrationHistoryError } from "@alchemy.run/sql/Migrations";
 import { describe, expect, it } from "@alchemy.run/test";
