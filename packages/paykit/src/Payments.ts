@@ -34,7 +34,11 @@ export class ProviderCapabilityMissing extends Schema.TaggedError<ProviderCapabi
     provider: Schema.String,
     op: Schema.String,
   },
-) {}
+) {
+  override get message() {
+    return `Provider '${this.provider}' does not implement ${this.op}`;
+  }
+}
 
 /** The vendor refused a money operation. */
 export class PaymentDeclined extends Schema.TaggedError<PaymentDeclined>()("PaymentDeclined", {

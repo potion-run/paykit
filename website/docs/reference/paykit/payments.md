@@ -3,7 +3,7 @@ title: "Payments"
 description: "Exports `normalizeTierPrice`, `defineMoneyProvider`, `Provider`, `providerSet`, `resolveProvider`."
 ---
 
-> **Source:** [`packages/paykit/src/Payments.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Payments.ts#L503)
+> **Source:** [`packages/paykit/src/Payments.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Payments.ts#L507)
 
 ## normalizeTierPrice
 

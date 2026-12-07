@@ -79,6 +79,11 @@ The Alchemy source is the tie-breaker for API shape. Paths below are relative to
 - **Errors carry evidence and are matched by tag**, never by message. `Schema.TaggedError` when the
   error is serialized or declared as a rejection, `Data.TaggedError` otherwise, with a `cause` when
   wrapping.
+- **A definition error explains itself.** An error with no handler to match it — a catalog rule, a
+  stack validation, a `Verify` mismatch — carries a `message` getter built from its own fields, so
+  the deploy that dies on it prints a sentence instead of a tagged struct (Alchemy's
+  `Domain.DefinitionError` is the reference). `test/catalog/DefinitionErrors.test.ts` walks the
+  unions and fails on a new error without one.
 - **Name effectful spans; keep pure functions plain.** `Effect.fn("Namespace.operation")` for a
   handler, `Effect.fromResult` to lift a pure `Result`.
 - **One Layer, provided once.** Build with `Layer.mergeAll`, provide with `Layer.provide`.

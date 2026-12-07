@@ -50,30 +50,50 @@ export interface CatalogInput {
 export class CatalogDuplicateFeature extends Schema.TaggedError<CatalogDuplicateFeature>()(
   "CatalogDuplicateFeature",
   { feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Two features are declared with the id '${this.feature}'`;
+  }
+}
 
 /** The same tier id was declared twice. */
 export class CatalogDuplicateTier extends Schema.TaggedError<CatalogDuplicateTier>()(
   "CatalogDuplicateTier",
   { tier: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Two plans are declared with the id '${this.tier}'`;
+  }
+}
 
 /** A tier quotes the same feature twice. */
 export class CatalogDuplicateAllowance extends Schema.TaggedError<CatalogDuplicateAllowance>()(
   "CatalogDuplicateAllowance",
   { tier: Schema.String, feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' grants '${this.feature}' twice`;
+  }
+}
 
 /** A tier grants a feature the catalog never declared. */
 export class CatalogUnknownFeature extends Schema.TaggedError<CatalogUnknownFeature>()(
   "CatalogUnknownFeature",
   { tier: Schema.String, feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' grants '${this.feature}', which the catalog never declares`;
+  }
+}
 
 /** A tier with no grants could never activate, so it is refused at deploy. */
 export class CatalogEmptyTier extends Schema.TaggedError<CatalogEmptyTier>()("CatalogEmptyTier", {
   tier: Schema.String,
-}) {}
+}) {
+  override get message() {
+    return `Plan '${this.tier}' grants no features, so it could never activate`;
+  }
+}
 
 /**
  * An unlimited allowance names an overage. Past an allowance that never runs
@@ -84,7 +104,11 @@ export class CatalogEmptyTier extends Schema.TaggedError<CatalogEmptyTier>()("Ca
 export class CatalogUnlimitedOverage extends Schema.TaggedError<CatalogUnlimitedOverage>()(
   "CatalogUnlimitedOverage",
   { tier: Schema.String, feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' gives '${this.feature}' an unlimited allowance and an overage; past an allowance that never runs out there is nothing to block or to bill`;
+  }
+}
 
 /**
  * A flag was granted with a count. A `kind: "flag"` feature is on or off, so
@@ -96,7 +120,11 @@ export class CatalogUnlimitedOverage extends Schema.TaggedError<CatalogUnlimited
 export class CatalogFlagNotGranted extends Schema.TaggedError<CatalogFlagNotGranted>()(
   "CatalogFlagNotGranted",
   { tier: Schema.String, feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' counts the flag '${this.feature}'; a flag is granted with grant(), not with an included amount`;
+  }
+}
 
 /**
  * A metered feature was granted with `grant()`. A flag grant is "granted, not
@@ -106,7 +134,11 @@ export class CatalogFlagNotGranted extends Schema.TaggedError<CatalogFlagNotGran
 export class CatalogFlagOnMetered extends Schema.TaggedError<CatalogFlagOnMetered>()(
   "CatalogFlagOnMetered",
   { tier: Schema.String, feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' grants '${this.feature}' with grant(), but it is a counted feature; a flag grant would silently stop recording usage`;
+  }
+}
 
 /**
  * A flag was told to carry its unspent allowance. A flag has no counter, so
@@ -115,7 +147,11 @@ export class CatalogFlagOnMetered extends Schema.TaggedError<CatalogFlagOnMetere
 export class CatalogCarryOverOnFlag extends Schema.TaggedError<CatalogCarryOverOnFlag>()(
   "CatalogCarryOverOnFlag",
   { tier: Schema.String, feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' gives the flag '${this.feature}' a carryOver; a flag has no counter to carry`;
+  }
+}
 
 /**
  * `carryOver` on an allowance that never resets. There is no boundary for the
@@ -125,7 +161,11 @@ export class CatalogCarryOverOnFlag extends Schema.TaggedError<CatalogCarryOverO
 export class CatalogCarryOverNeverResets extends Schema.TaggedError<CatalogCarryOverNeverResets>()(
   "CatalogCarryOverNeverResets",
   { tier: Schema.String, feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' carries '${this.feature}' over but never resets it, so there is no boundary to carry at`;
+  }
+}
 
 /**
  * A credit-priced feature has no rate for the default dimension. Every rate
@@ -135,13 +175,21 @@ export class CatalogCarryOverNeverResets extends Schema.TaggedError<CatalogCarry
 export class CatalogCreditRateMissing extends Schema.TaggedError<CatalogCreditRateMissing>()(
   "CatalogCreditRateMissing",
   { feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Feature '${this.feature}' is priced in credits but states no "default" rate`;
+  }
+}
 
 /** A rate that is not a positive integer of credits per unit. */
 export class CatalogCreditRateInvalid extends Schema.TaggedError<CatalogCreditRateInvalid>()(
   "CatalogCreditRateInvalid",
   { feature: Schema.String, dimension: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Feature '${this.feature}' prices its '${this.dimension}' dimension with a rate that is not a positive integer of credits`;
+  }
+}
 
 /**
  * A tier grants an allowance for a feature priced in credits. A pool and a
@@ -151,13 +199,21 @@ export class CatalogCreditRateInvalid extends Schema.TaggedError<CatalogCreditRa
 export class CatalogCreditFeatureHasAllowance extends Schema.TaggedError<CatalogCreditFeatureHasAllowance>()(
   "CatalogCreditFeatureHasAllowance",
   { tier: Schema.String, feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' grants '${this.feature}' an allowance, but the feature is priced in credits; a pool and an allowance cannot both say how much is left`;
+  }
+}
 
 /** A `kind: "flag"` feature declared a rate card. A flag has nothing to spend. */
 export class CatalogCreditRatesOnFlag extends Schema.TaggedError<CatalogCreditRatesOnFlag>()(
   "CatalogCreditRatesOnFlag",
   { feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Feature '${this.feature}' is a flag and cannot be priced in credits; a flag has nothing to spend`;
+  }
+}
 
 /**
  * A tier states an impossible credit grant: a negative pool, or an expiry for
@@ -166,7 +222,11 @@ export class CatalogCreditRatesOnFlag extends Schema.TaggedError<CatalogCreditRa
 export class CatalogCreditGrantInvalid extends Schema.TaggedError<CatalogCreditGrantInvalid>()(
   "CatalogCreditGrantInvalid",
   { tier: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' grants credits it cannot: a negative pool, or an expiry for credits it never grants`;
+  }
+}
 
 /**
  * A cap was stated where nothing is billed. On `"block"` an allowance already
@@ -177,7 +237,11 @@ export class CatalogCreditGrantInvalid extends Schema.TaggedError<CatalogCreditG
 export class CatalogCapWithoutBilling extends Schema.TaggedError<CatalogCapWithoutBilling>()(
   "CatalogCapWithoutBilling",
   { tier: Schema.String, feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' caps '${this.feature}' where nothing is billed, so the cap would never take effect`;
+  }
+}
 
 /**
  * A one-off tier grants a feature. A pack sells credits, not a standing, so the
@@ -186,13 +250,21 @@ export class CatalogCapWithoutBilling extends Schema.TaggedError<CatalogCapWitho
 export class CatalogOneOffGrant extends Schema.TaggedError<CatalogOneOffGrant>()(
   "CatalogOneOffGrant",
   { tier: Schema.String, feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Pack '${this.tier}' grants '${this.feature}'; a pack sells credits, not a standing`;
+  }
+}
 
 /** A one-off tier that sells no credits, or a negative number of them. */
 export class CatalogOneOffCredits extends Schema.TaggedError<CatalogOneOffCredits>()(
   "CatalogOneOffCredits",
   { tier: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Pack '${this.tier}' sells no credits; a pack needs a positive credit count`;
+  }
+}
 
 /**
  * A one-off tier's credits expire at a period close. A pack is bought ahead of
@@ -201,13 +273,21 @@ export class CatalogOneOffCredits extends Schema.TaggedError<CatalogOneOffCredit
 export class CatalogOneOffCreditsExpire extends Schema.TaggedError<CatalogOneOffCreditsExpire>()(
   "CatalogOneOffCreditsExpire",
   { tier: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Pack '${this.tier}' expires its credits at a period close, but a pack is bought ahead of any period`;
+  }
+}
 
 /** A one-off tier with no price could not be bought. */
 export class CatalogOneOffWithoutPrice extends Schema.TaggedError<CatalogOneOffWithoutPrice>()(
   "CatalogOneOffWithoutPrice",
   { tier: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Pack '${this.tier}' states no price, so it could not be bought`;
+  }
+}
 
 /**
  * A one-off pack states a top-up threshold. A pack has no standing, so there is
@@ -216,7 +296,11 @@ export class CatalogOneOffWithoutPrice extends Schema.TaggedError<CatalogOneOffW
 export class CatalogTopUpOnPack extends Schema.TaggedError<CatalogTopUpOnPack>()(
   "CatalogTopUpOnPack",
   { tier: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Pack '${this.tier}' declares a top-up threshold, but a pack has no standing for it to observe`;
+  }
+}
 
 /**
  * A tier's top-up line names a pack the catalog does not sell. It is a refusal
@@ -226,7 +310,11 @@ export class CatalogTopUpOnPack extends Schema.TaggedError<CatalogTopUpOnPack>()
 export class CatalogUnknownTopUpPack extends Schema.TaggedError<CatalogUnknownTopUpPack>()(
   "CatalogUnknownTopUpPack",
   { tier: Schema.String, pack: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' tops up with the pack '${this.pack}', which the catalog does not sell`;
+  }
+}
 
 /**
  * A tier's top-up line states a retry budget that cannot be waited out. A zero
@@ -236,19 +324,31 @@ export class CatalogUnknownTopUpPack extends Schema.TaggedError<CatalogUnknownTo
 export class CatalogTopUpRetryInvalid extends Schema.TaggedError<CatalogTopUpRetryInvalid>()(
   "CatalogTopUpRetryInvalid",
   { tier: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' states a top-up retry that cannot be waited out; every retry needs a positive interval`;
+  }
+}
 
 /** A unit price where nothing is billed. A unit price only prices an overage. */
 export class CatalogUnitPriceWithoutBilling extends Schema.TaggedError<CatalogUnitPriceWithoutBilling>()(
   "CatalogUnitPriceWithoutBilling",
   { tier: Schema.String, feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' prices '${this.feature}' per unit where nothing is billed; a unit price only prices an overage`;
+  }
+}
 
 /** A money cap without a unit price. A ceiling in money needs a price to count it. */
 export class CatalogMoneyCapWithoutUnitPrice extends Schema.TaggedError<CatalogMoneyCapWithoutUnitPrice>()(
   "CatalogMoneyCapWithoutUnitPrice",
   { tier: Schema.String, feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' caps '${this.feature}' in money with no unit price to count it`;
+  }
+}
 
 /**
  * A tier's postpaid prices do not agree on a currency, or disagree with the
@@ -257,163 +357,271 @@ export class CatalogMoneyCapWithoutUnitPrice extends Schema.TaggedError<CatalogM
 export class CatalogUnitPriceCurrency extends Schema.TaggedError<CatalogUnitPriceCurrency>()(
   "CatalogUnitPriceCurrency",
   { tier: Schema.String, currency: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' prices its overages in '${this.currency}', which disagrees with its own price`;
+  }
+}
 
 /** A price was stated where nothing is billed: only `overage: "bill"` prices units. */
 export class CatalogPricingWithoutBilling extends Schema.TaggedError<CatalogPricingWithoutBilling>()(
   "CatalogPricingWithoutBilling",
   { tier: Schema.String, feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' prices '${this.feature}' where nothing is billed; only overage: "bill" prices units`;
+  }
+}
 
 /** An allowance stated both a one-rate price and a banded pricing. */
 export class CatalogPricingConflict extends Schema.TaggedError<CatalogPricingConflict>()(
   "CatalogPricingConflict",
   { tier: Schema.String, feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' states both a unit price and a banded pricing for '${this.feature}'`;
+  }
+}
 
 /** A banded pricing's bands are empty, out of order, or do not end at `"inf"`. */
 export class CatalogPricingBand extends Schema.TaggedError<CatalogPricingBand>()(
   "CatalogPricingBand",
   { tier: Schema.String, feature: Schema.String, band: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' prices '${this.feature}' with the band '${this.band}', which is empty, out of order, or does not end at "inf"`;
+  }
+}
 
 /** A banded pricing's rates rise as volume grows, so a volume price is not a discount. */
 export class CatalogVolumeRateRises extends Schema.TaggedError<CatalogVolumeRateRises>()(
   "CatalogVolumeRateRises",
   { tier: Schema.String, feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' prices '${this.feature}' by volume with rates that rise as the volume grows, so the larger bill is never the cheaper one`;
+  }
+}
 
 /** A pricing bills in a currency the tier's price does not. */
 export class CatalogPricingCurrency extends Schema.TaggedError<CatalogPricingCurrency>()(
   "CatalogPricingCurrency",
   { tier: Schema.String, currency: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' prices in '${this.currency}', which its own price never states`;
+  }
+}
 
 /** A feature declared both a rate map and a rate card. */
 export class CatalogRateCardConflict extends Schema.TaggedError<CatalogRateCardConflict>()(
   "CatalogRateCardConflict",
   { feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Feature '${this.feature}' declares both a rate map and a rate card`;
+  }
+}
 
 /** A rate card on a flag, which has nothing to spend. */
 export class CatalogRateCardOnFlag extends Schema.TaggedError<CatalogRateCardOnFlag>()(
   "CatalogRateCardOnFlag",
   { feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Feature '${this.feature}' is a flag and cannot carry a rate card`;
+  }
+}
 
 /** A tier overrides a feature's rate card, but the feature is not credit-priced. */
 export class CatalogRateCardOverride extends Schema.TaggedError<CatalogRateCardOverride>()(
   "CatalogRateCardOverride",
   { tier: Schema.String, feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' overrides the rate card for '${this.feature}', which the catalog does not price in credits`;
+  }
+}
 
 /** A rate card states a rate that is not a positive integer. */
 export class CatalogRateInvalid extends Schema.TaggedError<CatalogRateInvalid>()(
   "CatalogRateInvalid",
   { feature: Schema.String, dimension: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Feature '${this.feature}' prices its '${this.dimension}' dimension with a rate that is not a positive integer of credits`;
+  }
+}
 
 /** A carry cap or window was stated without `carryOver`. */
 export class CatalogCarryWithoutCarry extends Schema.TaggedError<CatalogCarryWithoutCarry>()(
   "CatalogCarryWithoutCarry",
   { tier: Schema.String, feature: Schema.String, field: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' states ${this.field} on '${this.feature}' without carryOver`;
+  }
+}
 
 /** `resetEvery` beside `resets: "never"`, which has no boundary to count. */
 export class CatalogResetEveryNever extends Schema.TaggedError<CatalogResetEveryNever>()(
   "CatalogResetEveryNever",
   { tier: Schema.String, feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' counts resetEvery on '${this.feature}', which never resets`;
+  }
+}
 
 /** A variant names a base tier the catalog never declares. */
 export class CatalogUnknownVariant extends Schema.TaggedError<CatalogUnknownVariant>()(
   "CatalogUnknownVariant",
   { tier: Schema.String, variantOf: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' is a variant of '${this.variantOf}', which the catalog never declares`;
+  }
+}
 
 /** A variant's base chain returns to itself. */
 export class CatalogVariantCycle extends Schema.TaggedError<CatalogVariantCycle>()(
   "CatalogVariantCycle",
   { tier: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' is a variant whose base chain returns to itself`;
+  }
+}
 
 /** A tier states `customize` without naming a base tier. */
 export class CatalogCustomizeWithoutVariant extends Schema.TaggedError<CatalogCustomizeWithoutVariant>()(
   "CatalogCustomizeWithoutVariant",
   { tier: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' states customize without naming the plan it customizes`;
+  }
+}
 
 /** A one-off pack declares a variant; a pack has no base to customize. */
 export class CatalogVariantOnPack extends Schema.TaggedError<CatalogVariantOnPack>()(
   "CatalogVariantOnPack",
   { tier: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Pack '${this.tier}' declares a variant, but a pack has no base to customize`;
+  }
+}
 
 /** An additional currency repeats the base currency or another entry. */
 export class CatalogAdditionalCurrency extends Schema.TaggedError<CatalogAdditionalCurrency>()(
   "CatalogAdditionalCurrency",
   { tier: Schema.String, currency: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' states '${this.currency}' as an additional currency twice, or repeats its base currency`;
+  }
+}
 
 /** A rate card on a non-consumable feature, which is priced as a quantity. */
 export class CatalogRateCardOnQuantity extends Schema.TaggedError<CatalogRateCardOnQuantity>()(
   "CatalogRateCardOnQuantity",
   { feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Feature '${this.feature}' is a quantity and cannot carry a rate card`;
+  }
+}
 
 /** A non-consumable feature granted with a metered or flag allowance, or the reverse. */
 export class CatalogQuantityKind extends Schema.TaggedError<CatalogQuantityKind>()(
   "CatalogQuantityKind",
   { tier: Schema.String, feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' grants the quantity '${this.feature}' as a metered or flag allowance; a quantity is granted with its included count`;
+  }
+}
 
 /** A quantity's included amount must be a count; "unlimited" has no quantity to set. */
 export class CatalogQuantityIncluded extends Schema.TaggedError<CatalogQuantityIncluded>()(
   "CatalogQuantityIncluded",
   { tier: Schema.String, feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' gives the quantity '${this.feature}' an unlimited included amount; a quantity is a count`;
+  }
+}
 
 /** A quantity never resets, so a reset schedule on one is a silent no-op. */
 export class CatalogQuantityResets extends Schema.TaggedError<CatalogQuantityResets>()(
   "CatalogQuantityResets",
   { tier: Schema.String, feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' resets the quantity '${this.feature}', which never resets`;
+  }
+}
 
 /** A field that only a metered allowance uses was stated on a quantity. */
 export class CatalogQuantityField extends Schema.TaggedError<CatalogQuantityField>()(
   "CatalogQuantityField",
   { tier: Schema.String, feature: Schema.String, field: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' states ${this.field} on the quantity '${this.feature}', which only a metered allowance reads`;
+  }
+}
 
 /** A quantity is priced per seat, not by a graduated or volume ladder. */
 export class CatalogQuantityPricing extends Schema.TaggedError<CatalogQuantityPricing>()(
   "CatalogQuantityPricing",
   { tier: Schema.String, feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' prices the quantity '${this.feature}' by a ladder; a quantity is priced per seat`;
+  }
+}
 
 /** A billable quantity states no price, so additional seats would be free. */
 export class CatalogQuantityWithoutPrice extends Schema.TaggedError<CatalogQuantityWithoutPrice>()(
   "CatalogQuantityWithoutPrice",
   { tier: Schema.String, feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' bills extra '${this.feature}' with no price, so additional seats would be free`;
+  }
+}
 
 /** A quantity cap below the free grant would make the grant unreachable. */
 export class CatalogQuantityCap extends Schema.TaggedError<CatalogQuantityCap>()(
   "CatalogQuantityCap",
   { tier: Schema.String, feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' caps '${this.feature}' below its free grant, so the grant is unreachable`;
+  }
+}
 
 /** A proration rule on a metered allowance, which is billed by usage. */
 export class CatalogProrateOnMetered extends Schema.TaggedError<CatalogProrateOnMetered>()(
   "CatalogProrateOnMetered",
   { tier: Schema.String, feature: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' prorates '${this.feature}', which is billed by usage`;
+  }
+}
 
 /** A one-off pack asks to be custom; a pack grants no allowance to make bespoke. */
 export class CatalogCustomPack extends Schema.TaggedError<CatalogCustomPack>()(
   "CatalogCustomPack",
   { tier: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Pack '${this.tier}' asks to be customized, but a pack grants no allowance to make bespoke`;
+  }
+}
 
 /**
  * A plan claims to be both an add-on and its group's default. An add-on stacks
@@ -423,7 +631,11 @@ export class CatalogCustomPack extends Schema.TaggedError<CatalogCustomPack>()(
 export class CatalogDefaultOnAddOn extends Schema.TaggedError<CatalogDefaultOnAddOn>()(
   "CatalogDefaultOnAddOn",
   { tier: Schema.String },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' is both an add-on and its group's default; an add-on fills no slot to fall back to`;
+  }
+}
 
 /** A value that does not satisfy the catalog schema, with its path in `message`. */
 export class CatalogInvalid extends Schema.TaggedError<CatalogInvalid>()("CatalogInvalid", {

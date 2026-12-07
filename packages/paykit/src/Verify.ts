@@ -23,7 +23,11 @@ export class MissingProviderRef extends Schema.TaggedError<MissingProviderRef>()
     tier: Schema.String,
     provider: Schema.String,
   },
-) {}
+) {
+  override get message() {
+    return `Account '${this.account}' is on plan '${this.tier}' with no '${this.provider}' vendor reference, so the money path never completed`;
+  }
+}
 
 /**
  * The account carries a vendor reference for a provider but has no standing
@@ -35,7 +39,11 @@ export class OrphanProviderRef extends Schema.TaggedError<OrphanProviderRef>()(
     account: Schema.String,
     provider: Schema.String,
   },
-) {}
+) {
+  override get message() {
+    return `Account '${this.account}' carries a '${this.provider}' vendor reference with no standing for it to belong to`;
+  }
+}
 
 /**
  * The catalog sells the tier the account is on, but no configured provider
@@ -48,7 +56,11 @@ export class TierHasNoPurchasePath extends Schema.TaggedError<TierHasNoPurchaseP
     tier: Schema.String,
     provider: Schema.String,
   },
-) {}
+) {
+  override get message() {
+    return `Account '${this.account}' is on plan '${this.tier}', which no configured provider sells`;
+  }
+}
 
 /**
  * A standing holds an older generation of a plan than the catalog sells. It is
@@ -66,7 +78,11 @@ export class PlanVersionOutdated extends Schema.TaggedError<PlanVersionOutdated>
     /** The generation the catalog sells now. */
     catalogVersion: Schema.Int,
   },
-) {}
+) {
+  override get message() {
+    return `Account '${this.account}' holds plan '${this.tier}' at generation ${this.version}; the catalog sells ${this.catalogVersion}`;
+  }
+}
 
 /**
  * A standing holds a newer generation than the running catalog knows. The
@@ -81,7 +97,11 @@ export class PlanVersionAhead extends Schema.TaggedError<PlanVersionAhead>()("Pl
   version: Schema.Int,
   /** The newest generation this deploy knows. */
   catalogVersion: Schema.Int,
-}) {}
+}) {
+  override get message() {
+    return `Account '${this.account}' holds plan '${this.tier}' at generation ${this.version}, which is newer than this deploy knows (${this.catalogVersion})`;
+  }
+}
 
 /**
  * The catalog changed a fixed plan's terms without bumping its version. The
@@ -96,7 +116,11 @@ export class PlanVersionDrift extends Schema.TaggedError<PlanVersionDrift>()("Pl
   version: Schema.Int,
   /** The first catalog field that disagreed, for an operator to find it. */
   field: Schema.String,
-}) {}
+}) {
+  override get message() {
+    return `Plan '${this.tier}' changed '${this.field}' without a version bump; account '${this.account}' holds generation ${this.version}`;
+  }
+}
 
 /** Every way an account's standing disagrees with the deploy. */
 export const VerifyMismatch = Schema.Union([

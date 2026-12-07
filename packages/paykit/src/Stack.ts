@@ -17,12 +17,20 @@ export class CatalogPriceMismatch extends Schema.TaggedError<CatalogPriceMismatc
     expected: Schema.String,
     actual: Schema.String,
   },
-) {}
+) {
+  override get message() {
+    return `Plan '${this.tier}' and its provider disagree on ${this.field}: the catalog states ${this.expected}, the provider ${this.actual}`;
+  }
+}
 
 /** A priced tier has no provider that can sell it. */
 export class NoPurchasePath extends Schema.TaggedError<NoPurchasePath>()("NoPurchasePath", {
   tier: Schema.String,
-}) {}
+}) {
+  override get message() {
+    return `Plan '${this.tier}' has no configured provider that can sell it`;
+  }
+}
 
 /**
  * Two providers in one Stack share a name. `refs` is keyed by that name, so a
@@ -34,7 +42,11 @@ export class ProviderDuplicate extends Schema.TaggedError<ProviderDuplicate>()(
   {
     provider: Schema.String,
   },
-) {}
+) {
+  override get message() {
+    return `Two providers in the stack are named '${this.provider}', and refs are keyed by that name`;
+  }
+}
 
 export { ProviderDescriptor };
 
