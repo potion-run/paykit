@@ -504,7 +504,7 @@ export const validateBilling = (
 
 /**
  * Validate a billing declaration without recording it: the catalog, every
- * provider mapping, and the store. `Paykit.BillingStack` is the deploy call;
+ * provider mapping, and the store. `Deploy.BillingStack` is the deploy call;
  * this is the pure half, for a test or a tool that wants the validated value
  * without an Alchemy stack.
  */

@@ -14,7 +14,7 @@ pnpm --filter @potion.run/example-postgres deploy
 ```
 
 `POSTGRES_URL` is read as an Effect during deploy: Hyperdrive is pointed at that
-origin, and `Paykit.BillingStack` with `migrate: true` applies the frozen
+origin, and `Deploy.BillingStack` with `migrate: true` applies the frozen
 baseline over it. The Worker never sees the URL — it connects through the
 Hyperdrive binding.
 

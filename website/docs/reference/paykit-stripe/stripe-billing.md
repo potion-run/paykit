@@ -39,7 +39,7 @@ const stripe = yield* StripeBilling("Stripe", {
   },
 });
 
-yield* Paykit.BillingStack("Billing", { catalog, money: [stripe] });
+yield* Deploy.BillingStack("Billing", { catalog, money: [stripe] });
 // The Worker receives `stripe.webhookEndpoint.secret` as an Output, minted by
 // the endpoint this call created at https://app.example.com/webhooks/stripe.
 ```

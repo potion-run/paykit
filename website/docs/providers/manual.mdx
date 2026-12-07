@@ -9,6 +9,7 @@ deployment uses it to prove the loop before a payment account exists.
 
 ```ts title="src/billing.config.ts"
 import { Paykit } from "@potion.run/paykit";
+import { Deploy } from "@potion.run/paykit/Deploy";
 
 export const Provider = Paykit.ManualProvider;
 export const ProviderLive = Paykit.manualLayer();
@@ -42,7 +43,7 @@ cannot take a card, or a charge that quietly does nothing.
 
 ## What the deploy does
 
-`Paykit.BillingStack` validates the catalog and records it. With `Manual` there
+`Deploy.BillingStack` validates the catalog and records it. With `Manual` there
 is no vendor object to create, so the deploy provisions nothing beyond stack
 state.
 

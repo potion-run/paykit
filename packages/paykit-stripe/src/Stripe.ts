@@ -590,7 +590,7 @@ export const stripeDeclaration = (
 });
 
 /**
- * Stripe as a processor, ready for `Paykit.BillingStack`.
+ * Stripe as a processor, ready for `Deploy.BillingStack`.
  *
  * One call, no bindings to wire: `Stripe()` returns the `Provider` the catalog
  * needs, with the tier → price mapping and the price the catalog states, so
@@ -624,7 +624,7 @@ export const stripeDeclaration = (
  *   tiers: { pro: { price: proPrice, priceId: "price_123" } },
  * });
  *
- * yield* Paykit.BillingStack("Billing", { money: [stripe], catalog });
+ * yield* Deploy.BillingStack("Billing", { money: [stripe], catalog });
  * ```
  *
  * @primitive

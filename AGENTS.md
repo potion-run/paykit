@@ -25,6 +25,12 @@ transfer, add-on, guardrail, metered), `memory` the smallest deployment. A new p
   range, so two packages never drift.
 - **The root does not publish.** Root `package.json` holds scripts and dev dependencies;
   `packages/*` publishes, while `examples/*`, `website/*` and `docs/*` do not.
+- **Two entries, split by runtime.** `.` is the runtime — the model, the bindings, the providers
+  and the database seam — and `./Deploy` is the deploy-time resource, its provider group and the
+  migration Action. A Worker imports `.`, a stack imports `./Deploy`. Nothing reachable from `.`
+  may import `alchemy/Resource` or `alchemy/Provider`: those reach Alchemy's state layer, which
+  needs `node:fs` and `node:crypto`, so one barrel that carried both made every Worker bundle a
+  Node program. The four export groups still hold; only their entry points differ.
 - **Project references.** Each package owns a `tsconfig.json` and a `tsconfig.test.json`, and
   `scripts/` owns `scripts/tsconfig.json`; the root one references them all, so `pnpm typecheck` is
   `tsrs -b` over the whole graph and a broken consumer cannot land.

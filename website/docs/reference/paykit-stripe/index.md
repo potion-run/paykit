@@ -17,7 +17,7 @@ Stripe for paykit: a processor in one call.
 
 - [MeteredPrice](/reference/paykit-stripe/metered-price): A Stripe metered price that states more than one unit amount: a package transform or a graduated/volume ladder.
 - [RetiredPrices](/reference/paykit-stripe/retired-prices): Turn off the Stripe prices a stage still has active that its catalog no longer declares.
-- [Stripe](/reference/paykit-stripe/stripe): Stripe as a processor, ready for Paykit.BillingStack.
+- [Stripe](/reference/paykit-stripe/stripe): Stripe as a processor, ready for Deploy.BillingStack.
 - [StripeBilling](/reference/paykit-stripe/stripe-billing): Stripe provisioning and the Stripe provider in one call.
 - [StripePrices](/reference/paykit-stripe/stripe-prices): The price resources a tier is sold through, reconciled from the catalog.
 - [stripeWebhook](/reference/paykit-stripe/stripe-webhook): Verify and translate one Stripe webhook into paykit's provider-neutral event.

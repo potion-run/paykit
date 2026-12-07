@@ -1,6 +1,6 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
-import { Paykit } from "@potion.run/paykit";
 import { Postgres } from "@potion.run/paykit/Database/Postgres";
+import { Deploy } from "@potion.run/paykit/Deploy";
 import * as Alchemy from "alchemy";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
@@ -18,14 +18,14 @@ import PostgresWorker from "./src/PostgresWorker.ts";
  * registry (`@alchemy.run/sql/Migrations`) over `pg` before the Worker is
  * released; the Worker itself connects through Hyperdrive only.
  *
- * `Paykit.BillingStack` records the catalog and the Postgres store kind. The
+ * `Deploy.BillingStack` records the catalog and the Postgres store kind. The
  * record is deploy-time state; the Worker builds the same world on
  * `Postgres(hyperdrive.connectionString)` in `src/PostgresWorker.ts`.
  */
 const PostgresExample = Alchemy.Stack(
   "PaykitPostgresExample",
   {
-    providers: Layer.mergeAll(Cloudflare.providers(), Paykit.providers()),
+    providers: Layer.mergeAll(Cloudflare.providers(), Deploy.providers()),
     state: Alchemy.localState(),
   },
   Effect.gen(function* () {
@@ -38,7 +38,7 @@ const PostgresExample = Alchemy.Stack(
     // `migrate: true` plus the layer is the whole migration: one Action keyed
     // by the target's identity and the shipped fingerprints. A changed table or
     // a different database re-runs it; an unchanged deploy is a no-op.
-    const recorded = yield* Paykit.BillingStack("Billing", { ...billing, migrate: true }).pipe(
+    const recorded = yield* Deploy.BillingStack("Billing", { ...billing, migrate: true }).pipe(
       Effect.provide(Postgres(url, { schema: "billing" })),
       Effect.orDie,
     );

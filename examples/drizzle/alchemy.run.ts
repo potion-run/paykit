@@ -1,5 +1,6 @@
 import { Paykit } from "@potion.run/paykit";
 import { Drizzle } from "@potion.run/paykit/Database/Drizzle";
+import { Deploy } from "@potion.run/paykit/Deploy";
 import * as Alchemy from "alchemy";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
@@ -19,7 +20,7 @@ import { openDrizzle } from "./src/Drizzle.ts";
 const DrizzleExample = Alchemy.Stack(
   "PaykitDrizzleExample",
   {
-    providers: Paykit.providers(),
+    providers: Deploy.providers(),
     state: Alchemy.localState(),
   },
   Effect.gen(function* () {
@@ -28,7 +29,7 @@ const DrizzleExample = Alchemy.Stack(
 
     // The layer unwraps `db.$client` and gives paykit the pool's executor, so a
     // migration and a request share one connection boundary.
-    const recorded = yield* Paykit.BillingStack("Billing", { ...billing, migrate: true }).pipe(
+    const recorded = yield* Deploy.BillingStack("Billing", { ...billing, migrate: true }).pipe(
       Effect.provide(Drizzle(db, { schema: "billing" })),
     );
 

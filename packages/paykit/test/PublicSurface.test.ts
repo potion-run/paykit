@@ -1,10 +1,28 @@
 import { expect, it } from "@alchemy.run/test";
 import * as Effect from "effect/Effect";
+import * as Deploy from "../src/Deploy.ts";
 import * as Paykit from "../src/index.ts";
 
+it("keeps the deploy half out of the runtime barrel", () => {
+  // The runtime entry is what a Worker imports; the resource and its provider
+  // group reach Alchemy's deploy half, which needs Node's filesystem and crypto.
+  expect("BillingStack" in Paykit).toBe(false);
+  expect("providers" in Paykit).toBe(false);
+  expect("registerMigrations" in Paykit).toBe(false);
+  expect("BillingStack" in Paykit.Paykit).toBe(false);
+  expect(typeof Deploy.BillingStack).toBe("function");
+  expect(typeof Deploy.providers).toBe("function");
+  expect(typeof Deploy.registerMigrations).toBe("function");
+  expect(Deploy.Deploy.BillingStack).toBe(Deploy.BillingStack);
+  expect(Deploy.Deploy.providers).toBe(Deploy.providers);
+  expect(typeof Deploy.reconcileBillingStack).toBe("function");
+  expect(typeof Deploy.diffBillingStack).toBe("function");
+  expect(typeof Deploy.readBillingStack).toBe("function");
+  expect(Deploy.BillingStackResource).toBeDefined();
+});
+
 it("exports the four groups from the package root", () => {
-  // deploy-time
-  expect(typeof Paykit.BillingStack).toBe("function");
+  // the declaration
   expect(typeof Paykit.validateStack).toBe("function");
   expect(typeof Paykit.world).toBe("function");
   expect("paykitWorld" in Paykit).toBe(false);
@@ -99,7 +117,6 @@ it("exports the four groups from the package root", () => {
   expect(Paykit.Paykit.feature).toBe(Paykit.feature);
   expect(Paykit.Paykit.Model).toBe(Paykit.Model);
   expect(Paykit.Paykit.CreateCustomer).toBe(Paykit.CreateCustomer);
-  expect(typeof Paykit.Paykit.providers).toBe("function");
   expect(typeof Paykit.autoTopUp).toBe("function");
   expect(typeof Paykit.dunning).toBe("function");
   expect(Paykit.Paykit.dunning).toBe(Paykit.dunning);
@@ -115,7 +132,6 @@ it("exports the four groups from the package root", () => {
   expect(typeof Paykit.crossedThreshold).toBe("function");
   expect(Paykit.AutoTopUp).toBeDefined();
   expect(Paykit.AutoTopUpInvalid).toBeDefined();
-  expect(typeof Paykit.reconcileBillingStack).toBe("function");
   expect(typeof Paykit.allowsOne).toBe("function");
   expect(Paykit.ProrationMismatch).toBeDefined();
   // a top-up is a policy over a crossing, and its invoice is on the event

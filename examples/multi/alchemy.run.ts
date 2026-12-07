@@ -1,6 +1,7 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { Paykit } from "@potion.run/paykit";
 import { PolarBilling, polarProviders } from "@potion.run/paykit-polar";
+import { Deploy } from "@potion.run/paykit/Deploy";
 import * as Alchemy from "alchemy";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -18,7 +19,7 @@ import { billingCatalog, polarTiers } from "./src/catalog.ts";
  * The deploy's Polar token comes from the Alchemy AuthProvider (`POLAR_API_KEY`
  * or the selected profile), and the stack is pinned to the sandbox.
  */
-const providers = Layer.mergeAll(Cloudflare.providers(), Paykit.providers()).pipe(
+const providers = Layer.mergeAll(Cloudflare.providers(), Deploy.providers()).pipe(
   Layer.provideMerge(polarProviders({ server: "sandbox" })),
 );
 
@@ -38,7 +39,7 @@ const MultiExample = Alchemy.Stack(
     // Manual is the fallback, Polar the merchant of record. A purchase routes by
     // the account's `refs`, so the order here is what a new account starts on,
     // not what an existing one moves to.
-    const recorded = yield* Paykit.BillingStack("Billing", {
+    const recorded = yield* Deploy.BillingStack("Billing", {
       catalog: billingCatalog,
       money: [Paykit.Manual(), polar],
     });

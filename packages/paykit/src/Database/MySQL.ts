@@ -5,11 +5,11 @@ import {
   type ConnectionSource,
   type StaticConnectionSource,
 } from "@alchemy.run/sql/ConnectionSource";
-import * as SQL from "@alchemy.run/sql/MySQL";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { mysqlExecutor } from "../Store/MySQLDriver.ts";
 import { Database, type DatabaseService } from "./Database.ts";
+import { sqlMySQL } from "./Drivers.ts";
 
 /** Options for the MySQL target. */
 export interface MySQLOptions {
@@ -43,7 +43,7 @@ export interface MySQLOptions {
  * import { MySQL } from "@potion.run/paykit/Database/MySQL";
  *
  * Effect.gen(function* () {
- *   yield* Paykit.BillingStack("Billing", { ...billing, migrate: true });
+ *   yield* Deploy.BillingStack("Billing", { ...billing, migrate: true });
  * }).pipe(Effect.provide(MySQL(Config.Redacted("MYSQL_URL"), {
  *   migrate: Config.Redacted("MYSQL_MIGRATION_URL"),
  * })));
@@ -64,6 +64,7 @@ export const MySQL = (
     Effect.gen(function* () {
       const url = yield* resolveConnectionSource(source);
       const migrateSource = staticConnectionSource(source, options.migrate);
+      const SQL = yield* sqlMySQL();
 
       return {
         dialect: "mysql",

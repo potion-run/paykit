@@ -504,7 +504,7 @@ export const polarDeclaration = (tiers: Readonly<Record<string, TierPrice>>): Pr
 });
 
 /**
- * Polar as a merchant of record, ready for `Paykit.BillingStack`.
+ * Polar as a merchant of record, ready for `Deploy.BillingStack`.
  *
  * One call, no bindings to wire: `Polar()` returns the `Provider` the catalog
  * needs, with the tier → product mapping and the price the catalog states, so
@@ -529,7 +529,7 @@ export const polarDeclaration = (tiers: Readonly<Record<string, TierPrice>>): Pr
  *   tiers: { pro: { price: proPrice, productId: "prod_123" } },
  * });
  *
- * yield* Paykit.BillingStack("Billing", { money: [polar], catalog });
+ * yield* Deploy.BillingStack("Billing", { money: [polar], catalog });
  * ```
  *
  * @primitive

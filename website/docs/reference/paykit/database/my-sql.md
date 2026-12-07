@@ -26,7 +26,7 @@ Import it from `@potion.run/paykit/Database/MySQL`, not the barrel:
 import { MySQL } from "@potion.run/paykit/Database/MySQL";
 
 Effect.gen(function* () {
-  yield* Paykit.BillingStack("Billing", { ...billing, migrate: true });
+  yield* Deploy.BillingStack("Billing", { ...billing, migrate: true });
 }).pipe(Effect.provide(MySQL(Config.Redacted("MYSQL_URL"), {
   migrate: Config.Redacted("MYSQL_MIGRATION_URL"),
 })));

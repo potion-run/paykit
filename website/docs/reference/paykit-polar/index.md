@@ -18,7 +18,7 @@ Polar for paykit: a merchant of record in one call.
 
 - [fromAuthProvider](/reference/paykit-polar/from-auth-provider): Build a Polar Credentials layer that resolves credentials via the Alchemy AuthProvider using the configured profile (defaults to default, overridable with the ALCHEMY_PROFILE env/config value).
 - [Meter](/reference/paykit-polar/meter): A Polar meter that sums one feature's billable units.
-- [Polar](/reference/paykit-polar/polar): Polar as a merchant of record, ready for Paykit.BillingStack.
+- [Polar](/reference/paykit-polar/polar): Polar as a merchant of record, ready for Deploy.BillingStack.
 - [PolarAuth](/reference/paykit-polar/polar-auth): Layer that registers the Polar {@link AuthProvider} into the {@link AuthProviders} registry.
 - [PolarBilling](/reference/paykit-polar/polar-billing): Polar provisioning and the Polar provider in one call.
 - [PolarPrices](/reference/paykit-polar/polar-prices): The Polar products a tier is sold through, reconciled from the catalog.

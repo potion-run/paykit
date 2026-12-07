@@ -5,7 +5,6 @@ import { AdminFrom, GuardsFrom, SessionFrom, authenticate } from "./Auth/FromRes
 import * as Billing from "./Billing/index.ts";
 import { BillingAdminApi } from "./BillingAdminApi.api.ts";
 import { BillingApi } from "./BillingApi.api.ts";
-import { BillingStack as BillingStackDeploy } from "./BillingStack.ts";
 import { planItemsOf, planOf } from "./Catalog.ts";
 import { catalog, defineCatalog } from "./Catalog.ts";
 import { CatalogGuardLive } from "./CatalogGuard.ts";
@@ -13,7 +12,6 @@ import { evaluateCheck } from "./Check.ts";
 import { paymentsConformance } from "./Conformance.ts";
 import { Database } from "./Database/Database.ts";
 import { Executor } from "./Database/Executor.ts";
-import { registerMigrations } from "./Database/Migrate.ts";
 import { doctor } from "./Doctor.ts";
 import { feature } from "./Feature.ts";
 import { handler, moneyRoutes } from "./Handler.ts";
@@ -31,7 +29,6 @@ import { ManualProvider, PaymentsManual, manualLayer } from "./PaymentsManual.ts
 import { MemoryProvider, PaymentsMemory, memoryLayer } from "./PaymentsMemory.ts";
 import { plan } from "./Plan.ts";
 import { planItem, prorationOf, resetOf, rolloverOf } from "./PlanItem.ts";
-import { providers } from "./Providers.ts";
 import {
   D1Store,
   DurableObjectStore,
@@ -70,6 +67,8 @@ import { world } from "./World.ts";
  * ### Declaring and selling
  * **Example:** A catalog, a Stack, and a purchase
  * ```typescript
+ * import { Deploy } from "@potion.run/paykit/Deploy";
+ *
  * const messages = Paykit.feature({ id: "messages", name: "Messages" });
  * const free = Paykit.plan({
  *   id: "free",
@@ -81,7 +80,7 @@ import { world } from "./World.ts";
  *   grants: [Paykit.planItem(messages, { included: 2_000, overage: "bill" })],
  * });
  *
- * const billing = yield* Paykit.BillingStack("Billing", {
+ * const billing = yield* Deploy.BillingStack("Billing", {
  *   store: Paykit.MemoryStore(),
  *   money: [Paykit.ManualProvider],
  *   catalog: { features: [messages], tiers: [free, pro] },
@@ -94,7 +93,7 @@ import { world } from "./World.ts";
  * @primitive
  */
 export const Paykit = {
-  // deploy-time
+  // the declaration
   feature,
   grant,
   plan,
@@ -108,10 +107,8 @@ export const Paykit = {
   catalog,
   defineCatalog,
   CatalogGuard: CatalogGuardLive,
-  BillingStack: BillingStackDeploy,
   validateStack,
   world,
-  providers,
   MemoryStore,
   Postgres,
   Sqlite,
@@ -129,7 +126,6 @@ export const Paykit = {
   toPostgresPlaceholders,
   Database,
   Executor,
-  registerMigrations,
   // runtime — the tenant surface, one binding per command
   Attach: Billing.Attach,
   Update: Billing.Update,

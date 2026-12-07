@@ -3,7 +3,7 @@ title: "registerMigrations"
 description: "Register the deploy-time migration Action for a Database, mirroring Alchemy's own BetterAuth.Migrate."
 ---
 
-> **Source:** [`packages/paykit/src/Database/Migrate.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Database/Migrate.ts#L146)
+> **Source:** [`packages/paykit/src/Database/Migrate.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Database/Migrate.ts#L159)
 > **Kind:** Primitive
 
 Register the deploy-time migration Action for a `Database`, mirroring
@@ -31,7 +31,7 @@ provided:
 import { Postgres } from "@potion.run/paykit/Database/Postgres";
 
 Effect.gen(function* () {
-  yield* Paykit.registerMigrations("Billing");
+  yield* Deploy.registerMigrations("Billing");
   const worker = yield* BillingWorker;
   return { url: worker.url };
 }).pipe(Effect.provide(Postgres(Config.redacted("POSTGRES_URL"))));

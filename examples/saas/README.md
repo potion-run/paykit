@@ -37,7 +37,7 @@ pnpm --filter @potion.run/example-saas dev    # alchemy dev
 | `src/SqlBilling.ts` | The SQL test host: the same world over a D1-shaped executor. |
 | `src/BillingDatabase.ts` | The D1 resource and the `Database` layer the deploy migrates and the Worker hosts on. |
 | `src/SaasWorker.ts` | `/api`, `/plans`, `/checkout`, `/webhooks` and the product's own `/ask`. |
-| `alchemy.run.ts` | `Paykit.BillingStack` validates the catalog and records it; the Worker is released beside it. |
+| `alchemy.run.ts` | `Deploy.BillingStack` validates the catalog and records it; the Worker is released beside it. |
 | `test/signup.test.ts` | Sign-up, the free plan, the idempotent project create. |
 | `test/workspace.test.ts` | Grant, transfer, add-on, occupancy, archive and the sweep. |
 | `test/agent.test.ts` | A turn, a retry, the alert, the ceiling and the empty wallet. |

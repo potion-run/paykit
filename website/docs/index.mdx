@@ -22,6 +22,7 @@ Declare a free plan and a paid one:
 
 ```ts title="src/catalog.ts"
 import { Paykit } from "@potion.run/paykit";
+import { Deploy } from "@potion.run/paykit/Deploy";
 
 export const messages = Paykit.feature({ id: "messages", name: "Messages" });
 
@@ -45,6 +46,7 @@ The deploy validates the catalog and records it in stack state:
 
 ```ts title="alchemy.run.ts"
 import { Paykit } from "@potion.run/paykit";
+import { Deploy } from "@potion.run/paykit/Deploy";
 import * as Alchemy from "alchemy";
 import * as Effect from "effect/Effect";
 import { catalog } from "./src/catalog.ts";
@@ -57,9 +59,9 @@ const billing = {
 
 export default Alchemy.Stack(
   "MyApp",
-  { providers: Paykit.providers(), state: Alchemy.localState() },
+  { providers: Deploy.providers(), state: Alchemy.localState() },
   Effect.gen(function* () {
-    const recorded = yield* Paykit.BillingStack("Billing", billing);
+    const recorded = yield* Deploy.BillingStack("Billing", billing);
 
     return { tiers: recorded.tiers };
   }),

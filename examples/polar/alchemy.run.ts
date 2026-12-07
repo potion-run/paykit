@@ -1,6 +1,6 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
-import { Paykit } from "@potion.run/paykit";
 import { PolarBilling, polarProviders } from "@potion.run/paykit-polar";
+import { Deploy } from "@potion.run/paykit/Deploy";
 import * as Alchemy from "alchemy";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -20,7 +20,7 @@ import { Billing, billingCatalog } from "./src/catalog.ts";
  * production objects from this example. The Worker still receives the token in
  * its own environment, because a Worker has no profile store.
  */
-const providers = Layer.mergeAll(Cloudflare.providers(), Paykit.providers()).pipe(
+const providers = Layer.mergeAll(Cloudflare.providers(), Deploy.providers()).pipe(
   Layer.provideMerge(polarProviders({ server: "sandbox" })),
 );
 
@@ -37,7 +37,7 @@ const PolarExample = Alchemy.Stack(
       tiers: Billing.tiers ?? {},
     });
 
-    const recorded = yield* Paykit.BillingStack("Billing", {
+    const recorded = yield* Deploy.BillingStack("Billing", {
       catalog: billingCatalog,
       money: [Billing],
     });

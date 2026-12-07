@@ -48,7 +48,7 @@ const polar = yield* PolarBilling("Polar", {
   },
 });
 
-yield* Paykit.BillingStack("Billing", { catalog, money: [polar] });
+yield* Deploy.BillingStack("Billing", { catalog, money: [polar] });
 // The Worker receives `polar.accessToken` and `polar.webhookEndpoint.secret`,
 // plus the ids in `polar.sold`.
 ```

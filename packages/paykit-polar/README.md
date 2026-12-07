@@ -10,6 +10,7 @@ pnpm add @potion.run/paykit @potion.run/paykit-polar alchemy effect
 
 ```ts
 import { Paykit } from "@potion.run/paykit";
+import { Deploy } from "@potion.run/paykit/Deploy";
 import { PolarBilling, polarProviders } from "@potion.run/paykit-polar";
 import * as Redacted from "effect/Redacted";
 
@@ -27,7 +28,7 @@ const polar = yield* PolarBilling("Polar", {
   },
 }).pipe(Effect.provide(polarProviders({ server: "sandbox" })));
 
-yield* Paykit.BillingStack("Billing", {
+yield* Deploy.BillingStack("Billing", {
   catalog: { features: [messages], tiers: [free, pro] },
   providers: [polar],
 });

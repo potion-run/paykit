@@ -154,7 +154,7 @@ const credentialsOf = Effect.fn("Polar.credentials")(function* (id: string) {
  *   },
  * });
  *
- * yield* Paykit.BillingStack("Billing", { catalog, money: [polar] });
+ * yield* Deploy.BillingStack("Billing", { catalog, money: [polar] });
  * // The Worker receives `polar.accessToken` and `polar.webhookEndpoint.secret`,
  * // plus the ids in `polar.sold`.
  * ```

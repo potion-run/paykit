@@ -23,6 +23,7 @@ pnpm add @potion.run/paykit alchemy effect
 
 ```ts
 import { Paykit } from "@potion.run/paykit";
+import { Deploy } from "@potion.run/paykit/Deploy";
 import * as Layer from "effect/Layer";
 
 const messages = Paykit.feature({ id: "messages", name: "Messages" });
@@ -45,7 +46,7 @@ const billing = {
 
 // The deploy validates the catalog, checks every provider mapping, and records
 // the result in stack state in one call.
-const recorded = yield* Paykit.BillingStack("Billing", billing);
+const recorded = yield* Deploy.BillingStack("Billing", billing);
 
 // The world is the same declaration; `Layer.provide` is the provider swap.
 const World = Paykit.world({ ...billing, guards: Paykit.InsecureDevGuards }).pipe(

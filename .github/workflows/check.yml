@@ -88,7 +88,11 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/smoke-artifact.mjs packages/paykit/lib/index.js \
-            Paykit BillingStack world handler httpStatus accountFromHeaders postgresExecutor Preview Verify List ChargeProration SqlEventLog SqlPlatform SqlBillingReadStore
+            Paykit world handler httpStatus accountFromHeaders postgresExecutor Preview Verify List ChargeProration SqlEventLog SqlPlatform SqlBillingReadStore
+          node scripts/smoke-artifact.mjs packages/paykit/lib/Deploy.js \
+            Deploy BillingStack providers registerMigrations BillingStackResource reconcileBillingStack
+          node scripts/smoke-artifact.mjs packages/paykit/lib/Database/Client.js \
+            Client
           node scripts/smoke-artifact.mjs packages/paykit-polar/lib/index.js \
             PolarBilling PolarPrices soldTiers Polar distilledPolarClient polarBindings polarBaseUrl polarWebhook WebhookEndpoint polarWebhookEndpoint
           node scripts/smoke-artifact.mjs packages/paykit-stripe/lib/index.js \

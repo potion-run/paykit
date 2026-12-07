@@ -1,4 +1,5 @@
-import { Paykit, type BillingStackProps } from "@potion.run/paykit";
+import { Paykit } from "@potion.run/paykit";
+import { type BillingStackProps } from "@potion.run/paykit/Deploy";
 import { authCatalog } from "./catalog.ts";
 
 /**

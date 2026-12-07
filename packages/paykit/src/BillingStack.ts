@@ -99,7 +99,7 @@ const storeKindOf = (store: Store): BillingStore => {
  *
  * It validates the catalog, refuses a provider price that disagrees with it,
  * refuses two providers that share a name, and refuses a priced tier nothing
- * can sell. Then it records the result in `Paykit.BillingStack` state.
+ * can sell. Then it records the result in `Deploy.BillingStack` state.
  *
  * The resource defaults to `retain`: destroying it drops the recorded state
  * without calling the provider's (no-op) delete. The event log lives in the
@@ -119,7 +119,7 @@ const storeKindOf = (store: Store): BillingStore => {
  * ### Deploying a catalog
  * **Example:** A free tier, a priced tier, and the manual provider
  * ```typescript
- * const billing = yield* Paykit.BillingStack("Billing", {
+ * const billing = yield* Deploy.BillingStack("Billing", {
  *   catalog: { features: [messages], tiers: [free, pro] },
  *   money: [Paykit.ManualProvider],
  *   store: Paykit.MemoryStore(),

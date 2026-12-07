@@ -11,6 +11,7 @@ export default defineMeta({
     "billing-stack-resource",
     "catalog-guard",
     "catalog-rpc",
+    "deploy",
     "doctor",
     "handler",
     "http-status",

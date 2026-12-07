@@ -66,6 +66,8 @@ const register = Effect.fn("Paykit.registerMigrations")(function* (
 ) {
   const support = database.migrate;
 
+  if (support === "external") return;
+
   if (support === undefined) {
     if (options.migrate === true) {
       return yield* Effect.die(
@@ -73,6 +75,17 @@ const register = Effect.fn("Paykit.registerMigrations")(function* (
           `Paykit(${id}): \`migrate: true\` was requested, but the "${database.dialect}" ` +
             "database layer does not support automatic migrations. Drop `migrate: true` " +
             "(and apply the shipped files yourself) or provide a layer that migrates.",
+        ),
+      );
+    }
+
+    if (options.migrate === undefined) {
+      return yield* Effect.die(
+        new Error(
+          `Paykit(${id}): the "${database.dialect}" database layer declares no deploy ` +
+            "connection, so its billing tables would never be created and the first request " +
+            "would read an empty ledger. Pass `migrate: <origin URL>` to the layer, or " +
+            "`migrate: false` when another pipeline applies paykit's DDL.",
         ),
       );
     }
@@ -169,7 +182,7 @@ const register = Effect.fn("Paykit.registerMigrations")(function* (
  * import { Postgres } from "@potion.run/paykit/Database/Postgres";
  *
  * Effect.gen(function* () {
- *   yield* Paykit.registerMigrations("Billing");
+ *   yield* Deploy.registerMigrations("Billing");
  *   const worker = yield* BillingWorker;
  *   return { url: worker.url };
  * }).pipe(Effect.provide(Postgres(Config.redacted("POSTGRES_URL"))));
@@ -191,7 +204,7 @@ export const registerMigrations = (
 
 /**
  * Register a migration for a database value the caller already holds. This is
- * what `Paykit.BillingStack` calls when a `migrate` flag is declared, and it is
+ * what `Deploy.BillingStack` calls when a `migrate` flag is declared, and it is
  * the same body `registerMigrations` runs after reading the service.
  *
  * A caller owns `RuntimeContext | Stack` here — they are ambient during stack

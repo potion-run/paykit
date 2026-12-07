@@ -114,7 +114,10 @@ describe("the Drizzle layer", () => {
 
       expect(database.dialect).toBe("postgres");
       expect(database.schema).toBe("billing");
-      expect(database.migrate?.identity).toEqual({ dialect: "postgres", schema: "billing" });
+      expect(database.migrate === "external" ? undefined : database.migrate?.identity).toEqual({
+        dialect: "postgres",
+        schema: "billing",
+      });
       expect(Effect.isEffect(database.runtime)).toBe(true);
     }).pipe(Effect.provide(Drizzle({ $client: pool })));
   });
@@ -125,7 +128,9 @@ describe("the Drizzle layer", () => {
     return Effect.gen(function* () {
       const database = yield* Database;
 
-      expect(database.migrate).toBeUndefined();
+      // The application owns the pipeline: the layer states that, so a deploy
+      // reads "external" rather than the absence that now means "no connection".
+      expect(database.migrate).toBe("external");
     }).pipe(Effect.provide(Drizzle({ $client: pool }, { migrate: false })));
   });
 

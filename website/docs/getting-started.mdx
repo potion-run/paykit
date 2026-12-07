@@ -28,6 +28,7 @@ makes the plan sellable. This file is the whole declaration:
 
 ```ts title="src/catalog.ts"
 import { Paykit } from "@potion.run/paykit";
+import { Deploy } from "@potion.run/paykit/Deploy";
 
 export const messages = Paykit.feature({ id: "messages", name: "Messages" });
 
@@ -57,6 +58,7 @@ Worker and the tests all read it:
 
 ```ts title="src/billing.config.ts"
 import { Paykit, type BillingStackProps } from "@potion.run/paykit";
+import { Deploy } from "@potion.run/paykit/Deploy";
 import { catalog } from "./catalog.ts";
 
 export const Provider = Paykit.ManualProvider;
@@ -76,11 +78,12 @@ or MySQL.
 
 ## Deploy it
 
-`Paykit.BillingStack` validates the catalog and records it in stack state:
+`Deploy.BillingStack` validates the catalog and records it in stack state:
 
 ```ts title="alchemy.run.ts"
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { Paykit } from "@potion.run/paykit";
+import { Deploy } from "@potion.run/paykit/Deploy";
 import * as Alchemy from "alchemy";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -90,11 +93,11 @@ import Api from "./src/worker.ts";
 export default Alchemy.Stack(
   "MyApp",
   {
-    providers: Layer.mergeAll(Cloudflare.providers(), Paykit.providers()),
+    providers: Layer.mergeAll(Cloudflare.providers(), Deploy.providers()),
     state: Alchemy.localState(),
   },
   Effect.gen(function* () {
-    const recorded = yield* Paykit.BillingStack("Billing", billing);
+    const recorded = yield* Deploy.BillingStack("Billing", billing);
     const api = yield* Api;
 
     return { url: api.url.as<string>(), tiers: recorded.tiers };
@@ -117,6 +120,7 @@ to warn you:
 
 ```ts title="src/billing.ts"
 import { InsecureDevGuards, Paykit } from "@potion.run/paykit";
+import { Deploy } from "@potion.run/paykit/Deploy";
 import * as Layer from "effect/Layer";
 import { billing, ProviderLive } from "./billing.config.ts";
 
@@ -135,6 +139,7 @@ the webhook path. The Worker returns the handler's own fetch:
 ```ts title="src/worker.ts"
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { Paykit } from "@potion.run/paykit";
+import { Deploy } from "@potion.run/paykit/Deploy";
 import * as Effect from "effect/Effect";
 import { Billing } from "./billing.ts";
 

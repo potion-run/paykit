@@ -19,7 +19,7 @@ paykit adopts that pool, not a second connection:
 ```ts
 import { Drizzle } from "@potion.run/paykit/Database/Drizzle";
 
-const recorded = yield* Paykit.BillingStack("Billing", { ...billing, migrate: true }).pipe(
+const recorded = yield* Deploy.BillingStack("Billing", { ...billing, migrate: true }).pipe(
   Effect.provide(Drizzle(db, { schema: "billing" })),
 );
 ```

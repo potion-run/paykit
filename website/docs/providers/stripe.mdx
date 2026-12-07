@@ -24,7 +24,7 @@ const stripe = yield* StripeBilling("StripeBilling", {
   tiers: Billing.tiers ?? {},
 }).pipe(Effect.provide(AlchemyStripe.providers()));
 
-const recorded = yield* Paykit.BillingStack("Billing", {
+const recorded = yield* Deploy.BillingStack("Billing", {
   catalog: billingCatalog,
   money: [Billing],
 });
@@ -40,6 +40,7 @@ it. The deploy copies each price onto the object it creates, so the model and th
 
 ```ts title="src/catalog.ts"
 import { Paykit } from "@potion.run/paykit";
+import { Deploy } from "@potion.run/paykit/Deploy";
 import { Stripe } from "@potion.run/paykit-stripe";
 
 export class Billing extends Paykit.Provider<Billing>()(

@@ -1,7 +1,7 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Stripe from "@alchemy.run/stripe";
-import { Paykit } from "@potion.run/paykit";
 import { StripeBilling } from "@potion.run/paykit-stripe";
+import { Deploy } from "@potion.run/paykit/Deploy";
 import * as Alchemy from "alchemy";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
@@ -25,7 +25,7 @@ import { Billing, billingCatalog } from "./src/catalog.ts";
 const StripeExample = Alchemy.Stack(
   "PaykitStripeExample",
   {
-    providers: Layer.mergeAll(Cloudflare.providers(), Paykit.providers()).pipe(
+    providers: Layer.mergeAll(Cloudflare.providers(), Deploy.providers()).pipe(
       Layer.provideMerge(Stripe.providers()),
     ),
     state: Alchemy.localState(),
@@ -41,7 +41,7 @@ const StripeExample = Alchemy.Stack(
       tiers: Billing.tiers ?? {},
     }).pipe(Effect.provide(Stripe.providers()));
 
-    const recorded = yield* Paykit.BillingStack("Billing", {
+    const recorded = yield* Deploy.BillingStack("Billing", {
       catalog: billingCatalog,
       money: [Billing],
     });

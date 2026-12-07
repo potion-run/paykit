@@ -9,6 +9,7 @@ to it.
 
 ```ts title="src/catalog.ts"
 import { Paykit } from "@potion.run/paykit";
+import { Deploy } from "@potion.run/paykit/Deploy";
 
 export const messages = Paykit.feature({ id: "messages", name: "Messages" });
 ```
@@ -85,7 +86,7 @@ See [Credits](/concepts/credits) for the pool, expiry and one-off packs.
 
 ## What the deploy checks
 
-`Paykit.BillingStack` validates the catalog before it provisions anything, and
+`Deploy.BillingStack` validates the catalog before it provisions anything, and
 it fails with a typed error that names the feature. A flag that carries credit
 rates or a rate card fails. A credit-priced feature that also carries an
 allowance fails. A tier that grants a feature the catalog never declared fails.

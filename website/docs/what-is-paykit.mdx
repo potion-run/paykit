@@ -35,6 +35,7 @@ bundles a price with an allowance of each feature.
 
 ```ts title="src/catalog.ts"
 import { Paykit } from "@potion.run/paykit";
+import { Deploy } from "@potion.run/paykit/Deploy";
 
 export const messages = Paykit.feature({ id: "messages", name: "Messages" });
 
@@ -170,7 +171,7 @@ See [Build a billing page](/billing-page).
 | --- | --- |
 | `src/catalog.ts` | Features, plans, prices and allowances |
 | `src/billing.config.ts` | The catalog, the providers and the store |
-| `alchemy.run.ts` | `Paykit.BillingStack`, which validates and records the catalog |
+| `alchemy.run.ts` | `Deploy.BillingStack`, which validates and records the catalog |
 | `src/worker.ts` | `Paykit.world` and `Paykit.handler`, which serve the calls |
 
 Four files, and the catalog is the only one that changes when you change pricing.

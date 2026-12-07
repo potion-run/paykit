@@ -6,7 +6,7 @@
   [0015](../adr/0015-a-runtime-binding-names-a-command.md)
 - **Touches:** `packages/paykit`, `packages/paykit-stripe`, `packages/paykit-polar`,
   `packages/paykit-admin`, every `examples/*`
-- **Landed:** `Paykit.BillingStack`, `Paykit.world`, `PaykitAtom.make({ url, catalog })`,
+- **Landed:** `Deploy.BillingStack`, `Paykit.world`, `PaykitAtom.make({ url, catalog })`,
   `Paykit.httpStatus`, the constructor unions, and `StripeBilling`. The examples read one
   `billing.config.ts`.
 
@@ -122,7 +122,7 @@ The Alchemy Stripe module is the closest precedent, and the rules are already in
   data validated by `BillingStack`, per [ADR 0001](../adr/0001-catalog-states-the-pricing-model.md).
   Only `BillingStack` has `Diff` / `Read` / `Reconcile` / `Delete`.
 - **The name.** `Paykit.Billing` is the binding namespace (`Paykit.Billing.TrackUsage`), so the
-  deploy primitive is `Paykit.BillingStack`, the resource's own type name. Renaming the binding
+  deploy primitive is `Deploy.BillingStack`, the resource's own type name. Renaming the binding
   namespace to free the shorter name is a separate break and buys nothing.
 - **`consumeEvents` is a surface, not a config primitive.** Stripe's one-call webhook creates the
   vendor endpoint and dispatches; paykit's vendor packages take a signing secret instead. The
@@ -133,13 +133,13 @@ client.
 
 ## Decision
 
-### 1. `Paykit.BillingStack` is the one deploy call
+### 1. `Deploy.BillingStack` is the one deploy call
 
 One call validates the catalog, validates every provider mapping, records the `BillingStack`
 resource, and returns the plain values a deploy wants.
 
 ```ts
-const billing = yield* Paykit.BillingStack("Billing", {
+const billing = yield* Deploy.BillingStack("Billing", {
   catalog: billingCatalog,
   providers: [Paykit.Manual()],
   store: Paykit.MemoryStore(),
@@ -172,7 +172,7 @@ export interface BillingDeployment {
   readonly store: Store;
 }
 
-export const BillingStack = Effect.fn("Paykit.BillingStack")(function* (
+export const BillingStack = Effect.fn("Deploy.BillingStack")(function* (
   id: string,
   props: BillingStackProps,
 ) {
@@ -249,12 +249,12 @@ export const billing = {
   catalog: { features: [messages], tiers: [free, pro] },
   providers: [Paykit.Manual()],
   store: Paykit.MemoryStore(),
-} satisfies Paykit.BillingStackProps;
+} satisfies Deploy.BillingStackProps;
 ```
 
 ```ts
 // alchemy.run.ts
-const recorded = yield* Paykit.BillingStack("Billing", billing);
+const recorded = yield* Deploy.BillingStack("Billing", billing);
 
 // src/BillingWorker.ts
 const World = Paykit.world({ ...billing, guards: InsecureDevGuards, platform: DomainCloudflare.layerDurableObjects() });
@@ -399,7 +399,7 @@ const stripe = Stripe({
   meters: sold.meters,
 });
 
-yield* Paykit.BillingStack("Billing", { catalog, providers: [stripe] });
+yield* Deploy.BillingStack("Billing", { catalog, providers: [stripe] });
 ```
 
 `StripePrices` already holds everything `Stripe` needs: the catalog price per tier, the unit prices,
@@ -413,7 +413,7 @@ const stripe = yield* StripeBilling("Stripe", {
   tiers: { pro: { price: proPrice, usage: { messages: unitPrice } } },
 });
 
-yield* Paykit.BillingStack("Billing", { catalog, providers: [stripe] });
+yield* Deploy.BillingStack("Billing", { catalog, providers: [stripe] });
 ```
 
 `StripeBilling` is `StripePrices` + `Stripe` with the mapping derived once; it returns the
@@ -469,6 +469,7 @@ The TanStack example is the fullest, so it is the proof. `examples/billing`, `ex
 
 ```ts
 import { Paykit } from "@potion.run/paykit";
+import { Deploy } from "@potion.run/paykit/Deploy";
 
 export const messages = Paykit.feature({ id: "messages", name: "Messages" });
 
@@ -489,7 +490,7 @@ export const billing = {
   catalog: { features: [messages], tiers: [free, pro] },
   providers: [Paykit.Manual()],
   store: Paykit.MemoryStore(),
-} satisfies Paykit.BillingStackProps;
+} satisfies Deploy.BillingStackProps;
 ```
 
 ### `alchemy.run.ts`
@@ -497,9 +498,9 @@ export const billing = {
 ```ts
 const Example = Alchemy.Stack(
   "PaykitTanstackExample",
-  { providers: Layer.mergeAll(Cloudflare.providers(), Paykit.providers()), state: Alchemy.localState() },
+  { providers: Layer.mergeAll(Cloudflare.providers(), Deploy.providers()), state: Alchemy.localState() },
   Effect.gen(function* () {
-    const recorded = yield* Paykit.BillingStack("Billing", billing);
+    const recorded = yield* Deploy.BillingStack("Billing", billing);
     const service = yield* BillingWorker;
     const site = yield* Cloudflare.Website.Vite("PaykitWebsite", { … });
     return { url: site.url.as<string>(), billing: service.url.as<string>(), tiers: recorded.tiers };
@@ -541,7 +542,7 @@ docs already advertise.
 
 Each step leaves the gates green.
 
-1. **Add `Paykit.BillingStack` and `Paykit.world` as the only names.** `Stack` and `paykitWorld`
+1. **Add `Deploy.BillingStack` and `Paykit.world` as the only names.** `Stack` and `paykitWorld`
    are removed. Rename the old `BillingStack` value type to `BillingDeployment` so
    the name `BillingStack` is the call, as `Stripe.Price` is both the call and the type. Add tests:
    one deploy-shaped test asserting the recorded attrs, one world test asserting `CatalogError` is
@@ -579,8 +580,8 @@ Each step leaves the gates green.
 
 - **The catalog stays provider-free.** `BillingStackProps.providers` is runtime config; the recorded
   state is descriptors; no vendor id reaches `Feature`, `Tier` or `Allowance`.
-- **One declaration of the stack.** `Paykit.BillingStack` is the only call that records
-  `Paykit.BillingStack`; no example calls the resource directly.
+- **One declaration of the stack.** `Deploy.BillingStack` is the only call that records
+  `Deploy.BillingStack`; no example calls the resource directly.
 - **`decide` stays pure.** No constructor type or config object moves a catalog read into `decide`.
 - **The event log is the truth.** Nothing here changes what a command records, what a close bills,
   or what a destroy retains.

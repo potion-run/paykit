@@ -18,6 +18,20 @@ resources, and never let a `destroy` cancel, refund or delete provider state. A 
 cancels a live subscription is a support incident.
 :::
 
+## Two entries
+
+`@potion.run/paykit` is the runtime a Worker imports: the model, the bindings, the providers and
+the database seam. `@potion.run/paykit/Deploy` is the deploy-time half: `BillingStack`, the
+provider group a stack declares, and the migration Action. They are separate entries because the
+resource reaches `alchemy/Resource` and `alchemy/Provider`, which pull Alchemy's state layer and
+with it `node:fs` and `node:crypto` — a barrel that carried both turned every Worker bundle into a
+Node program. Import the entry you are running in; a stack imports `Deploy`, a Worker never does.
+
+```ts
+import * as Paykit from "@potion.run/paykit";        // the Worker
+import { Deploy } from "@potion.run/paykit/Deploy";  // the stack
+```
+
 ## Two planes
 
 | Plane | Owner | Rule |
@@ -32,6 +46,7 @@ migration you will owe later.
 
 ```ts
 import * as Paykit from "@potion.run/paykit";
+import { Deploy } from "@potion.run/paykit/Deploy";
 import * as Domain from "@alchemy.run/domain";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -62,7 +77,7 @@ const billing = {
 };
 
 // The deploy validates and records the declaration.
-const recorded = yield* Paykit.BillingStack("Billing", billing);
+const recorded = yield* Deploy.BillingStack("Billing", billing);
 
 // The runtime graph: the model, the catalog, the router and the bindings.
 // `Layer.provide(ProviderLive)` is the one line that swaps the provider.
@@ -444,9 +459,9 @@ open holds, not a counter a command writes.
 ## SQL hosts
 
 `Paykit.world({ database })` is the whole SQL host: pass `D1(Db)`,
-`Postgres(...)`, `Sqlite(...)`, `MySQL(...)` or `Drizzle(...)` and the world
-builds the event log, platform and read store from it. The driver is the one
-platform-specific piece.
+`Postgres(...)`, `Sqlite(...)`, `MySQL(...)`, `Client(...)` or `Drizzle(...)` and
+the world builds the event log, platform and read store from it. The driver is
+the one platform-specific piece.
 
 ```ts
 const World = Paykit.world({
@@ -455,6 +470,13 @@ const World = Paykit.world({
   guards: CookieGuards,
 });
 ```
+
+`Client(client, { schema, migrate })` is the adapter for a Postgres client the
+application already opened — an `@effect/sql-pg` pool, which is what
+`drizzle-orm/effect-postgres` keeps inside an `EffectPgDatabase`.
+`Drizzle(db, { schema })` is the same idea over a raw `pg` pool that Drizzle
+already unwraps. Neither opens a second connection for a request; migrations
+take `migrate` and open their own at deploy
 
 `SqlEventLog`, `SqlPlatform` and `SqlBillingReadStore` remain the primitives for
 a host that already has an executor and assembles its own graph.

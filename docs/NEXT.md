@@ -94,11 +94,13 @@ state names the store the Worker actually uses rather than defaulting to `Memory
 
 ## Dependencies: what is held, and why
 
-The catalog is at `alchemy` / `@alchemy.run/*` `2.0.0-beta.88`, the Effect line `^4.2.1` and
+The catalog is at `alchemy` / `@alchemy.run/*` `2.0.0-beta.88`, the Effect line `^4.2.0` and
 `@distilled.cloud/*` `1.0.0-rc.23`. The Effect entries carry a caret on purpose: `packages/*`
 declares them as `catalog:` peers, so the catalog *is* the range a consumer is promised, while the
-lockfile pins the resolved 4.2.1. `alchemy` stays exact because it is a beta, and every
-`@alchemy.run/*` package moves with it.
+lockfile pins the resolved 4.2.1. The range starts at 4.2.0 because 4.2.1 adds no entry points — its
+changelog is `Arbitrary` and `Route` fixes — and a consumer on 4.2.0 is a real deployment, not a
+stale one; a peer of `^4.2.1` refused it at install time for nothing. `alchemy` stays exact because
+it is a beta, and every `@alchemy.run/*` package moves with it.
 
 `1.0.0-rc.23` still declares `effect ~4.1.7` — its own dev range copied into `peerDependencies` —
 while beta.88 peers `~4.2.0`, so `pnpm-workspace.yaml` states the pair we actually run in
@@ -539,7 +541,7 @@ standing change.
 ### 3. The configuration surface
 
 Landed ([the configuration brief](./briefs/billing-configuration.md)). The examples export one
-`billing.config.ts` and pass it to three one-call surfaces: `Paykit.BillingStack` validates and
+`billing.config.ts` and pass it to three one-call surfaces: `Deploy.BillingStack` validates and
 records, `Paykit.world` builds the runtime graph with the catalog in the layer's error channel, and
 `PaykitAtom.make({ url })` builds the browser client over the tenant Api and the server-expanded
 command surface. The catalog constructors are discriminated unions, so `"unlimited"` beside

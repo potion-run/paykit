@@ -1,7 +1,12 @@
-// @potion.run/paykit — four export groups: deploy-time resources, runtime
-// bindings, the model, and providers. Everything a user can import is API.
+// @potion.run/paykit — the runtime, the model, and providers. Everything a user
+// can import is API.
+//
+// The deploy-time resources are their own entry (`./Deploy`): `BillingStack`
+// and its provider group pull Alchemy's deploy half, which reaches `node:fs`,
+// `node:crypto` and `@effect/platform-node`, so a Worker that imports this
+// barrel must not reach them.
 
-// ── 1. deploy-time ──────────────────────────────────────────────────────────
+// ── 1. the declaration ──────────────────────────────────────────────────────
 export {
   CreditRateCards,
   CreditRates,
@@ -208,29 +213,8 @@ export type {
   ValidatedBillingStack,
 } from "./Stack.ts";
 
-export { BillingStack } from "./BillingStack.ts";
-
-export type { BillingDeployment, BillingStackProps } from "./BillingStack.ts";
-
-export { providers } from "./Providers.ts";
-
-export {
-  BILLING_STACK_VERSION,
-  BillingStack as BillingStackResource,
-  BillingStackAttrs,
-  BillingStackProvider,
-  BillingStackRecord,
-  BillingStackVersionTooNew,
-  diffBillingStack,
-  BillingStore,
-  readBillingStack,
-  reconcileBillingStack,
-} from "./BillingStack.resource.ts";
-
-// The resource's shape, so a stack's inferred output is nameable from here. A
-// deploy that declares `Paykit.providers()` carries it in the stack's
-// requirements, and a declaration file cannot name it from `src/`.
-export type { BillingStackShape } from "./BillingStack.resource.ts";
+// The deploy-time half — `BillingStack`, its provider group and the migration
+// Action — is `@potion.run/paykit/Deploy`.
 
 export { doctor } from "./Doctor.ts";
 
@@ -332,16 +316,16 @@ export {
 
 export type { Column, ColumnType, Index, SchemaDefinition, Table } from "./Migrations/Schema.ts";
 
-// The billing database: one service, one deploy-time Action, a layer per target.
+// The billing database: one service, a layer per target, and the executor the
+// application already opened. The deploy-time Action is `./Deploy`.
 export {
+  Client,
   Database,
   Executor,
-  type ExecutorOptions,
-  registerMigrations,
+  type ClientOptions,
   type DatabaseMigrate,
   type DatabaseService,
-  type MigrateOutput,
-  type RegisterMigrationsOptions,
+  type ExecutorOptions,
 } from "./Database/index.ts";
 
 // ── 2. runtime ──────────────────────────────────────────────────────────────

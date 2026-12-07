@@ -1,5 +1,5 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
-import { Paykit } from "@potion.run/paykit";
+import { Deploy } from "@potion.run/paykit/Deploy";
 import * as Alchemy from "alchemy";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -15,7 +15,7 @@ import BillingWorker from "./src/BillingWorker.ts";
  * binding and hands every other request to TanStack Start — which is why the
  * browser's atom client can use a same-origin URL and only a cookie.
  *
- * `Paykit.BillingStack` validates the catalog and records the declaration in
+ * `Deploy.BillingStack` validates the catalog and records the declaration in
  * stack state in one call. The Worker and the browser read the same
  * `src/billing.config.ts`, so the deploy, the runtime and the client cannot
  * disagree about the catalog.
@@ -23,11 +23,11 @@ import BillingWorker from "./src/BillingWorker.ts";
 const Example = Alchemy.Stack(
   "PaykitTanstackExample",
   {
-    providers: Layer.mergeAll(Cloudflare.providers(), Paykit.providers()),
+    providers: Layer.mergeAll(Cloudflare.providers(), Deploy.providers()),
     state: Alchemy.localState(),
   },
   Effect.gen(function* () {
-    const recorded = yield* Paykit.BillingStack("Billing", billing).pipe(Effect.orDie);
+    const recorded = yield* Deploy.BillingStack("Billing", billing).pipe(Effect.orDie);
 
     const service = yield* BillingWorker;
 

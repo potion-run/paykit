@@ -3,7 +3,7 @@ title: "Executor"
 description: "A billing database over an executor the host already opened."
 ---
 
-> **Source:** [`packages/paykit/src/Database/Executor.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Database/Executor.ts#L18)
+> **Source:** [`packages/paykit/src/Database/Executor.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Database/Executor.ts#L19)
 > **Kind:** Layer · **Provides:** `paykit/Database`
 
 A billing database over an executor the host already opened.

@@ -1,12 +1,12 @@
 ---
 title: "Polar"
-description: "Polar as a merchant of record, ready for Paykit.BillingStack."
+description: "Polar as a merchant of record, ready for Deploy.BillingStack."
 ---
 
 > **Source:** [`packages/paykit-polar/src/Polar.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit-polar/src/Polar.ts#L506)
 > **Kind:** Primitive
 
-Polar as a merchant of record, ready for `Paykit.BillingStack`.
+Polar as a merchant of record, ready for `Deploy.BillingStack`.
 
 One call, no bindings to wire: `Polar()` returns the `Provider` the catalog
 needs, with the tier → product mapping and the price the catalog states, so
@@ -32,5 +32,5 @@ const polar = Polar({
   tiers: { pro: { price: proPrice, productId: "prod_123" } },
 });
 
-yield* Paykit.BillingStack("Billing", { money: [polar], catalog });
+yield* Deploy.BillingStack("Billing", { money: [polar], catalog });
 ```

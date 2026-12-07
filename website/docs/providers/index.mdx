@@ -11,6 +11,7 @@ refund. Paykit records the result and decides no entitlement from it.
 
 ```ts title="src/billing.config.ts"
 import { Paykit } from "@potion.run/paykit";
+import { Deploy } from "@potion.run/paykit/Deploy";
 
 export class Provider extends Paykit.Provider<Provider>()("manual", {
   kind: "manual",
@@ -59,6 +60,7 @@ deploy validates; the layer implements the operations.
 
 ```ts title="src/providers/acme.ts"
 import { Paykit } from "@potion.run/paykit";
+import { Deploy } from "@potion.run/paykit/Deploy";
 
 export class Acme extends Paykit.Provider<Acme>()("acme", {
   kind: "processor",
@@ -96,7 +98,7 @@ for (const check of Paykit.paymentsConformance(Acme({ client }))) {
 
 ## What the deploy checks
 
-`Paykit.BillingStack` runs `validateProviderMappings` before it records
+`Deploy.BillingStack` runs `validateProviderMappings` before it records
 anything:
 
 - every plan with a price has a provider mapping, or `NoPurchasePath` fails

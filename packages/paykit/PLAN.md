@@ -135,7 +135,7 @@ const billing = {
   store: Paykit.Postgres({ url: Config.Redacted("DATABASE_URL"), schema: "billing" }),
 };
 
-const recorded = yield* Paykit.BillingStack("Billing", billing);
+const recorded = yield* Deploy.BillingStack("Billing", billing);
 
 // 2. runtime — Binding.Services, one contract each, several implementations
 const check = yield* Paykit.Check(account);
@@ -188,7 +188,7 @@ Paykit.Memory()  Paykit.Manual()  Paykit.defineMoneyProvider()  Paykit.paymentsC
 BillingMcp  BillingAdminMcp  BillingToolkit  BillingAdminToolkit  BillingCli
 ```
 
-`Paykit.BillingStack` is a convenience, not a requirement. A user who already runs one Durable
+`Deploy.BillingStack` is a convenience, not a requirement. A user who already runs one Durable
 Object per store hosts `Paykit.Model` inside it and provides the store layer themselves.
 That duality is the point of building on a model framework rather than writing a service.
 
@@ -703,7 +703,8 @@ potion/                          # pnpm workspace root (private)
       tsconfig.test.json         # type-checks ./test, no emit
       scripts/build.ts
       src/
-        index.ts                 # the four export groups and nothing else
+        index.ts                 # the runtime: model, bindings, providers (a Worker imports this)
+        Deploy.ts                # the deploy-time resource, its provider group, the migration Action
         Surfaces.ts              # opt-in: MCP, toolkits, CLI
         Stack.ts                 # the resource that wires store + catalog + providers
         Feature.ts  Allowance.ts  Tier.ts  Catalog.ts  CatalogService.ts

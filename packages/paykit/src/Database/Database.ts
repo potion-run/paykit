@@ -68,8 +68,13 @@ export interface DatabaseService {
    * pinned to the request that owns them.
    */
   readonly runtime: Effect.Effect<SqlExecutor, never, RuntimeContext | Scope.Scope>;
-  /** Deploy-time migration support. Absent means this target cannot migrate. */
-  readonly migrate?: DatabaseMigrate;
+  /**
+   * Deploy-time migration support. `"external"` means another pipeline applies
+   * paykit's DDL — a test's executor, or a host that owns its schema. Absent
+   * means the target was built from a connection that only exists at runtime,
+   * so a deploy that expects to migrate refuses rather than skips.
+   */
+  readonly migrate?: DatabaseMigrate | "external";
 }
 
 /**

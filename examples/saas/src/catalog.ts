@@ -3,7 +3,7 @@ import * as Duration from "effect/Duration";
 
 /**
  * The product's catalog: what the support desk sells, in plain data with no
- * provider ids. `Paykit.BillingStack` validates this at deploy, so a plan that
+ * provider ids. `Deploy.BillingStack` validates this at deploy, so a plan that
  * grants a feature nobody declared, prices a unit in the wrong currency or
  * names an add-on that is not one is a deploy error rather than a broken
  * checkout.

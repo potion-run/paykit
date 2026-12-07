@@ -10,6 +10,7 @@ pnpm add @potion.run/paykit @potion.run/paykit-stripe alchemy effect
 
 ```ts
 import { Paykit } from "@potion.run/paykit";
+import { Deploy } from "@potion.run/paykit/Deploy";
 import { StripeBilling } from "@potion.run/paykit-stripe";
 import * as Redacted from "effect/Redacted";
 
@@ -27,7 +28,7 @@ const stripe = yield* StripeBilling("Stripe", {
   },
 }).pipe(Effect.provide(Stripe.providers()));
 
-yield* Paykit.BillingStack("Billing", {
+yield* Deploy.BillingStack("Billing", {
   catalog: { features: [messages], tiers: [free, pro] },
   providers: [stripe],
 });

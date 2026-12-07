@@ -5,12 +5,12 @@ import {
   type ConnectionSource,
   type StaticConnectionSource,
 } from "@alchemy.run/sql/ConnectionSource";
-import * as SQL from "@alchemy.run/sql/Postgres";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { postgresExecutor } from "../Store/PostgresDriver.ts";
 import { DEFAULT_SCHEMA } from "../Store/Tables.ts";
 import { Database, type DatabaseService } from "./Database.ts";
+import { sqlPostgres } from "./Drivers.ts";
 
 /** Options for the Postgres target. */
 export interface PostgresOptions {
@@ -64,6 +64,7 @@ export const Postgres = (
     Effect.gen(function* () {
       const url = yield* resolveConnectionSource(source);
       const migrateSource = staticConnectionSource(source, options.migrate);
+      const SQL = yield* sqlPostgres();
 
       return {
         dialect: "postgres",

@@ -24,6 +24,10 @@ Billing and entitlement for Alchemy.
 | `@potion.run/paykit/Database/D1` | [`src/Database/D1.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Database/D1.ts) |
 | `@potion.run/paykit/Database/Drizzle` | [`src/Database/Drizzle.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Database/Drizzle.ts) |
 | `@potion.run/paykit/Database/MySQL` | [`src/Database/MySQL.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Database/MySQL.ts) |
+| `@potion.run/paykit/Deploy` | [`src/Deploy.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Deploy.ts) |
+| `@potion.run/paykit/Database/Client` | [`src/Database/Client.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Database/Client.ts) |
+| `@potion.run/paykit/Doctor` | [`src/Doctor.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Doctor.ts) |
+| `@potion.run/paykit/Migrations` | [`src/Migrations/index.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Migrations/index.ts) |
 
 ## Modules
 
@@ -33,6 +37,7 @@ Billing and entitlement for Alchemy.
 - [BillingStack.resource](/reference/paykit/billing-stack-resource): The deploy-time billing stack: it records the validated catalog, the provider descriptors and the store kind, retains on removal, and versions that state shape with BILLING_STACK_VERSION.
 - [CatalogGuard](/reference/paykit/catalog-guard): Exports `CatalogGuard`, `CatalogGuardLive`.
 - [CatalogRpc](/reference/paykit/catalog-rpc): Exports `PaykitCatalogRpcs`, `PaykitCatalogClient`.
+- [Deploy](/reference/paykit/deploy): The deploy-time verbs as one namespace, so a stack reads Deploy.BillingStack the way a Worker reads Paykit.Check.
 - [doctor](/reference/paykit/doctor): Rebuild every read model from billing_event and diff it.
 - [Handler](/reference/paykit/handler): Exports `moneyRoutes`, `handler`.
 - [httpStatus](/reference/paykit/http-status): The HTTP status a paykit refusal deserves.
@@ -42,7 +47,7 @@ Billing and entitlement for Alchemy.
 - [Payments](/reference/paykit/payments): Exports `normalizeTierPrice`, `defineMoneyProvider`, `Provider`, `providerSet`, `resolveProvider`.
 - [paymentsConformance](/reference/paykit/payments-conformance): The Payments port's contract, as cases any runner can run against one provider.
 - [planVersionOf](/reference/paykit/plan-version-of): The generation of a plan's terms the catalog currently sells, or null when the catalog has no such plan.
-- [providers](/reference/paykit/providers): Every Alchemy provider this package owns, as one Layer, so a stack declares Paykit.providers() beside Cloudflare.providers().
+- [providers](/reference/paykit/providers): Every Alchemy provider this package owns, as one Layer, so a stack declares Deploy.providers() beside Cloudflare.providers().
 - [TierCommand](/reference/paykit/tier-command): Exports `TierGrantInput`, `withGrants`, `subscribeInputOf`, `scheduleTierChangeInputOf`, `purchaseCreditsInputOf`, `planChangeTier`.
 - [timelineOf](/reference/paykit/timeline-of): Fold a log into a timeline.
 - [Verify](/reference/paykit/verify): Check one account's standing against the catalog and the configured provider.
@@ -109,6 +114,7 @@ Billing and entitlement for Alchemy.
 
 ### Database
 
+- [Client](/reference/paykit/database/client): The billing model on a Postgres client the application already opened — an @effect/sql-pg client, which is what drizzle-orm/effect-postgres and Alchemy's SQL.Postgres both hold.
 - [D1](/reference/paykit/database/d1): A Cloudflare D1 billing database.
 - [Database](/reference/paykit/database/database): Exports `DatabaseService`, `Database`.
 - [Drizzle](/reference/paykit/database/drizzle): The billing model on a Postgres database a Drizzle instance already opened.

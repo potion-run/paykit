@@ -49,7 +49,7 @@ const acme = defineMoneyProvider({
 });
 
 // `acme.capabilities` is `new Set(["checkout", "refund"])`, `acme.prices`
-// is `{ pro: proPrice }`, and `Paykit.BillingStack(…, { money: [acme] })`
+// is `{ pro: proPrice }`, and `Deploy.BillingStack(…, { money: [acme] })`
 // refuses a catalog that prices any other tier.
 ```
 

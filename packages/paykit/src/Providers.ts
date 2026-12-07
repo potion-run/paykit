@@ -3,7 +3,7 @@ import { BillingStackProvider } from "./BillingStack.resource.ts";
 
 /**
  * Every Alchemy provider this package owns, as one Layer, so a stack declares
- * `Paykit.providers()` beside `Cloudflare.providers()`.
+ * `Deploy.providers()` beside `Cloudflare.providers()`.
  *
  * @layer
  */

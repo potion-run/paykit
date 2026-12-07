@@ -44,7 +44,10 @@ const isPool = (value: unknown): value is PgPoolLike =>
  * application already owns: one pool, one transaction boundary, no second
  * connection string.
  *
- * Only a `pg` pool is accepted. A Drizzle SQLite handle is better served by the
+ * Only a `pg` pool is accepted. An `EffectPgDatabase` — what
+ * `drizzle-orm/effect-postgres` and Alchemy's `Drizzle.Postgres` return — has no
+ * `$client` at all; pass the `@effect/sql-pg` client it holds to
+ * `Database/Client` instead. A Drizzle SQLite handle is better served by the
  * `Database/Sqlite` layer over the same file, and MySQL is not a paykit target
  * (a `TEXT` primary key needs a prefix length there, which is a different
  * schema, not a different dialect).
@@ -61,7 +64,7 @@ const isPool = (value: unknown): value is PgPoolLike =>
  * const db = drizzle({ client: pool });
  *
  * Effect.gen(function* () {
- *   yield* Paykit.BillingStack("Billing", { ...billing, migrate: true });
+ *   yield* Deploy.BillingStack("Billing", { ...billing, migrate: true });
  * }).pipe(Effect.provide(Drizzle(db, { schema: "billing" })));
  * ```
  *
@@ -84,8 +87,9 @@ export const Drizzle = <R = never>(
         return yield* Effect.die(
           new Error(
             "Paykit(Database.Drizzle): the database's `$client` is not a `pg` Pool. " +
-              "Pass a `drizzle(...)` instance from `drizzle-orm/node-postgres`, or use " +
-              "`Database/Sqlite` over the same file for SQLite.",
+              "Pass a `drizzle(...)` instance from `drizzle-orm/node-postgres`, or pass " +
+              "the `@effect/sql-pg` client itself to `Database/Client` — an " +
+              "`EffectPgDatabase` from `drizzle-orm/effect-postgres` exposes no `$client`.",
           ),
         );
       }
@@ -98,7 +102,7 @@ export const Drizzle = <R = never>(
         schema,
         runtime: Effect.succeed(sql),
         ...(options.migrate === false
-          ? {}
+          ? { migrate: "external" as const }
           : {
               migrate: {
                 identity: options.identity ?? { dialect: "postgres", schema },

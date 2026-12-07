@@ -31,7 +31,7 @@ const executorOver = (raw: unknown): SqlExecutor => d1Executor(raw as D1Like);
  * const Db = Cloudflare.D1.Database("BillingDb");
  *
  * Effect.gen(function* () {
- *   const stack = yield* Paykit.BillingStack("Billing", { ...billing, migrate: true });
+ *   const stack = yield* Deploy.BillingStack("Billing", { ...billing, migrate: true });
  *   return { tiers: stack.tiers };
  * }).pipe(Effect.provide(D1(Db)));
  * ```

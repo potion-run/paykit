@@ -16,11 +16,12 @@ interface DatabaseService {
   dialect: "sqlite" | "postgres" | "mysql";
   schema?: string; // the Postgres schema, when the target has one
   runtime: Effect<SqlExecutor, never, RuntimeContext | Scope.Scope>; // per execution
-  migrate?: {
-    // absent when the target cannot migrate
-    identity: Input<Record<string, unknown>>; // non-secret identity of the target
-    connect: Effect<Effect<SqlExecutor, MigrationApplyError, Scope.Scope>, never, RuntimeContext>;
-  };
+  migrate?:
+    | "external" // another pipeline applies paykit's DDL
+    | {
+        identity: Input<Record<string, unknown>>; // non-secret identity of the target
+        connect: Effect<Effect<SqlExecutor, MigrationApplyError, Scope.Scope>, never, RuntimeContext>;
+      };
 }
 ```
 
@@ -31,7 +32,10 @@ dedicated session: the registry's bookkeeping queries are unqualified, so Postgr
 
 The two connections are also separate because they exist in different places. A Hyperdrive
 connection string is only valid inside the Worker, so the deploy cannot use it; migrations take the
-origin URL, or the target has no `migrate` at all. `identity` is the non-secret identity of the
+origin URL. A hosted target with no `migrate` is refused at deploy rather than skipped — it would
+record the catalog, create no tables, and serve an empty ledger — and `migrate: false` (or
+`"external"` on a layer that owns its schema) is the explicit opt-out. `identity` is the non-secret
+identity of the
 target — a URL digest on Postgres, a filename on SQLite — and never the URL itself, because it is
 persisted in the migration Action's input. `schema` names the Postgres schema (`billing` by default;
 `public` is never touched) and is ignored by SQLite.
@@ -48,14 +52,16 @@ The driver is a peer dependency, so a Worker that imports the package must not p
 | D1 in a Worker | `@potion.run/paykit/Database/D1` | the D1 binding, asynchronous | none — the D1 resource applies the directory |
 | Postgres (Hyperdrive, Neon, Aurora, plain) | `@potion.run/paykit/Database/Postgres` | Hyperdrive inside a Worker, `pg` where sockets exist | `migrate.connect` uses the origin URL |
 | Postgres a Drizzle instance opened | `@potion.run/paykit/Database/Drizzle` | the `pg` pool behind `db.$client` | the same pool, unless `migrate: false` |
+| Postgres a client already opened (`@effect/sql-pg`, `drizzle-orm/effect-postgres`) | `@potion.run/paykit/Database/Client` | the client itself | `migrate` opens its own at deploy; `false` when another pipeline owns the tables |
 | MySQL (PlanetScale, RDS, Hyperdrive MySQL) | `@potion.run/paykit/Database/MySQL` | `@effect/sql-mysql2` per execution | `migrate.connect` uses the origin URL |
-| An executor a test or host already opened | `@potion.run/paykit/Database` (`Executor`) | the executor itself | none; the caller owns the schema |
+| An executor a test or host already opened | `@potion.run/paykit/Database` (`Executor`) | the executor itself | `external`: the caller owns the schema |
 
 Declare the database on the billing object. The deploy migrates through it and the world hosts on
 it, so there is one declaration rather than a layer in two places:
 
 ```ts
 import { Paykit } from "@potion.run/paykit";
+import { Deploy } from "@potion.run/paykit/Deploy";
 import { Postgres } from "@potion.run/paykit/Database/Postgres";
 import * as Config from "effect/Config";
 
@@ -68,11 +74,13 @@ const billing = {
   store: Paykit.Postgres({ url, schema: "billing" }),
 };
 
-const recorded = yield* Paykit.BillingStack("Billing", { ...billing, migrate: true });
+const recorded = yield* Deploy.BillingStack("Billing", { ...billing, migrate: true });
 ```
 
 The boolean mirrors `BetterAuth({ migrate })`: `true` is explicit, absent means "migrate when a
-layer is provided", and `false` opts out — the application's own pipeline owns the tables.
+layer is provided", and `false` opts out — the application's own pipeline owns the tables. A hosted
+target whose connection only exists at runtime is refused rather than skipped, because the next
+request would read an empty ledger.
 
 The same layer is the runtime's world. `Paykit.world` builds the event log, the platform and the
 read store from the target, so the deploy and the Worker name the database once:
@@ -138,6 +146,7 @@ change edits `BILLING_SCHEMA`, and convergence applies it.
 
 ```ts
 import { migrationFiles } from "@potion.run/paykit";
+import { Deploy } from "@potion.run/paykit/Deploy";
 
 const [init] = migrationFiles({ dialect: "postgres", schema: "billing" });
 ```
@@ -163,7 +172,7 @@ the next run.
 
 ## What a deploy guarantees, and what it refuses
 
-`Paykit.BillingStack("Billing", { ...billing, migrate: true })` registers one Action per migrated
+`Deploy.BillingStack("Billing", { ...billing, migrate: true })` registers one Action per migrated
 target, with this input:
 
 ```ts
@@ -198,7 +207,7 @@ a version bump in one never rewrites the other's history.
 | Owner | Migrator | Tables |
 | --- | --- | --- |
 | Better Auth | `@alchemy.run/better-auth` | the auth tables, plugins included |
-| paykit | `Paykit.registerMigrations` | `billing_event`, `billing_receipt`, `billing_state`, `billing_outbox`, `billing_schedule`, `billing_rm_*` |
+| paykit | `Deploy.registerMigrations` | `billing_event`, `billing_receipt`, `billing_state`, `billing_outbox`, `billing_schedule`, `billing_rm_*` |
 
 The split matters most on D1. Sessions are a small, transactional read/write workload that D1 serves
 well; the billing store is the event log, and a plugin that needs interactive transactions has no

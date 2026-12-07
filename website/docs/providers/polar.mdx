@@ -16,7 +16,7 @@ deploy's sold handles, the endpoint and the flat `bindings` the Worker installs.
 import { PolarBilling, polarProviders } from "@potion.run/paykit-polar";
 import { Billing, billingCatalog } from "./src/catalog.ts";
 
-const providers = Layer.mergeAll(Cloudflare.providers(), Paykit.providers()).pipe(
+const providers = Layer.mergeAll(Cloudflare.providers(), Deploy.providers()).pipe(
   Layer.provideMerge(polarProviders({ server: "sandbox" })),
 );
 
@@ -26,7 +26,7 @@ const polar = yield* PolarBilling("PolarBilling", {
   tiers: Billing.tiers ?? {},
 });
 
-const recorded = yield* Paykit.BillingStack("Billing", {
+const recorded = yield* Deploy.BillingStack("Billing", {
   catalog: billingCatalog,
   money: [Billing],
 });
@@ -45,6 +45,7 @@ pins the base URL so a production token cannot create production objects.
 
 ```ts title="src/catalog.ts"
 import { Paykit } from "@potion.run/paykit";
+import { Deploy } from "@potion.run/paykit/Deploy";
 import { Polar } from "@potion.run/paykit-polar";
 
 export class Billing extends Paykit.Provider<Billing>()(

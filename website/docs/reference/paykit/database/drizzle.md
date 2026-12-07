@@ -14,7 +14,10 @@ unwraps `db.$client`, and every statement then runs on the pool the
 application already owns: one pool, one transaction boundary, no second
 connection string.
 
-Only a `pg` pool is accepted. A Drizzle SQLite handle is better served by the
+Only a `pg` pool is accepted. An `EffectPgDatabase` — what
+`drizzle-orm/effect-postgres` and Alchemy's `Drizzle.Postgres` return — has no
+`$client` at all; pass the `@effect/sql-pg` client it holds to
+`Database/Client` instead. A Drizzle SQLite handle is better served by the
 `Database/Sqlite` layer over the same file, and MySQL is not a paykit target
 (a `TEXT` primary key needs a prefix length there, which is a different
 schema, not a different dialect).
@@ -31,6 +34,6 @@ import { Drizzle } from "@potion.run/paykit/Database/Drizzle";
 const db = drizzle({ client: pool });
 
 Effect.gen(function* () {
-  yield* Paykit.BillingStack("Billing", { ...billing, migrate: true });
+  yield* Deploy.BillingStack("Billing", { ...billing, migrate: true });
 }).pipe(Effect.provide(Drizzle(db, { schema: "billing" })));
 ```

@@ -1,12 +1,12 @@
 ---
 title: "Stripe"
-description: "Stripe as a processor, ready for Paykit.BillingStack."
+description: "Stripe as a processor, ready for Deploy.BillingStack."
 ---
 
 > **Source:** [`packages/paykit-stripe/src/Stripe.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit-stripe/src/Stripe.ts#L592)
 > **Kind:** Primitive
 
-Stripe as a processor, ready for `Paykit.BillingStack`.
+Stripe as a processor, ready for `Deploy.BillingStack`.
 
 One call, no bindings to wire: `Stripe()` returns the `Provider` the catalog
 needs, with the tier → price mapping and the price the catalog states, so
@@ -40,5 +40,5 @@ const stripe = Stripe({
   tiers: { pro: { price: proPrice, priceId: "price_123" } },
 });
 
-yield* Paykit.BillingStack("Billing", { money: [stripe], catalog });
+yield* Deploy.BillingStack("Billing", { money: [stripe], catalog });
 ```

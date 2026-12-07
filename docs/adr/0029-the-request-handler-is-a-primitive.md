@@ -6,7 +6,7 @@
 
 ## Context
 
-The configuration brief landed three one-call surfaces: `Paykit.BillingStack` validates and records a
+The configuration brief landed three one-call surfaces: `Deploy.BillingStack` validates and records a
 catalog, `Paykit.world` builds the runtime graph, and `PaykitAtom.make` builds the browser client.
 [The brief](../briefs/billing-configuration.md) names what is left, and one of them is
 `Paykit.handler`.

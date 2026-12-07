@@ -8,9 +8,10 @@ export interface ExecutorOptions {
   /** The Postgres schema, when the executor has one. SQLite and MySQL ignore it. */
   readonly schema?: string;
   /**
-   * Deploy-time migration support. Absent by default: a host that already
-   * opened the executor owns its schema, and the deploy cannot open a second
-   * connection it was not given.
+   * Deploy-time migration support. `"external"` when the host owns its schema
+   * and another pipeline applies paykit's DDL — the default here, because a
+   * host that already opened the executor was given no connection to migrate
+   * through.
    */
   readonly migrate?: DatabaseService["migrate"];
 }
@@ -48,5 +49,7 @@ export const Executor = (
     dialect: executor.dialect,
     ...(options.schema === undefined ? {} : { schema: options.schema }),
     runtime: Effect.succeed(executor),
-    ...(options.migrate === undefined ? {} : { migrate: options.migrate }),
+    ...(options.migrate === undefined
+      ? { migrate: "external" as const }
+      : { migrate: options.migrate }),
   });

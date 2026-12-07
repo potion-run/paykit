@@ -1,5 +1,5 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
-import { Paykit } from "@potion.run/paykit";
+import { Deploy } from "@potion.run/paykit/Deploy";
 import * as Alchemy from "alchemy";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -7,7 +7,7 @@ import { billing } from "./src/billing.config.ts";
 import BillingWorker from "./src/BillingWorker.ts";
 
 /**
- * The quickstart as a deployable stack: `Paykit.BillingStack` validates the
+ * The quickstart as a deployable stack: `Deploy.BillingStack` validates the
  * catalog and records it, and the Worker serves the same declaration.
  *
  * There is no database and no provider key. The model is `Domain.InMemory` and
@@ -18,11 +18,11 @@ import BillingWorker from "./src/BillingWorker.ts";
 const MemoryExample = Alchemy.Stack(
   "PaykitMemoryExample",
   {
-    providers: Layer.mergeAll(Cloudflare.providers(), Paykit.providers()),
+    providers: Layer.mergeAll(Cloudflare.providers(), Deploy.providers()),
     state: Alchemy.localState(),
   },
   Effect.gen(function* () {
-    const recorded = yield* Paykit.BillingStack("Billing", billing).pipe(Effect.orDie);
+    const recorded = yield* Deploy.BillingStack("Billing", billing).pipe(Effect.orDie);
     const worker = yield* BillingWorker;
 
     return {

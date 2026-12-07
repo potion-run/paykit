@@ -32,7 +32,9 @@ describe("the database port", () => {
         const database = yield* Database;
 
         expect(database.dialect).toBe("sqlite");
-        expect(database.migrate?.identity).toEqual({ filename: ":memory:" });
+        expect(database.migrate === "external" ? undefined : database.migrate?.identity).toEqual({
+          filename: ":memory:",
+        });
 
         const sql = yield* database.runtime;
         const migrated = yield* sync(sql);
@@ -80,6 +82,45 @@ describe("the database port", () => {
 
       expect(Exit.isFailure(exit)).toBe(true);
       expect(String(exit)).toContain("does not support automatic migrations");
+    }),
+  );
+
+  it.live("a hosted target with no deploy connection refuses instead of skipping", () =>
+    Effect.gen(function* () {
+      // A Postgres client that only exists at runtime is the case that used to
+      // record the catalog and migrate nothing: the first request then read an
+      // empty ledger. It is a defect now, and `migrate: false` is the opt-out.
+      const runtimeOnly: DatabaseService = {
+        dialect: "postgres",
+        schema: "billing",
+        runtime: Effect.die("the runtime is not used by registration"),
+      };
+
+      const exit = yield* Effect.exit(
+        registerMigrations("Billing").pipe(
+          Effect.provideService(Database, runtimeOnly),
+          Effect.provide(RuntimeContext.phantom),
+        ),
+      );
+
+      expect(Exit.isFailure(exit)).toBe(true);
+      expect(String(exit)).toContain("declares no deploy connection");
+    }),
+  );
+
+  it.live("a target that owns its schema is skipped, not refused", () =>
+    Effect.gen(function* () {
+      const external: DatabaseService = {
+        dialect: "postgres",
+        schema: "billing",
+        runtime: Effect.die("the runtime is not used by registration"),
+        migrate: "external",
+      };
+
+      yield* registerMigrations("Billing").pipe(
+        Effect.provideService(Database, external),
+        Effect.provide(RuntimeContext.phantom),
+      );
     }),
   );
 });

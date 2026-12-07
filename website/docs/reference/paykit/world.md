@@ -20,7 +20,7 @@ disagrees with it, two providers that share a name, or — when the world
 declares providers — a priced tier none of them can sell refuses the build. A
 local-only world with no providers and a pre-built `payments` fake are the two
 exemptions: neither is a deployment, so there is nothing to prove sellable. A
-deploy validates the same declaration with `Paykit.BillingStack`; a runtime
+deploy validates the same declaration with `Deploy.BillingStack`; a runtime
 that cannot decode it is a defect the host handles once, at its boundary,
 instead of an `Effect.runSync` that throws at module load.
 

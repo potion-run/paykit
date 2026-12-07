@@ -192,16 +192,16 @@ catalogs:
       specifier: 1.0.0-rc.23
       version: 1.0.0-rc.23
     '@effect/atom-react':
-      specifier: ^4.2.1
+      specifier: ^4.2.0
       version: 4.2.1
     '@effect/platform-node':
-      specifier: ^4.2.1
+      specifier: ^4.2.0
       version: 4.2.1
     '@effect/sql-mysql2':
-      specifier: ^4.2.1
+      specifier: ^4.2.0
       version: 4.2.1
     '@effect/sql-pg':
-      specifier: ^4.2.1
+      specifier: ^4.2.0
       version: 4.2.1
     '@effect/tsgo':
       specifier: 0.67.1
@@ -252,7 +252,7 @@ catalogs:
       specifier: 1.0.0-rc.5
       version: 1.0.0-rc.5
     effect:
-      specifier: ^4.2.1
+      specifier: ^4.2.0
       version: 4.2.1
     husky:
       specifier: ^9.1.7
@@ -769,27 +769,42 @@ importers:
       '@alchemy.run/test':
         specifier: 'catalog:'
         version: 2.0.0-beta.88(alchemy@2.0.0-beta.88(@effect/platform-bun@4.2.0(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@types/react@19.3.3)(effect@4.2.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.1))(effect@4.2.1)
+      '@effect/atom-react':
+        specifier: 'catalog:'
+        version: 4.2.1(effect@4.2.1)(react@19.3.1)(scheduler@0.28.0)
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)(redis@6.3.1)
       '@effect/sql-mysql2':
         specifier: 'catalog:'
         version: 4.2.1(@types/node@26.6.11)(effect@4.2.1)
+      '@effect/sql-pg':
+        specifier: 'catalog:'
+        version: 4.2.1(effect@4.2.1)
       '@types/bun':
         specifier: 'catalog:'
         version: 1.4.5
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
+      '@types/pg':
+        specifier: 'catalog:'
+        version: 8.23.1
       alchemy:
         specifier: 'catalog:'
         version: 2.0.0-beta.88(@effect/platform-bun@4.2.0(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@types/react@19.3.3)(effect@4.2.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.1)
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.5(@cloudflare/workers-types@5.20261201.1)(@effect/sql-d1@4.2.0(effect@4.2.1))(@effect/sql-mysql2@4.2.1(@types/node@26.6.11)(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@types/pg@8.23.1)(bun-types@1.4.5)(effect@4.2.1)(mysql2@3.26.1(@types/node@26.6.11))(pg@8.23.1)(zod@4.6.7)
       effect:
         specifier: 'catalog:'
         version: 4.2.1
       mysql2:
         specifier: 'catalog:'
         version: 3.26.1(@types/node@26.6.11)
+      pg:
+        specifier: 'catalog:'
+        version: 8.23.1
       typescript:
         specifier: 'catalog:'
         version: 7.0.2

@@ -1,4 +1,5 @@
-import { Paykit, type BillingStackProps } from "@potion.run/paykit";
+import { Paykit } from "@potion.run/paykit";
+import { type BillingStackProps } from "@potion.run/paykit/Deploy";
 import { tanstackCatalog } from "./catalog.ts";
 
 /** `Manual` sells through an invoice; a declaration of its own, not a positional read. */
