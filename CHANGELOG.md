@@ -1,3 +1,19 @@
+## v0.2.0
+
+### &nbsp;&nbsp;&nbsp;🚨 Breaking Changes
+
+- **paykit**:
+  - Remove the Foldkit console package &nbsp;-&nbsp; by **nafees nazik** [<samp>(4a60b)</samp>](https://github.com/potion-run/paykit/commit/4a60b9d)
+  - Unify the provider API and port to Alchemy beta.87 &nbsp;-&nbsp; by **nafees nazik** [<samp>(d2d6e)</samp>](https://github.com/potion-run/paykit/commit/d2d6ef1)
+
+### &nbsp;&nbsp;&nbsp;🚀 Features
+
+- **website**: Add wrangler config for Cloudflare Workers dashboard deploy &nbsp;-&nbsp; by **nafees nazik** [<samp>(44a9d)</samp>](https://github.com/potion-run/paykit/commit/44a9daf)
+
+##### &nbsp;&nbsp;&nbsp;&nbsp;[View changes on GitHub](https://github.com/potion-run/paykit/compare/v0.1.1...v0.2.0)
+
+---
+
 ## v0.1.1
 
 ### &nbsp;&nbsp;&nbsp;🚨 Breaking Changes
