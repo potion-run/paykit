@@ -665,3 +665,12 @@ export {
 } from "@alchemy.run/sql/Migrations";
 
 export type { MigrationApplyError, MigrationRecord } from "@alchemy.run/sql/Migrations";
+
+/** What one deploy applied, created, converged and noticed. */
+export interface MigrateOutput {
+  readonly applied: ReadonlyArray<string>;
+  readonly created: ReadonlyArray<string>;
+  readonly columns: ReadonlyArray<string>;
+  readonly indexes: ReadonlyArray<string>;
+  readonly extra: ReadonlyArray<string>;
+}

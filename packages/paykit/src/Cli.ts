@@ -1,7 +1,13 @@
 import * as Cause from "effect/Cause";
+import type { Environment } from "effect/cli/Command";
 import * as Clock from "effect/Clock";
+import * as Config from "effect/Config";
+import * as Console from "effect/Console";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
 import type * as Scope from "effect/Scope";
@@ -31,14 +37,22 @@ export class CliUsage extends Data.TaggedError("CliUsage")<{
 
 const USAGE = `paykit
 
-  paykit migrate --url <postgres://…> [--schema <name>]
+  paykit migrate --url <postgres://…> [--schema <name>] [--json]
       apply and converge the billing schema, the same work a deploy does
 
   paykit migrate --dry-run [--schema <name>]
       print the billing DDL and the shipped migration files
 
-  paykit doctor --url <postgres://…> [--schema <name>]
+  paykit doctor --url <postgres://…> [--schema <name>] [--json]
       compare every read model with the event log it was built from
+
+  paykit tools [--json]
+      list the tools the tenant and operator agent surfaces register
+
+  paykit <api command> …
+      every operator command the admin Api serves, over PAYKIT_URL:
+      PAYKIT_URL=https://billing.example.com/api PAYKIT_ACTOR=ops_1 \\
+        paykit grant-credits acct_123 --amount 250
 
   paykit help
       this text
@@ -46,14 +60,26 @@ const USAGE = `paykit
 
 /** A command the process understands, with the flags it read. */
 type Command =
-  | { readonly _tag: "migrate"; readonly dryRun: true; readonly schema: string | undefined }
+  | {
+      readonly _tag: "migrate";
+      readonly dryRun: true;
+      readonly schema: string | undefined;
+      readonly json: boolean;
+    }
   | {
       readonly _tag: "migrate";
       readonly dryRun: false;
       readonly url: string;
       readonly schema: string | undefined;
+      readonly json: boolean;
     }
-  | { readonly _tag: "doctor"; readonly url: string; readonly schema: string | undefined };
+  | {
+      readonly _tag: "doctor";
+      readonly url: string;
+      readonly schema: string | undefined;
+      readonly json: boolean;
+    }
+  | { readonly _tag: "tools"; readonly json: boolean };
 
 type Parsed = { readonly _tag: "help" } | { readonly _tag: "command"; readonly command: Command };
 
@@ -73,12 +99,18 @@ const parseArgs = (argv: ReadonlyArray<string>): Result.Result<Parsed, CliUsage>
 
   const values = new Map<string, string>();
   let dryRun = false;
+  let json = false;
 
   for (let index = 0; index < rest.length; index += 1) {
     const argument = rest[index];
 
     if (argument === "--dry-run") {
       dryRun = true;
+      continue;
+    }
+
+    if (argument === "--json") {
+      json = true;
       continue;
     }
 
@@ -104,11 +136,19 @@ const parseArgs = (argv: ReadonlyArray<string>): Result.Result<Parsed, CliUsage>
   const url = values.get("--url");
   const schema = values.get("--schema");
 
+  if (command === "tools") {
+    if (url !== undefined || schema !== undefined) {
+      return Result.fail(new CliUsage({ message: "paykit tools: no --url or --schema" }));
+    }
+
+    return Result.succeed({ _tag: "command", command: { _tag: "tools", json } });
+  }
+
   if (command === "migrate") {
     if (dryRun) {
       return Result.succeed({
         _tag: "command",
-        command: { _tag: "migrate", dryRun: true, schema },
+        command: { _tag: "migrate", dryRun: true, schema, json },
       });
     }
 
@@ -120,7 +160,7 @@ const parseArgs = (argv: ReadonlyArray<string>): Result.Result<Parsed, CliUsage>
 
     return Result.succeed({
       _tag: "command",
-      command: { _tag: "migrate", dryRun: false, url, schema },
+      command: { _tag: "migrate", dryRun: false, url, schema, json },
     });
   }
 
@@ -129,7 +169,7 @@ const parseArgs = (argv: ReadonlyArray<string>): Result.Result<Parsed, CliUsage>
       return Result.fail(new CliUsage({ message: "paykit doctor: --url is required" }));
     }
 
-    return Result.succeed({ _tag: "command", command: { _tag: "doctor", url, schema } });
+    return Result.succeed({ _tag: "command", command: { _tag: "doctor", url, schema, json } });
   }
 
   return Result.fail(new CliUsage({ message: `paykit: unknown command ${command}` }));
@@ -138,9 +178,22 @@ const parseArgs = (argv: ReadonlyArray<string>): Result.Result<Parsed, CliUsage>
 /** The one-line summary of a failure, for a process that has nowhere else to put it. */
 const failureOf = (cause: Cause.Cause<unknown>): string => String(Cause.squash(cause));
 
-const migrate = (sql: SqlExecutor, schema: string | undefined, io: CliIo) =>
+const migrate = (sql: SqlExecutor, command: Extract<Command, { _tag: "migrate" }>, io: CliIo) =>
   Effect.gen(function* () {
-    const result = yield* sync(sql, schema === undefined ? {} : { schema });
+    const result = yield* sync(sql, command.schema === undefined ? {} : { schema: command.schema });
+
+    if (command.json) {
+      io.out(
+        JSON.stringify({
+          applied: result.applied,
+          columns: result.columns,
+          indexes: result.indexes,
+          extra: result.extra,
+        }),
+      );
+
+      return 0;
+    }
 
     io.out(
       result.applied.length === 0
@@ -155,16 +208,22 @@ const migrate = (sql: SqlExecutor, schema: string | undefined, io: CliIo) =>
     return 0;
   });
 
-const doctorOf = (sql: SqlExecutor, schema: string | undefined, io: CliIo) =>
+const doctorOf = (sql: SqlExecutor, command: Extract<Command, { _tag: "doctor" }>, io: CliIo) =>
   Effect.gen(function* () {
     const clock = yield* Clock.Clock;
 
     const log = SqlEventLog(sql, {
       now: () => clock.currentTimeMillisUnsafe(),
-      ...(schema === undefined ? {} : { schema }),
+      ...(command.schema === undefined ? {} : { schema: command.schema }),
     });
 
     const mismatches = yield* doctor(log);
+
+    if (command.json) {
+      io.out(JSON.stringify({ mismatches }));
+
+      return mismatches.length === 0 ? 0 : 1;
+    }
 
     for (const mismatch of mismatches) {
       io.out(
@@ -179,7 +238,28 @@ const doctorOf = (sql: SqlExecutor, schema: string | undefined, io: CliIo) =>
     return mismatches.length === 0 ? 0 : 1;
   });
 
+const toolsOf = (command: Extract<Command, { _tag: "tools" }>, io: CliIo) =>
+  Effect.gen(function* () {
+    // The toolkit builds Effect AI tools, so the surface loads only when a
+    // caller asks for it — `migrate` never pays for it.
+    const { BillingAdminManifest, BillingManifest } = yield* Effect.promise(
+      () => import("./Surfaces.ts"),
+    );
+
+    if (command.json) {
+      io.out(JSON.stringify({ tenant: BillingManifest, admin: BillingAdminManifest }));
+
+      return 0;
+    }
+
+    for (const tool of [...BillingManifest, ...BillingAdminManifest]) io.out(tool.name);
+
+    return 0;
+  });
+
 const execute = (command: Command, io: CliIo) => {
+  if (command._tag === "tools") return toolsOf(command, io);
+
   if (command._tag === "migrate" && command.dryRun) {
     return Effect.sync(() => {
       io.out(
@@ -199,22 +279,25 @@ const execute = (command: Command, io: CliIo) => {
       const sql = yield* io.connect(command.url);
 
       return command._tag === "migrate"
-        ? yield* migrate(sql, command.schema, io)
-        : yield* doctorOf(sql, command.schema, io);
+        ? yield* migrate(sql, command, io)
+        : yield* doctorOf(sql, command, io);
     }),
   );
 };
 
 /**
- * Run the `paykit` process: `migrate` applies and converges the billing schema,
- * `doctor` compares every read model with the event log it was built from.
- * Both answer a database URL; `migrate --dry-run` prints the DDL and the
- * shipped files without connecting.
+ * Run the local half of the `paykit` process: `migrate` applies and converges
+ * the billing schema, `doctor` compares every read model with the event log it
+ * was built from, and `tools` lists the agent surfaces' tools. The first two
+ * answer a database URL; `migrate --dry-run` prints the DDL and the shipped
+ * files without connecting.
  *
  * The exit code is the answer: `0` for success, `1` for drift or a failure the
  * command printed, `2` for a command line it could not read. Nothing throws: a
- * process that prints its own diagnosis is the whole point of these two
- * commands.
+ * process that prints its own diagnosis is the whole point of these commands.
+ *
+ * `--json` prints one JSON object instead of prose, for a pipeline that would
+ * otherwise parse it. The operator commands live in `apiMain`.
  *
  * ### Running it against a database
  * **Example:** Migrate, then check the read models
@@ -261,6 +344,74 @@ export const main = (argv: ReadonlyArray<string>, io: CliIo): Effect.Effect<numb
     ),
   );
 };
+
+/**
+ * Run the operator half of the `paykit` process: every command the admin Api
+ * serves, over the deployment at `PAYKIT_URL`, with the session `BillingCli`
+ * reads from the environment.
+ *
+ * The command line is `effect/cli`'s own derived command, so `--help`, `--json`
+ * and the flag names are the ones the Api declares. It needs the platform
+ * services `@effect/platform-node` provides, which is why the binary provides
+ * them and this function only states the requirement.
+ *
+ * ### Reaching a deployment
+ * **Example:** Grant credit from a terminal
+ * ```sh
+ * PAYKIT_URL=https://billing.example.com/api PAYKIT_ACTOR=ops_1 \\
+ *   paykit grant-credits acct_123 --amount 250
+ * ```
+ *
+ * @primitive
+ */
+export const apiMain = (
+  argv: ReadonlyArray<string>,
+  version: string,
+): Effect.Effect<number, never, Environment> =>
+  Effect.gen(function* () {
+    const url = yield* Config.String("PAYKIT_URL").pipe(Effect.option);
+
+    if (Option.isNone(url)) {
+      yield* Console.error(
+        "paykit: PAYKIT_URL is not set. Point it at the deployment's billing Api, " +
+          "e.g. PAYKIT_URL=https://billing.example.com/api paykit grant-credits …",
+      );
+
+      return 1;
+    }
+
+    const [{ BillingCli }, Command, { BillingAdminApi }, FetchHttpClient] = yield* Effect.promise(
+      () =>
+        Promise.all([
+          import("./Surfaces.ts"),
+          import("effect/cli/Command"),
+          import("./BillingAdminApi.api.ts"),
+          import("effect/http/FetchHttpClient"),
+        ]),
+    );
+
+    const transport = BillingAdminApi.layerClientHttp(url.value).pipe(
+      Layer.provide(FetchHttpClient.layer),
+    );
+
+    const program = Command.runWith(BillingCli, { version })(argv).pipe(
+      Effect.provide(transport),
+      Effect.as(0),
+    );
+
+    // SAFETY: `layerClientHttp` builds the Api's `Protocol` itself, but Alchemy
+    // states it as a requirement of the middleware client; the transport above
+    // is the whole of what this effect still owes.
+    // oxlint-disable-next-line effecttsgo/unsafe-effect-type-assertion -- Alchemy states the middleware's Protocol as a requirement
+    const runnable = program as Effect.Effect<number, never, never>;
+    const exit = yield* Effect.exit(runnable);
+
+    if (Exit.isSuccess(exit)) return 0;
+
+    yield* Console.error(failureOf(exit.cause));
+
+    return 1;
+  });
 
 /**
  * A Postgres connection from a URL, for the `paykit` binary: an

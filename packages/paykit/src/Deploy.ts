@@ -38,6 +38,8 @@ export {
   type RegisterMigrationsOptions,
 } from "./Database/Migrate.ts";
 
+export { migrationEnvKey, type MigrationEnv } from "./Env.ts";
+
 /**
  * The deploy-time verbs as one namespace, so a stack reads `Deploy.BillingStack`
  * the way a Worker reads `Paykit.Check`.

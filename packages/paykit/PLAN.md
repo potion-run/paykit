@@ -707,7 +707,8 @@ potion/                          # pnpm workspace root (private)
       src/
         index.ts                 # the runtime: model, bindings, providers (a Worker imports this)
         Deploy.ts                # the deploy-time resource, its provider group, the migration Action
-        Cli.ts                   # the paykit process: migrate and doctor over a database URL
+        Cli.ts                   # the paykit process: migrate, doctor, tools, and the derived ops CLI
+        Env.ts                   # the migration env key a Worker reads, and its type
         Test.ts                  # the test world: InsecureDevGuards, both surfaces, no database
         AtomReact.ts             # useQuery and useCommand over @effect/atom-react
         AtomAdmin.ts             # the operator client: the admin Api as atoms

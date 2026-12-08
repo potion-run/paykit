@@ -1,5 +1,9 @@
 import * as DomainAi from "@alchemy.run/domain/Ai";
 import * as DomainCli from "@alchemy.run/domain/Cli";
+import * as Config from "effect/Config";
+import * as Effect from "effect/Effect";
+import * as Redacted from "effect/Redacted";
+import { ACTOR_HEADER, KIND_HEADER } from "./Auth/FromHeaders.ts";
 import { BillingAdminApi } from "./BillingAdminApi.api.ts";
 import { BillingApi } from "./BillingApi.api.ts";
 
@@ -102,10 +106,53 @@ export const BillingToolkit = DomainAi.toToolkit(BillingApi, { expose: TENANT_CA
 /** The ops Api's tools. */
 export const BillingAdminToolkit = DomainAi.toToolkit(BillingAdminApi, { expose: ADMIN_CALLS });
 
+/** One tool an agent host may call, as the toolkit registers it. */
+export interface BillingTool {
+  /** The tool name a model calls, e.g. `BillingApi_TrackUsage_send`. */
+  readonly name: string;
+  /** What the tool does, as the Api's annotation states it. */
+  readonly description?: string;
+}
+
+/** The tools a toolkit registers, by the names a model calls. */
+const toolsOf = (toolkit: {
+  readonly tools: Record<string, { readonly name: string; readonly description?: string }>;
+}): ReadonlyArray<BillingTool> =>
+  Object.values(toolkit.tools).map(({ name, description }) =>
+    description === undefined ? { name } : { name, description },
+  );
+
+/**
+ * The tenant toolkit's tools, for an agent host that lists before it calls.
+ *
+ * `paykit tools --json` prints this and the operator manifest, so a host that
+ * does not speak MCP can still discover the surface without reading source.
+ *
+ * ### Listing the tenant tools
+ * **Example:** What `paykit tools --json` prints
+ * ```json
+ * { "tenant": [{ "name": "BillingApi_TrackUsage_send", "description": "..." }], "admin": [] }
+ * ```
+ *
+ * @primitive
+ */
+export const BillingManifest = toolsOf(BillingToolkit.toolkit);
+
+/** The operator toolkit's tools, the other half of `paykit tools --json`. */
+export const BillingAdminManifest = toolsOf(BillingAdminToolkit.toolkit);
+
 /**
  * `paykit` on the command line, one subcommand per thing the ops Api serves,
- * talking to a deployed Api over its HTTP protocol. Reads the deployment URL
- * from `PAYKIT_URL` and the session from `PAYKIT_ACTOR` / `PAYKIT_KIND`.
+ * talking to a deployed Api over its HTTP protocol.
+ *
+ * The session comes from the environment, read once per call: `PAYKIT_ACTOR`
+ * names the operator, `PAYKIT_KIND` its actor kind (an admin unless stated),
+ * and `PAYKIT_TOKEN` sends `Authorization: Bearer` when a deployment checks
+ * one. The headers are the development guard's; a deployment with its own
+ * session passes `headers` to `DomainCli.toCli` instead.
+ *
+ * `@potion.run/paykit/Cli` runs this command for the `paykit` binary, so a
+ * terminal reaches the ops Api and `migrate`/`doctor` through one executable.
  *
  * ### Running an operator command
  * **Example:** Grant credit from a terminal
@@ -118,4 +165,15 @@ export const BillingAdminToolkit = DomainAi.toToolkit(BillingAdminApi, { expose:
 export const BillingCli = DomainCli.toCli(BillingAdminApi, {
   name: "paykit",
   description: "Operate a paykit deployment.",
+  headers: Effect.gen(function* () {
+    const actor = yield* Config.String("PAYKIT_ACTOR");
+    const kind = yield* Config.String("PAYKIT_KIND").pipe(Config.withDefault("admin"));
+    const token = yield* Config.Redacted("PAYKIT_TOKEN").pipe(Config.option);
+
+    return {
+      [ACTOR_HEADER]: actor,
+      [KIND_HEADER]: kind,
+      ...(token._tag === "None" ? {} : { authorization: `Bearer ${Redacted.value(token.value)}` }),
+    };
+  }),
 });

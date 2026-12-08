@@ -3,7 +3,7 @@ title: "Deploy"
 description: "The deploy-time verbs as one namespace, so a stack reads Deploy.BillingStack the way a Worker reads Paykit.Check."
 ---
 
-> **Source:** [`packages/paykit/src/Deploy.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Deploy.ts#L41)
+> **Source:** [`packages/paykit/src/Deploy.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Deploy.ts#L43)
 > **Kind:** Primitive · **Product:** Billing
 
 The deploy-time verbs as one namespace, so a stack reads `Deploy.BillingStack`

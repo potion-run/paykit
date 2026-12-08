@@ -1,9 +1,12 @@
 ---
-title: "BillingMcp"
-description: "The surfaces an Api projects onto, without a second declaration."
+title: "Surfaces"
+description: "Exports `BillingMcp`, `BillingManifest`."
 ---
 
-> **Source:** [`packages/paykit/src/Surfaces.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Surfaces.ts#L62)
+> **Source:** [`packages/paykit/src/Surfaces.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Surfaces.ts#L66)
+
+## BillingMcp
+
 > **Kind:** Layer
 
 The surfaces an Api projects onto, without a second declaration.
@@ -17,7 +20,7 @@ the Api's own middleware, using the MCP request's headers, so the tenant MCP
 server authenticates exactly as the tenant HTTP surface does. Serve the two
 Apis at two paths; never merge them.
 
-## Serving tools to an agent
+### Serving tools to an agent
 
 ```typescript
 import { McpProtocol, McpServer } from "effect/ai";
@@ -33,4 +36,19 @@ const Mcp = BillingMcp.pipe(
 );
 
 export const { handler } = HttpRouter.toWebHandler(Mcp);
+```
+
+## BillingManifest
+
+> **Kind:** Primitive
+
+The tenant toolkit's tools, for an agent host that lists before it calls.
+
+`paykit tools --json` prints this and the operator manifest, so a host that
+does not speak MCP can still discover the surface without reading source.
+
+### Listing the tenant tools
+
+```json
+{ "tenant": [{ "name": "BillingApi_TrackUsage_send", "description": "..." }], "admin": [] }
 ```

@@ -38,16 +38,16 @@ Billing and entitlement for Alchemy.
 - [accountReactivityKey](/reference/paykit/account-reactivity-key): The key every query for one account registers, so one mutation refreshes them all.
 - [actionsFor](/reference/paykit/actions-for): The actions that make sense for a standing, in a stable display order.
 - [AtomReact](/reference/paykit/atom-react): Exports `viewOf`, `useQuery`, `useCommand`.
-- [BillingMcp](/reference/paykit/billing-mcp): The surfaces an Api projects onto, without a second declaration.
 - [BillingStack](/reference/paykit/billing-stack): The deploy-time billing stack, in one call.
 - [BillingStack.resource](/reference/paykit/billing-stack-resource): The deploy-time billing stack: it records the validated catalog, the provider descriptors and the store kind, retains on removal, and versions that state shape with BILLING_STACK_VERSION.
 - [Catalog](/reference/paykit/catalog): Exports `defineCatalog`, `catalogProblems`, `planVersionOf`.
 - [CatalogGuard](/reference/paykit/catalog-guard): Exports `CatalogGuard`, `CatalogGuardLive`.
 - [CatalogRpc](/reference/paykit/catalog-rpc): Exports `PaykitCatalogRpcs`, `PaykitCatalogClient`.
-- [Cli](/reference/paykit/cli): Exports `main`, `connectPostgres`.
+- [Cli](/reference/paykit/cli): Exports `main`, `apiMain`, `connectPostgres`.
 - [Deploy](/reference/paykit/deploy): The deploy-time verbs as one namespace, so a stack reads Deploy.BillingStack the way a Worker reads Paykit.Check.
 - [doctor](/reference/paykit/doctor): Rebuild every read model from billing_event and diff it.
 - [EffectUI](/reference/paykit/effect-ui): Exports `make`, `makeAdmin`.
+- [Env](/reference/paykit/env): Exports `migrationEnvKey`, `MigrationEnv`.
 - [Handler](/reference/paykit/handler): Exports `moneyRoutes`, `handler`.
 - [httpStatus](/reference/paykit/http-status): The HTTP status a paykit refusal deserves.
 - [make](/reference/paykit/make): Billing as Effect atoms: the tenant bindings, shaped for a client.
@@ -57,6 +57,7 @@ Billing and entitlement for Alchemy.
 - [Payments](/reference/paykit/payments): Exports `normalizeTierPrice`, `defineMoneyProvider`, `Provider`, `providerSet`, `resolveProvider`.
 - [paymentsConformance](/reference/paykit/payments-conformance): The Payments port's contract, as cases any runner can run against one provider.
 - [providers](/reference/paykit/providers): Every Alchemy provider this package owns, as one Layer, so a stack declares Deploy.providers() beside Cloudflare.providers().
+- [Surfaces](/reference/paykit/surfaces): Exports `BillingMcp`, `BillingManifest`.
 - [Test](/reference/paykit/test): The world a test runs: Paykit.world with the two choices a test should not have to make — the development guards and both binding surfaces — and no database, so every test starts with a fresh Domain.InMemory model and a MemoryBillingReadStore.
 - [TierCommand](/reference/paykit/tier-command): Exports `TierGrantInput`, `withGrants`, `subscribeInputOf`, `scheduleTierChangeInputOf`, `purchaseCreditsInputOf`, `planChangeTier`.
 - [timelineOf](/reference/paykit/timeline-of): Fold a log into a timeline.

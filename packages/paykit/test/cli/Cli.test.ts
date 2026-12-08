@@ -17,8 +17,9 @@ const io: CliIo = {
   connect: () => Effect.succeed(database),
 };
 
+/** Run one command, and hand back only what this run printed. */
 const run = (argv: ReadonlyArray<string>) =>
-  Effect.map(main(argv, io), (code) => ({ code, lines: [...lines] }));
+  Effect.map(main(argv, io), (code) => ({ code, lines: lines.splice(0) }));
 
 describe("paykit migrate", () => {
   it.effect("applies the schema once, then reports nothing pending", () =>
@@ -103,6 +104,61 @@ describe("the command line", () => {
 
       expect(result.code).toBe(2);
       expect(result.lines.join("\n")).toContain("unknown argument --turbo");
+    }),
+  );
+});
+
+describe("the JSON output", () => {
+  it.effect("prints a migrate result as one object", () =>
+    Effect.gen(function* () {
+      const result = yield* run(["migrate", "--url", "postgres://unused", "--json"]);
+      const parsed = JSON.parse(result.lines.join("\n"));
+
+      expect(result.code).toBe(0);
+      expect(Array.isArray(parsed.applied)).toBe(true);
+      expect(Array.isArray(parsed.columns)).toBe(true);
+      expect(Array.isArray(parsed.indexes)).toBe(true);
+    }),
+  );
+
+  it.effect("prints the doctor result as one object", () =>
+    Effect.gen(function* () {
+      const result = yield* run(["doctor", "--url", "postgres://unused", "--json"]);
+
+      expect(result.code).toBe(0);
+      expect(JSON.parse(result.lines.join("\n"))).toEqual({ mismatches: [] });
+    }),
+  );
+});
+
+describe("paykit tools", () => {
+  it.effect("lists the tenant and the operator tools", () =>
+    Effect.gen(function* () {
+      const result = yield* run(["tools", "--json"]);
+      const manifest = JSON.parse(result.lines.join("\n"));
+
+      expect(result.code).toBe(0);
+      expect(manifest.tenant.length).toBeGreaterThan(0);
+      expect(manifest.admin.length).toBeGreaterThan(0);
+      expect(manifest.tenant[0].name.startsWith("BillingApi_")).toBe(true);
+    }),
+  );
+
+  it.effect("prints one tool per line without --json", () =>
+    Effect.gen(function* () {
+      const result = yield* run(["tools"]);
+
+      expect(result.code).toBe(0);
+      expect(result.lines.some((line) => line.startsWith("BillingApi_"))).toBe(true);
+    }),
+  );
+
+  it.effect("refuses a database flag it does not take", () =>
+    Effect.gen(function* () {
+      const result = yield* run(["tools", "--url", "postgres://unused"]);
+
+      expect(result.code).toBe(2);
+      expect(result.lines.join("\n")).toContain("no --url or --schema");
     }),
   );
 });

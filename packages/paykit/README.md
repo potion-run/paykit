@@ -538,25 +538,37 @@ migration registry at deploy, and one Worker.
 
 ## The `paykit` process
 
-The package ships one binary for the two jobs that are not a request: applying
-the schema, and checking the read models against the log.
+The package ships one binary for the two jobs that are not a request — applying
+the schema and checking the read models against the log — and for reaching the
+operator Api from a terminal.
 
 ```sh
 paykit migrate --url "$POSTGRES_URL"          # apply and converge
 paykit migrate --dry-run --schema billing     # print the DDL and the files
 paykit doctor  --url "$POSTGRES_URL"          # diff every read model with its log
+paykit doctor  --url "$POSTGRES_URL" --json   # the same, one object for a pipeline
+paykit tools --json                           # the tools the agent surfaces register
+
+PAYKIT_URL=https://billing.example.com/api PAYKIT_ACTOR=ops_1 \
+  paykit grant-credits acct_123 --amount 250  # every operator command
 ```
 
-A deployment does not need it: `Deploy.BillingStack("Billing", { ...billing,
-  migrate: true })` registers the same work as a deploy Action, keyed by the
-target and the shipped fingerprints. The binary is for the database whose schema
-is applied out of band — a manual run, a pre-deploy step, a restored dump — and
-for the operator asking whether a projection drifted.
+A deployment does not need the first two: `Deploy.BillingStack("Billing", {
+...billing, migrate: true })` registers the same work as a deploy Action, keyed
+by the target and the shipped fingerprints. They are for the database whose
+schema is applied out of band — a manual run, a pre-deploy step, a restored
+dump — and for the operator asking whether a projection drifted.
 
-The exit code is the answer: `0` for success, `1` for drift or a database
-error the command printed, `2` for a command line it could not read. The same
-`main(argv, io)` is importable from `@potion.run/paykit/Cli`, so a script can run
-the commands with its own output and connection.
+The operator half is `BillingCli`, the command `@alchemy.run/domain` derives from
+`BillingAdminApi`: one subcommand per served command, `--json` and `--help`
+included. The binary provides its transport from `PAYKIT_URL` and its session
+from `PAYKIT_ACTOR`, `PAYKIT_KIND` and `PAYKIT_TOKEN`, so the same executable
+reaches a local database and a deployed Api.
+
+The exit code is the answer: `0` for success, `1` for drift or a database error
+the command printed, `2` for a command line it could not read. `main(argv, io)`
+and `apiMain(argv, version)` are importable from `@potion.run/paykit/Cli`, so a
+script runs the same commands with its own output, connection, and platform.
 
 ## Providers
 

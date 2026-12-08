@@ -3,9 +3,17 @@ import { Action, Stack, type Input } from "alchemy";
 import { CurrentRuntimeContext, sanitizeKey } from "alchemy/RuntimeContext";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { migrationFingerprint, probeTarget, schemaFingerprint, sync } from "../Migrations/index.ts";
+import {
+  migrationFingerprint,
+  type MigrateOutput,
+  probeTarget,
+  schemaFingerprint,
+  sync,
+} from "../Migrations/index.ts";
 import { BILLING_TABLES, DEFAULT_SCHEMA } from "../Store/Tables.ts";
 import { Database, type DatabaseService } from "./Database.ts";
+
+export type { MigrateOutput };
 
 /** The input one migration Action is keyed by. */
 interface MigrateInput {
@@ -17,15 +25,6 @@ interface MigrateInput {
   readonly files: string;
   /** The target dialect; a dialect swap is a different schema. */
   readonly dialect: string;
-}
-
-/** What one deploy applied, created, converged and noticed. */
-export interface MigrateOutput {
-  readonly applied: ReadonlyArray<string>;
-  readonly created: ReadonlyArray<string>;
-  readonly columns: ReadonlyArray<string>;
-  readonly indexes: ReadonlyArray<string>;
-  readonly extra: ReadonlyArray<string>;
 }
 
 /** How a deployment wants its migrations handled. */

@@ -3,7 +3,7 @@ title: "registerMigrations"
 description: "Register the deploy-time migration Action for a Database, mirroring Alchemy's own BetterAuth.Migrate."
 ---
 
-> **Source:** [`packages/paykit/src/Database/Migrate.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Database/Migrate.ts#L171)
+> **Source:** [`packages/paykit/src/Database/Migrate.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Database/Migrate.ts#L170)
 > **Kind:** Primitive
 
 Register the deploy-time migration Action for a `Database`, mirroring

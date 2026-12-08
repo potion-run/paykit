@@ -223,6 +223,8 @@ export { Paykit } from "./Paykit.ts";
 
 export { Test, type TestWorldOptions } from "./Test.ts";
 
+export { migrationEnvKey, type MigrationEnv } from "./Env.ts";
+
 export type { DoctorMismatch } from "./Doctor.ts";
 
 export { SqlEventLog } from "./Store/SqlEventLog.ts";
