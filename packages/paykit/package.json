@@ -37,7 +37,8 @@
     "./Database/Client": "./src/Database/Client.ts",
     "./Doctor": "./src/Doctor.ts",
     "./Migrations": "./src/Migrations/index.ts",
-    "./Cli": "./src/Cli.ts"
+    "./Cli": "./src/Cli.ts",
+    "./Atom/React": "./src/AtomReact.ts"
   },
   "publishConfig": {
     "exports": {
@@ -131,6 +132,11 @@
         "types": "./lib/Cli.d.ts",
         "bun": "./src/Cli.ts",
         "default": "./lib/Cli.js"
+      },
+      "./Atom/React": {
+        "types": "./lib/AtomReact.d.ts",
+        "bun": "./src/AtomReact.ts",
+        "default": "./lib/AtomReact.js"
       }
     },
     "access": "public"
@@ -156,11 +162,16 @@
     "@types/bun": "catalog:",
     "@types/node": "catalog:",
     "@types/pg": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
     "alchemy": "catalog:",
     "drizzle-orm": "catalog:",
     "effect": "catalog:",
     "mysql2": "catalog:",
     "pg": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "scheduler": "catalog:",
     "typescript": "catalog:"
   },
   "peerDependencies": {

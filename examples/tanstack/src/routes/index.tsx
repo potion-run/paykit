@@ -1,8 +1,6 @@
-import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
+import { useCommand, useQuery } from "@potion.run/paykit/Atom/React";
 import { createFileRoute } from "@tanstack/react-router";
-import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
-import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import { useEffect, useState } from "react";
 import { billing } from "../billing.atoms.ts";
@@ -74,23 +72,20 @@ function Home() {
 }
 
 function Usage({ account }: Readonly<{ account: string }>) {
-  const entitlementsAtom = billing.entitlements(account);
-  const entitlements = useAtomValue(entitlementsAtom);
-  const refresh = useAtomRefresh(entitlementsAtom);
+  const {
+    data: view,
+    message: problem,
+    waiting,
+    refresh,
+  } = useQuery(billing.entitlements(account));
 
-  const trackUsage = useAtomSet(billing.trackUsage(account), { mode: "promise" });
-  const check = useAtomSet(billing.check(account), { mode: "promise" });
-  const cancel = useAtomSet(billing.scheduleCancellation(account), { mode: "promise" });
-  const resume = useAtomSet(billing.resume(account), { mode: "promise" });
+  const trackUsage = useCommand(billing.trackUsage(account));
+  const check = useCommand(billing.check(account));
+  const cancel = useCommand(billing.scheduleCancellation(account));
+  const resume = useCommand(billing.resume(account));
 
   const [notice, setNotice] = useState<string | null>(null);
   const [answer, setAnswer] = useState<string | null>(null);
-
-  const view = AsyncResult.isSuccess(entitlements) ? entitlements.value : null;
-
-  const problem = AsyncResult.isFailure(entitlements)
-    ? String(Cause.squash(entitlements.cause))
-    : null;
 
   const messages = view?.features[MESSAGES];
 
@@ -110,7 +105,7 @@ function Usage({ account }: Readonly<{ account: string }>) {
         </div>
         <div>
           <p className="label">Stream</p>
-          <p className="value">{entitlements.waiting ? "refreshing" : "live"}</p>
+          <p className="value">{waiting ? "refreshing" : "live"}</p>
         </div>
         <div>
           <p className="label">Tier</p>

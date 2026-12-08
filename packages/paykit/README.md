@@ -456,6 +456,30 @@ rest in the same call, `Release` returns all of it, and a hold left open is rele
 at its `expiresAt` (fifteen minutes by default). `reserved` on the read model is the fold of the
 open holds, not a counter a command writes.
 
+## The browser client
+
+`@potion.run/paykit/Atom` is the same tenant surface as Effect atoms. `make` builds one runtime
+over the HTTP Api — or over a layer, in a test — and answers one family per account:
+`entitlements`, `billing`, `balances`, `customer`, `entities`, plus a command for every tenant
+verb. A successful command invalidates the account's reactivity key, so every view for that account
+refreshes without a subscription; `check` is a command because the amount is part of the question.
+
+```ts
+import * as PaykitAtom from "@potion.run/paykit/Atom";
+
+export const billing = PaykitAtom.make({ url: "/api/billing" });
+```
+
+`@potion.run/paykit/Atom/React` is the two hooks a component needs: `useQuery(atom)` gives the
+value, a one-line failure and `waiting`, and `useCommand(atom)` is the promise-mode setter without
+the `{ mode: "promise" }` every caller would otherwise repeat. Both are thin over
+`@effect/atom-react`, which is the optional peer that provides the registry.
+
+```tsx
+const { data: view, message, waiting } = useQuery(billing.entitlements(account));
+const track = useCommand(billing.trackUsage(account));
+```
+
 ## SQL hosts
 
 `Paykit.world({ database })` is the whole SQL host: pass `D1(Db)`,

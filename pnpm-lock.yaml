@@ -790,6 +790,12 @@ importers:
       '@types/pg':
         specifier: 'catalog:'
         version: 8.23.1
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.3)
       alchemy:
         specifier: 'catalog:'
         version: 2.0.0-beta.88(@effect/platform-bun@4.2.0(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@types/react@19.3.3)(effect@4.2.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.1)
@@ -805,6 +811,15 @@ importers:
       pg:
         specifier: 'catalog:'
         version: 8.23.1
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
+      scheduler:
+        specifier: 'catalog:'
+        version: 0.28.0
       typescript:
         specifier: 'catalog:'
         version: 7.0.2

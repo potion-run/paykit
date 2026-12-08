@@ -29,10 +29,12 @@ Billing and entitlement for Alchemy.
 | `@potion.run/paykit/Doctor` | [`src/Doctor.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Doctor.ts) |
 | `@potion.run/paykit/Migrations` | [`src/Migrations/index.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Migrations/index.ts) |
 | `@potion.run/paykit/Cli` | [`src/Cli.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Cli.ts) |
+| `@potion.run/paykit/Atom/React` | [`src/AtomReact.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/AtomReact.ts) |
 
 ## Modules
 
 - [actionsFor](/reference/paykit/actions-for): The actions that make sense for a standing, in a stable display order.
+- [AtomReact](/reference/paykit/atom-react): Exports `viewOf`, `useQuery`, `useCommand`.
 - [BillingMcp](/reference/paykit/billing-mcp): The surfaces an Api projects onto, without a second declaration.
 - [BillingStack](/reference/paykit/billing-stack): The deploy-time billing stack, in one call.
 - [BillingStack.resource](/reference/paykit/billing-stack-resource): The deploy-time billing stack: it records the validated catalog, the provider descriptors and the store kind, retains on removal, and versions that state shape with BILLING_STACK_VERSION.

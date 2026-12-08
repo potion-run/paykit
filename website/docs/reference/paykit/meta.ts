@@ -6,6 +6,7 @@ export default defineMeta({
   pages: [
     "index",
     "actions-for",
+    "atom-react",
     "billing-mcp",
     "billing-stack",
     "billing-stack-resource",
