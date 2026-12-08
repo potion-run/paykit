@@ -3,6 +3,7 @@ import * as DomainCli from "@alchemy.run/domain/Cli";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
+import * as Schema from "effect/Schema";
 import { ACTOR_HEADER, KIND_HEADER } from "./Auth/FromHeaders.ts";
 import { BillingAdminApi } from "./BillingAdminApi.api.ts";
 import { BillingApi } from "./BillingApi.api.ts";
@@ -106,24 +107,53 @@ export const BillingToolkit = DomainAi.toToolkit(BillingApi, { expose: TENANT_CA
 /** The ops Api's tools. */
 export const BillingAdminToolkit = DomainAi.toToolkit(BillingAdminApi, { expose: ADMIN_CALLS });
 
+/** A JSON Schema, as an MCP server or an agent host describes a tool. */
+export type BillingJsonSchema = { readonly [key: string]: unknown } | boolean;
+
 /** One tool an agent host may call, as the toolkit registers it. */
 export interface BillingTool {
   /** The tool name a model calls, e.g. `BillingApi_TrackUsage_send`. */
   readonly name: string;
   /** What the tool does, as the Api's annotation states it. */
   readonly description?: string;
+  /** The tool's parameters, as JSON Schema (draft 2020-12). */
+  readonly parameters: BillingJsonSchema;
+  /** What a successful call returns, as JSON Schema. */
+  readonly success: BillingJsonSchema;
 }
+
+/** One schema as JSON Schema, with the definitions a `$ref` needs. */
+const jsonSchemaOf = (schema: Schema.Top): BillingJsonSchema => {
+  const document = Schema.toJsonSchemaDocument(schema);
+
+  return Object.keys(document.definitions).length === 0
+    ? document.schema
+    : { ...document.schema, $defs: document.definitions };
+};
 
 /** The tools a toolkit registers, by the names a model calls. */
 const toolsOf = (toolkit: {
-  readonly tools: Record<string, { readonly name: string; readonly description?: string }>;
+  readonly tools: Record<
+    string,
+    {
+      readonly name: string;
+      readonly description?: string;
+      readonly parametersSchema: Schema.Top;
+      readonly successSchema: Schema.Top;
+    }
+  >;
 }): ReadonlyArray<BillingTool> =>
-  Object.values(toolkit.tools).map(({ name, description }) =>
-    description === undefined ? { name } : { name, description },
-  );
+  Object.values(toolkit.tools).map(({ name, description, parametersSchema, successSchema }) => ({
+    name,
+    ...(description === undefined ? {} : { description }),
+    parameters: jsonSchemaOf(parametersSchema),
+    success: jsonSchemaOf(successSchema),
+  }));
 
 /**
- * The tenant toolkit's tools, for an agent host that lists before it calls.
+ * The tenant toolkit's tools, for an agent host that lists before it calls:
+ * each one's parameters and success as JSON Schema, so a host that does not
+ * speak MCP can still validate a call.
  *
  * `paykit tools --json` prints this and the operator manifest, so a host that
  * does not speak MCP can still discover the surface without reading source.

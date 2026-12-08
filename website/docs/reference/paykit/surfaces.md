@@ -3,7 +3,7 @@ title: "Surfaces"
 description: "Exports `BillingMcp`, `BillingManifest`."
 ---
 
-> **Source:** [`packages/paykit/src/Surfaces.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Surfaces.ts#L66)
+> **Source:** [`packages/paykit/src/Surfaces.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Surfaces.ts#L67)
 
 ## BillingMcp
 
@@ -42,7 +42,9 @@ export const { handler } = HttpRouter.toWebHandler(Mcp);
 
 > **Kind:** Primitive
 
-The tenant toolkit's tools, for an agent host that lists before it calls.
+The tenant toolkit's tools, for an agent host that lists before it calls:
+each one's parameters and success as JSON Schema, so a host that does not
+speak MCP can still validate a call.
 
 `paykit tools --json` prints this and the operator manifest, so a host that
 does not speak MCP can still discover the surface without reading source.

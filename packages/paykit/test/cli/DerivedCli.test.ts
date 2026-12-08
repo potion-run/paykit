@@ -8,8 +8,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Command from "effect/cli/Command";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
-import * as FetchHttpClient from "effect/http/FetchHttpClient";
-import { BillingAdminApi } from "../../src/BillingAdminApi.api.ts";
+import { provideAdminTransport } from "../../src/CliTransport.ts";
 import { BillingCli } from "../../src/Surfaces.ts";
 
 /** A console that keeps every line the CLI writes. */
@@ -34,19 +33,16 @@ const recordingConsole = (chunks: Array<string>): Console.Console => {
 };
 
 /** The CLI's `--help`, with its output captured instead of printed. */
-const helpOf = (chunks: Array<string>) => {
-  const program = Command.runWith(BillingCli, { version: "0.0.0" })(["--help"]).pipe(
-    Effect.provide(BillingAdminApi.layerClientHttp("http://unused")),
-    Effect.provide(FetchHttpClient.layer),
-    Effect.provide(NodeServices.layer),
-    Effect.provideService(Console.Console, recordingConsole(chunks)),
+const helpOf = (chunks: Array<string>) =>
+  Effect.asVoid(
+    provideAdminTransport(
+      "http://unused",
+      Command.runWith(BillingCli, { version: "0.0.0" })(["--help"]),
+    ).pipe(
+      Effect.provide(NodeServices.layer),
+      Effect.provideService(Console.Console, recordingConsole(chunks)),
+    ),
   );
-
-  // SAFETY: `layerClientHttp` builds the Api's `Protocol` itself, but Alchemy
-  // states it as a requirement of the middleware client; the layers above are
-  // the whole of what this effect still owes.
-  return program as Effect.Effect<void>;
-};
 
 /** The subcommand names in the help output, without the root command. */
 const subcommandsOf = (chunks: Array<string>): ReadonlyArray<string> =>

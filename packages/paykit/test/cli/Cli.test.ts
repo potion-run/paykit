@@ -141,6 +141,10 @@ describe("paykit tools", () => {
       expect(manifest.tenant.length).toBeGreaterThan(0);
       expect(manifest.admin.length).toBeGreaterThan(0);
       expect(manifest.tenant[0].name.startsWith("BillingApi_")).toBe(true);
+      // The manifest carries the schemas, so a host that does not speak MCP can
+      // still validate a call.
+      expect(manifest.tenant[0].parameters.type).toBe("object");
+      expect(manifest.tenant[0].success).toBeDefined();
     }),
   );
 

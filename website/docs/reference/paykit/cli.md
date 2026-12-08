@@ -3,7 +3,7 @@ title: "Cli"
 description: "Exports `main`, `apiMain`, `connectPostgres`."
 ---
 
-> **Source:** [`packages/paykit/src/Cli.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Cli.ts#L288)
+> **Source:** [`packages/paykit/src/Cli.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Cli.ts#L287)
 
 ## main
 

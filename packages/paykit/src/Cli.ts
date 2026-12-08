@@ -6,7 +6,6 @@ import * as Console from "effect/Console";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
@@ -386,32 +385,21 @@ export const apiMain = (
       return 1;
     }
 
-    const [{ BillingCli }, Command, { BillingAdminApi }, FetchHttpClient] = yield* Effect.promise(
-      () =>
-        Promise.all([
-          import("./Surfaces.ts"),
-          import("effect/cli/Command"),
-          import("./BillingAdminApi.api.ts"),
-          import("effect/http/FetchHttpClient"),
-        ]),
+    const [{ BillingCli }, Command, { provideAdminTransport }] = yield* Effect.promise(() =>
+      Promise.all([
+        import("./Surfaces.ts"),
+        import("effect/cli/Command"),
+        import("./CliTransport.ts"),
+      ]),
     );
 
-    // A help run never calls the transport, so it never connects.
-    const transport = BillingAdminApi.layerClientHttp(
+    const program = provideAdminTransport(
+      // A help run never calls the transport, so it never connects.
       Option.getOrElse(url, () => "http://unused"),
-    ).pipe(Layer.provide(FetchHttpClient.layer));
-
-    const program = Command.runWith(BillingCli, { version })(argv).pipe(
-      Effect.provide(transport),
-      Effect.as(0),
+      Command.runWith(BillingCli, { version })(argv).pipe(Effect.as(0)),
     );
 
-    // SAFETY: `layerClientHttp` builds the Api's `Protocol` itself, but Alchemy
-    // states it as a requirement of the middleware client; the transport above
-    // is the whole of what this effect still owes.
-    // oxlint-disable-next-line effecttsgo/unsafe-effect-type-assertion -- Alchemy states the middleware's Protocol as a requirement
-    const runnable = program as Effect.Effect<number, never, never>;
-    const exit = yield* Effect.exit(runnable);
+    const exit = yield* Effect.exit(program);
 
     if (Exit.isSuccess(exit)) return 0;
 

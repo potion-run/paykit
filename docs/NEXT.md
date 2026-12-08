@@ -630,7 +630,7 @@ continues.
 
 ## Model exploration
 
-`pnpm explore` runs Alchemy’ symbolic explorer over the `Subscription` aggregate: every
+`pnpm explore` runs Alchemy’s symbolic explorer over the `Subscription` aggregate: every
 sequence of up to `--depth` commands from `initial`, with the shortest story to each event,
 rejection and state, and what it could not reach.
 
@@ -645,6 +645,36 @@ this is Node-only and no gate runs it. And the search starts from `initial`, whe
 command refuses: an account needs a standing first, and `Explore` has no `seed` option. A depth-1
 run therefore reports `Reached 0 of 245 outcomes`. It becomes useful when the explorer can start
 from a standing; until then `pnpm spec` is the gate that covers the reachable protocol.
+
+## Upstream asks
+
+Each of these is an Alchemy change paykit works around. The reproduction is here
+so it can be filed without re-deriving it.
+
+- **`DomainCli.toCli` drops the whole CLI when one call cannot render.**
+  `toCli(BillingAdminApi, { expose: ["GrantCredits"] })` has a `grant-credits`;
+  adding `"ChangeTier"` (whose input carries plan terms) leaves `--help` with no
+  subcommands and no error. The CLI already accepts a `--json` payload, so a call
+  whose fields cannot be flags could still be served that way.
+- **A read should wait for the write it follows.** `EffectUI` names this
+  (alchemy-run/alchemy#3800): the Domain client should remember its receipts.
+  paykit's `Receipts` store is the workaround — the view refresh passes the
+  command's receipt as `atLeast`.
+- **`Explore` has no seed.** `Explore.report(Subscription, { depth: 1, budget: 1 })`
+  reads `Reached 0 of 245 outcomes` because every paykit command refuses from
+  `initial`; a `seed`/`given` would make the explorer useful for a model whose
+  standing is the precondition of every command.
+- **`z3-solver` aborts under Bun.** `Aborted(Assertion failed)` in its pthread
+  bootstrap, reproduced on a one-command aggregate. `pnpm explore` is Node-only
+  for that reason.
+- **`layerClientHttp` states `Protocol`** through `MiddlewareClients<Serves>`, a
+  service the layer builds itself. `CliTransport.provideAdminTransport` is the one
+  place the mismatch is erased.
+- **A toolkit has no declarations.** `DomainAi.toToolkit` returns
+  `{ toolkit, layer }`, while `@alchemy.run/ai/Declarations.manifestOf` wants a
+  `DeclaredNamespace`; `Surfaces` renders JSON Schema from `toolkit.tools` itself.
+- **`Model.Internals` is not exported**, so `Paykit.world`'s success type is not
+  nameable from a declaration file (noted under dependencies above).
 
 ## Invariants not to break
 
