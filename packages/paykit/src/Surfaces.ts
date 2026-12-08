@@ -141,6 +141,15 @@ export const BillingManifest = toolsOf(BillingToolkit.toolkit);
 /** The operator toolkit's tools, the other half of `paykit tools --json`. */
 export const BillingAdminManifest = toolsOf(BillingAdminToolkit.toolkit);
 
+/** The calls the derived CLI serves. `ChangeTier` and `ScheduleTierChange` are not
+ * here: their input carries plan terms the command line cannot express, and
+ * `DomainCli.toCli` drops every subcommand when one call cannot render — an
+ * empty CLI rather than a missing one. A plan move goes through the Api or the
+ * MCP surface until the CLI can take those terms. */
+const CLI_CALLS = ADMIN_CALLS.filter(
+  (call) => call !== "ChangeTier" && call !== "ScheduleTierChange",
+);
+
 /**
  * `paykit` on the command line, one subcommand per thing the ops Api serves,
  * talking to a deployed Api over its HTTP protocol.
@@ -154,6 +163,12 @@ export const BillingAdminManifest = toolsOf(BillingAdminToolkit.toolkit);
  * `@potion.run/paykit/Cli` runs this command for the `paykit` binary, so a
  * terminal reaches the ops Api and `migrate`/`doctor` through one executable.
  *
+ * A plan move is not on the command line. `ChangeTier` and `ScheduleTierChange`
+ * carry the plan terms the command expands with, which a flag set cannot
+ * express, and `DomainCli.toCli` drops every subcommand when one call cannot
+ * render — so the CLI serves the other fourteen and a plan move goes through
+ * the Api or the MCP surface.
+ *
  * ### Running an operator command
  * **Example:** Grant credit from a terminal
  * ```sh
@@ -165,6 +180,7 @@ export const BillingAdminManifest = toolsOf(BillingAdminToolkit.toolkit);
 export const BillingCli = DomainCli.toCli(BillingAdminApi, {
   name: "paykit",
   description: "Operate a paykit deployment.",
+  expose: CLI_CALLS,
   headers: Effect.gen(function* () {
     const actor = yield* Config.String("PAYKIT_ACTOR");
     const kind = yield* Config.String("PAYKIT_KIND").pipe(Config.withDefault("admin"));

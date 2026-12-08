@@ -371,7 +371,13 @@ export const apiMain = (
   Effect.gen(function* () {
     const url = yield* Config.String("PAYKIT_URL").pipe(Effect.option);
 
-    if (Option.isNone(url)) {
+    // Help and version are about the command, not the deployment; a person
+    // reading them should not need a URL they cannot get yet.
+    const aboutItself = argv.some((argument) =>
+      ["--help", "-h", "--version", "-v"].includes(argument),
+    );
+
+    if (Option.isNone(url) && !aboutItself) {
       yield* Console.error(
         "paykit: PAYKIT_URL is not set. Point it at the deployment's billing Api, " +
           "e.g. PAYKIT_URL=https://billing.example.com/api paykit grant-credits …",
@@ -390,9 +396,10 @@ export const apiMain = (
         ]),
     );
 
-    const transport = BillingAdminApi.layerClientHttp(url.value).pipe(
-      Layer.provide(FetchHttpClient.layer),
-    );
+    // A help run never calls the transport, so it never connects.
+    const transport = BillingAdminApi.layerClientHttp(
+      Option.getOrElse(url, () => "http://unused"),
+    ).pipe(Layer.provide(FetchHttpClient.layer));
 
     const program = Command.runWith(BillingCli, { version })(argv).pipe(
       Effect.provide(transport),
