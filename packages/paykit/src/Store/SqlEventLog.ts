@@ -17,7 +17,13 @@ import {
 import type { CustomerDetails } from "../Customer.ts";
 import type { EntityEntitlement, FeatureEntitlement } from "../Subscription/Entitlements.view.ts";
 import { asyncOf, type SqlDialect, type SqlError, type SqlExecutor, type SqlValue } from "./Sql.ts";
-import { BILLING_TABLES, DEFAULT_SCHEMA, tableName, type TableScope } from "./Tables.ts";
+import {
+  BILLING_TABLES,
+  DEFAULT_SCHEMA,
+  quoteIdentifier,
+  tableName,
+  type TableScope,
+} from "./Tables.ts";
 import { insertIgnoring, upsertRow } from "./Upsert.ts";
 
 /** One committed event, as a row. */
@@ -122,6 +128,11 @@ export const SqlEventLog = (executor: SqlExecutor, options: SqlEventLogOptions) 
   const outbox = tableName(BILLING_TABLES.outbox, scope);
   const schedule = tableName(BILLING_TABLES.schedule, scope);
   const readModels = tableName(BILLING_TABLES.readModel, scope);
+
+  // Postgres folds an unquoted alias to lowercase (`commandId` arrives as
+  // `commandid`), while SQLite and MySQL keep it. Quote every alias so one
+  // statement reads the same on every dialect.
+  const as = (name: string) => ` AS ${quoteIdentifier(name, executor.dialect)}`;
 
   // Claim the instance's state row, then lock it. On Postgres `FOR UPDATE`
   // serializes two writers of one account; SQLite's `BEGIN IMMEDIATE` already
@@ -259,7 +270,7 @@ export const SqlEventLog = (executor: SqlExecutor, options: SqlEventLogOptions) 
     events: (aggregate: string, account: string, after = 0) =>
       Effect.map(
         sql.query<StoredEventRow>(
-          `SELECT aggregate, account, seq, command_id AS commandId, at, event FROM ${event} WHERE aggregate = ? AND account = ? AND seq > ? ORDER BY seq ASC`,
+          `SELECT aggregate, account, seq, command_id${as("commandId")}, at, event FROM ${event} WHERE aggregate = ? AND account = ? AND seq > ? ORDER BY seq ASC`,
           [aggregate, account, after],
         ),
         (rows) => rows.map((row) => ({ ...row, seq: numberFrom(row.seq), at: numberFrom(row.at) })),
@@ -279,7 +290,7 @@ export const SqlEventLog = (executor: SqlExecutor, options: SqlEventLogOptions) 
     pendingFor: (aggregate: string, account: string, commandId: string) =>
       Effect.map(
         sql.get<{ dueAt: number | string; command: string }>(
-          `SELECT due_at AS dueAt, command FROM ${schedule} WHERE aggregate = ? AND account = ? AND command_id = ? AND delivered_at IS NULL`,
+          `SELECT due_at${as("dueAt")}, command FROM ${schedule} WHERE aggregate = ? AND account = ? AND command_id = ? AND delivered_at IS NULL`,
           [aggregate, account, commandId],
         ),
         (row) =>
@@ -325,7 +336,7 @@ export const SqlEventLog = (executor: SqlExecutor, options: SqlEventLogOptions) 
 
       return Effect.map(
         sql.query<PendingDelivery>(
-          `SELECT seq, aggregate, account, event_seq AS eventSeq, delivery FROM ${outbox} WHERE ${where.join(" AND ")} ORDER BY seq ASC LIMIT ?`,
+          `SELECT seq, aggregate, account, event_seq${as("eventSeq")}, delivery FROM ${outbox} WHERE ${where.join(" AND ")} ORDER BY seq ASC LIMIT ?`,
           [...params, limit],
         ),
         (rows) =>
@@ -362,7 +373,7 @@ export const SqlEventLog = (executor: SqlExecutor, options: SqlEventLogOptions) 
     due: (now: number) =>
       Effect.map(
         sql.query<ScheduledCommand>(
-          `SELECT aggregate, account, command_id AS commandId, due_at AS dueAt, command FROM ${schedule} WHERE delivered_at IS NULL AND due_at <= ? ORDER BY due_at ASC`,
+          `SELECT aggregate, account, command_id${as("commandId")}, due_at${as("dueAt")}, command FROM ${schedule} WHERE delivered_at IS NULL AND due_at <= ? ORDER BY due_at ASC`,
           [now],
         ),
         (rows) => rows.map((row) => ({ ...row, dueAt: numberFrom(row.dueAt) })),
