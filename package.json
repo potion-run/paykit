@@ -15,6 +15,7 @@
     "docs:reference": "node scripts/generate-reference.ts",
     "docs:reference:check": "node scripts/generate-reference.ts --check",
     "exports:check": "node scripts/check-exports.ts",
+    "explore": "node scripts/explore.ts",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "lint": "oxlint -c oxlint.config.ts",
@@ -33,6 +34,7 @@
     "vendor:agent-sources": "./scripts/vendor-agent-sources.sh"
   },
   "devDependencies": {
+    "@alchemy.run/domain": "catalog:",
     "@effect/platform-node": "catalog:",
     "@effect/tsgo": "catalog:",
     "@informalsystems/quint": "catalog:",

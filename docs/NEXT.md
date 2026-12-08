@@ -628,6 +628,24 @@ refusals, the tests required, the gates, and the instruction to stop at a green 
 finish red. Two live in `/tmp` from this session and are worth copying into `docs/briefs/` if this
 continues.
 
+## Model exploration
+
+`pnpm explore` runs Alchemy’ symbolic explorer over the `Subscription` aggregate: every
+sequence of up to `--depth` commands from `initial`, with the shortest story to each event,
+rejection and state, and what it could not reach.
+
+```sh
+pnpm explore                        # depth 1, one sequence: about 20 seconds
+pnpm explore --depth 2 --budget 50
+```
+
+Two things keep it a script instead of a `paykit explore` command. `z3-solver`’ wasm aborts
+under Bun (`Aborted(Assertion failed)` in its pthread bootstrap) and the suite runs under Bun, so
+this is Node-only and no gate runs it. And the search starts from `initial`, where every paykit
+command refuses: an account needs a standing first, and `Explore` has no `seed` option. A depth-1
+run therefore reports `Reached 0 of 245 outcomes`. It becomes useful when the explorer can start
+from a standing; until then `pnpm spec` is the gate that covers the reachable protocol.
+
 ## Invariants not to break
 
 - **`decide` is pure.** No clock, no provider, no ambient read; anything it needs travels in the

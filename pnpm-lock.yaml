@@ -298,6 +298,9 @@ importers:
 
   .:
     devDependencies:
+      '@alchemy.run/domain':
+        specifier: 'catalog:'
+        version: 2.0.0-beta.88(5ea982979a7427d671668758e0f477de)
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)(redis@6.3.1)

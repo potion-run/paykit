@@ -726,6 +726,8 @@ it.effect("a failed payment enters grace", () =>
 ```
 
 Run the gates from the repo root: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`.
+`pnpm explore` runs Alchemy’s symbolic explorer over the aggregate; it is Node-only and outside the
+gates, because `z3-solver` aborts under the Bun test runner (see `docs/NEXT.md`).
 
 ## Credits
 
