@@ -3,7 +3,7 @@ title: "make"
 description: "Billing as Effect atoms: the tenant bindings, shaped for a client."
 ---
 
-> **Source:** [`packages/paykit/src/Atom.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Atom.ts#L435)
+> **Source:** [`packages/paykit/src/Atom.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Atom.ts#L426)
 > **Kind:** Primitive · **Product:** Usage
 
 Billing as Effect atoms: the tenant bindings, shaped for a client.

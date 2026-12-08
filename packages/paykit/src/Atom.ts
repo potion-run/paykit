@@ -8,6 +8,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import type * as Reactivity from "effect/reactivity/Reactivity";
 import type * as RpcClientError from "effect/rpc/RpcClientError";
+import { accountReactivityKey, keysFor } from "./AtomKeys.ts";
 import type { Forbidden } from "./Auth/Forbidden.rejection.ts";
 import type { Unauthenticated } from "./Auth/Unauthenticated.rejection.ts";
 import { balancesOf, type Balance } from "./Balance.ts";
@@ -316,17 +317,7 @@ export interface BillingAtoms<E = never> {
   ) => BillingMutation<TransferBalanceRequest, TransferBalanceResult, TransferBalanceError, E>;
 }
 
-/** The key every query for one account registers, so one mutation refreshes them all. */
-export const accountReactivityKey = (account: string): string => `paykit/account/${account}`;
-
-const keysFor = (
-  account: string,
-  extra: Reactivity.KeysInput | undefined,
-): Reactivity.KeysInput => {
-  if (Array.isArray(extra)) return ["paykit", accountReactivityKey(account), ...extra];
-
-  return Object.assign({ paykit: [], [accountReactivityKey(account)]: [] }, extra);
-};
+export { accountReactivityKey } from "./AtomKeys.ts";
 
 /**
  * The headers a binding call carries, if the deployment supplied them. A

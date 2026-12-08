@@ -30,9 +30,12 @@ Billing and entitlement for Alchemy.
 | `@potion.run/paykit/Migrations` | [`src/Migrations/index.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Migrations/index.ts) |
 | `@potion.run/paykit/Cli` | [`src/Cli.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Cli.ts) |
 | `@potion.run/paykit/Atom/React` | [`src/AtomReact.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/AtomReact.ts) |
+| `@potion.run/paykit/Atom/Admin` | [`src/AtomAdmin.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/AtomAdmin.ts) |
+| `@potion.run/paykit/effect-ui` | [`src/EffectUI.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/EffectUI.ts) |
 
 ## Modules
 
+- [accountReactivityKey](/reference/paykit/account-reactivity-key): The key every query for one account registers, so one mutation refreshes them all.
 - [actionsFor](/reference/paykit/actions-for): The actions that make sense for a standing, in a stable display order.
 - [AtomReact](/reference/paykit/atom-react): Exports `viewOf`, `useQuery`, `useCommand`.
 - [BillingMcp](/reference/paykit/billing-mcp): The surfaces an Api projects onto, without a second declaration.
@@ -44,9 +47,11 @@ Billing and entitlement for Alchemy.
 - [Cli](/reference/paykit/cli): Exports `main`, `connectPostgres`.
 - [Deploy](/reference/paykit/deploy): The deploy-time verbs as one namespace, so a stack reads Deploy.BillingStack the way a Worker reads Paykit.Check.
 - [doctor](/reference/paykit/doctor): Rebuild every read model from billing_event and diff it.
+- [EffectUI](/reference/paykit/effect-ui): Exports `make`, `makeAdmin`.
 - [Handler](/reference/paykit/handler): Exports `moneyRoutes`, `handler`.
 - [httpStatus](/reference/paykit/http-status): The HTTP status a paykit refusal deserves.
 - [make](/reference/paykit/make): Billing as Effect atoms: the tenant bindings, shaped for a client.
+- [makeAdmin](/reference/paykit/make-admin): The operator surface as Effect atoms: the two guarded views, and every admin command as a mutation.
 - [Outbound](/reference/paykit/outbound): The outbound edge as a port: the endpoints to notify and the transport that sends a signed request.
 - [Paykit](/reference/paykit/paykit): The four export groups as one namespace, so the docs' Paykit.feature(...) and the flat named exports are the same functions.
 - [Payments](/reference/paykit/payments): Exports `normalizeTierPrice`, `defineMoneyProvider`, `Provider`, `providerSet`, `resolveProvider`.

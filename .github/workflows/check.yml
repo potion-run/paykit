@@ -95,6 +95,10 @@ jobs:
             Client
           node scripts/smoke-artifact.mjs packages/paykit/lib/Cli.js \
             main connectPostgres
+          node scripts/smoke-artifact.mjs packages/paykit/lib/AtomAdmin.js \
+            makeAdmin
+          node scripts/smoke-artifact.mjs packages/paykit/lib/EffectUI.js \
+            make makeAdmin
           node packages/paykit/bin/paykit.mjs --help > /dev/null
           node scripts/smoke-artifact.mjs packages/paykit-polar/lib/index.js \
             PolarBilling PolarPrices soldTiers Polar distilledPolarClient polarBindings polarBaseUrl polarWebhook WebhookEndpoint polarWebhookEndpoint

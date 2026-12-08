@@ -480,6 +480,29 @@ const { data: view, message, waiting } = useQuery(billing.entitlements(account))
 const track = useCommand(billing.trackUsage(account));
 ```
 
+`@potion.run/paykit/Atom/Admin` is the same client over the operator Api: the two guarded views
+and the seven admin commands (`grantCredits`, `extendTrial`, `enterGrace`, `recover`, `expire`,
+`recordPayment`, `recordPaymentFailure`). It is `BillingAdminApi`, so the `Admin` guard keeps a
+tenant session out; a refund is `AdminRefund`'s binding, which needs the provider's charge data and
+is not part of this surface.
+
+`@potion.run/paykit/effect-ui` is the same two Apis as `effect/ui` commands and queries, built on
+`@alchemy.run/domain`'s Effect UI client: one Command per served command, the `Entitlements` and
+`BillingState` View streams, and the `AccountEvents` read. `make`/`makeAdmin` wire the transport, so
+the returned `layer` is what a renderer provides.
+
+```ts
+import { make } from "@potion.run/paykit/effect-ui";
+
+const ui = make({ url: "/api/billing", staleTime: "5 seconds" });
+const track = yield* ui.TrackUsage; // an effect/ui Command
+```
+
+One known gap in all three clients: a command's invalidation can refetch a view before the
+projection that carries the write lands, and nothing refetches afterwards. The Api's `atLeast`
+answers it, and the bindings do not expose the receipt yet; a console that needs the new row
+refreshes, or waits for the next write.
+
 ## SQL hosts
 
 `Paykit.world({ database })` is the whole SQL host: pass `D1(Db)`,

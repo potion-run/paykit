@@ -38,7 +38,9 @@
     "./Doctor": "./src/Doctor.ts",
     "./Migrations": "./src/Migrations/index.ts",
     "./Cli": "./src/Cli.ts",
-    "./Atom/React": "./src/AtomReact.ts"
+    "./Atom/React": "./src/AtomReact.ts",
+    "./Atom/Admin": "./src/AtomAdmin.ts",
+    "./effect-ui": "./src/EffectUI.ts"
   },
   "publishConfig": {
     "exports": {
@@ -137,6 +139,16 @@
         "types": "./lib/AtomReact.d.ts",
         "bun": "./src/AtomReact.ts",
         "default": "./lib/AtomReact.js"
+      },
+      "./Atom/Admin": {
+        "types": "./lib/AtomAdmin.d.ts",
+        "bun": "./src/AtomAdmin.ts",
+        "default": "./lib/AtomAdmin.js"
+      },
+      "./effect-ui": {
+        "types": "./lib/EffectUI.d.ts",
+        "bun": "./src/EffectUI.ts",
+        "default": "./lib/EffectUI.js"
       }
     },
     "access": "public"
