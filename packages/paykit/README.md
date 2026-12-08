@@ -498,10 +498,10 @@ const ui = make({ url: "/api/billing", staleTime: "5 seconds" });
 const track = yield* ui.TrackUsage; // an effect/ui Command
 ```
 
-One known gap in all three clients: a command's invalidation can refetch a view before the
-projection that carries the write lands, and nothing refetches afterwards. The Api's `atLeast`
-answers it, and the bindings do not expose the receipt yet; a console that needs the new row
-refreshes, or waits for the next write.
+A command's refresh reads its own write. The runtime records the receipt every binding returns and
+passes it to the view read as the Api's `atLeast`, so the refetch an invalidation triggers waits for
+the projection that carries the write instead of racing it. A view is still a read model, and a
+reader that never wrote to it reads it as of the last projection.
 
 ## SQL hosts
 

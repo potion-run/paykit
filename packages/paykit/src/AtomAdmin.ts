@@ -36,6 +36,7 @@ import {
 import { BillingAdminApiLayer } from "./Billing/BillingAdminApi.layer.ts";
 import { BindingCall, callOptionsOf } from "./Billing/Bindings.ts";
 import { BillingAdminApi } from "./BillingAdminApi.api.ts";
+import { atLeastFor, ReceiptsLayer } from "./Receipts.ts";
 import type { BillingStateView } from "./Subscription/BillingState.view.ts";
 import type { EntitlementsState } from "./Subscription/Entitlements.view.ts";
 import { Subscription } from "./Subscription/Subscription.aggregate.ts";
@@ -152,8 +153,12 @@ const entitlementsAtom = <E>(
     Effect.gen(function* () {
       const client = yield* BillingAdminApi.Client;
       const options = yield* callOptions;
+      const atLeast = yield* atLeastFor(account);
 
-      return yield* client.Entitlements.get(accountId(account), options);
+      return yield* client.Entitlements.get(
+        accountId(account),
+        atLeast === undefined ? options : { ...options, atLeast },
+      );
     }),
   );
 
@@ -172,8 +177,12 @@ const billingAtom = <E>(
     Effect.gen(function* () {
       const client = yield* BillingAdminApi.Client;
       const options = yield* callOptions;
+      const atLeast = yield* atLeastFor(account);
 
-      return yield* client.BillingState.get(accountId(account), options);
+      return yield* client.BillingState.get(
+        accountId(account),
+        atLeast === undefined ? options : { ...options, atLeast },
+      );
     }),
   );
 
@@ -242,8 +251,9 @@ export const makeAdmin = <E = never>(options: BillingAdminAtomOptions<E>): Billi
 
   const built = factory(
     // `provideMerge` keeps the Api client on the runtime, so a console query
-    // reaches it without rebuilding the transport.
-    BillingAdminApiLayer.pipe(Layer.provideMerge(layer)),
+    // reaches it without rebuilding the transport. The receipts store is the
+    // runtime's own, so a refresh reads the write this console just made.
+    Layer.mergeAll(BillingAdminApiLayer.pipe(Layer.provideMerge(layer)), ReceiptsLayer),
   );
 
   // SAFETY: `provideMerge` keeps the client the layer built on the runtime.

@@ -3,7 +3,9 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import type * as Headers from "effect/http/Headers";
 import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
+import { type ReceiptRef, recordReceipt } from "../Receipts.ts";
 
 /**
  * A binding could not reach the model at all: the transport failed, the reply did
@@ -55,15 +57,7 @@ export class BindingCall extends Context.Service<
   { readonly headers?: Headers.Input }
 >()("paykit/BindingCall") {}
 
-/**
- * The part of a command receipt a read waits on: the stream and the version it
- * committed. An in-process send returns the whole receipt; an Api reply carries
- * only these two, and both are enough for `atLeast`.
- */
-export interface ReceiptRef {
-  readonly stream: string;
-  readonly version: number;
-}
+export type { ReceiptRef } from "../Receipts.ts";
 
 /**
  * Everything a binding can fail with: the model's refusal, a write whose read
@@ -87,10 +81,16 @@ export const oneOf =
  * `ConsistencyTimeout`, because the charge did happen and a caller must not
  * read it as "nothing was written".
  */
+const isReceipt = (value: unknown): value is ReceiptRef =>
+  Predicate.hasProperty(value, "stream") && Predicate.hasProperty(value, "version");
+
+/** Whether a binding returned a command receipt a read can wait on. */
 export const mapBindingFailure =
   <E>(map: (error: unknown) => E) =>
   <A, R, K>(effect: Effect.Effect<A, K, R>): Effect.Effect<A, E, R> =>
-    Effect.mapError(effect, map);
+    Effect.tap(Effect.mapError(effect, map), (value) =>
+      isReceipt(value) ? recordReceipt(value) : Effect.void,
+    );
 
 export const toBindingError =
   <E>(binding: string, known: (error: unknown) => error is E) =>

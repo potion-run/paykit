@@ -3,7 +3,7 @@ title: "Bindings"
 description: "Exports `BindingFailed`, `BindingCall`."
 ---
 
-> **Source:** [`packages/paykit/src/Billing/Bindings.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Billing/Bindings.ts#L8)
+> **Source:** [`packages/paykit/src/Billing/Bindings.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/Billing/Bindings.ts#L10)
 
 ## BindingFailed
 

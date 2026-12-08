@@ -3,7 +3,7 @@ title: "makeAdmin"
 description: "The operator surface as Effect atoms: the two guarded views, and every admin command as a mutation."
 ---
 
-> **Source:** [`packages/paykit/src/AtomAdmin.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/AtomAdmin.ts#L199)
+> **Source:** [`packages/paykit/src/AtomAdmin.ts`](https://github.com/potion-run/paykit/blob/main/packages/paykit/src/AtomAdmin.ts#L208)
 > **Kind:** Primitive · **Product:** Console
 
 The operator surface as Effect atoms: the two guarded views, and every admin

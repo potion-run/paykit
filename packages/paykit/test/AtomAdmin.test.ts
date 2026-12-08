@@ -3,18 +3,15 @@
 // clients over one context — one in-memory model — so a standing seeded through
 // the tenant surface is the standing the operator reads and grants against.
 //
-// A view is a read model, and the projection lands a beat after the command
-// that fed it: the invalidation a command fires can read the previous row, and
-// nothing refetches afterwards. A console that needs the new row refreshes (or
-// the next write invalidates); the grant case polls with a refresh and says so.
-// Closing the window is a receipt on the read (the Api’s `atLeast`), which the
-// binding does not expose yet.
+// A view is a read model, and the projection lands a beat after the command that
+// fed it. The runtime records each command's receipt and the view atoms read
+// with it as `atLeast`, so the refresh a command triggers waits for the write
+// instead of racing it: the grant case reads the new row immediately.
 import { expect, it } from "@alchemy.run/test";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as PaykitAtom from "../src/Atom.ts";
-import type { BillingQuery } from "../src/Atom.ts";
 import { makeAdmin } from "../src/AtomAdmin.ts";
 import {
   account,
@@ -34,25 +31,6 @@ const sharedClients = Effect.gen(function* () {
     ops: makeAdmin({ layer: Layer.succeedContext(context) }),
   };
 });
-
-/** The view once it shows `credits`, bounded: a projection is not synchronous. */
-const untilCredits = <A extends { readonly credits?: number } | null, E>(
-  registry: AtomRegistry.AtomRegistry,
-  atom: BillingQuery<A, E>,
-  credits: number,
-) =>
-  Effect.gen(function* () {
-    for (let attempt = 0; attempt < 50; attempt += 1) {
-      registry.refresh(atom);
-      const view = yield* valueOf(yield* settled(registry, atom));
-
-      if ((view?.credits ?? 0) === credits) return view;
-
-      yield* Effect.sleep("10 millis");
-    }
-
-    return yield* Effect.die(new Error(`the view never showed ${credits} credits`));
-  });
 
 it.live("an operator grant lands in the ledger and refreshes the account's view", () =>
   Effect.scoped(
@@ -78,8 +56,8 @@ it.live("an operator grant lands in the ledger and refreshes the account's view"
       expect(granted.balance).toBe(250);
 
       // The command invalidated the account's reactivity key; the mounted query
-      // refetched, and the projection it reads catches up.
-      const after = yield* untilCredits(registry, entitlements, 250);
+      // refetched with the command's own receipt, so it reads the new row.
+      const after = yield* valueOf(yield* settled(registry, entitlements));
       expect(after?.credits).toBe(250);
     }),
   ),
