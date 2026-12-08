@@ -706,6 +706,25 @@ Not shipped yet, and deliberately not faked:
 Properties are generated and shrunk with `effect/Arbitrary`. A failing property prints its
 smallest counterexample and a replay token; the token goes back into `replay` to reproduce it.
 
+### A story of your own
+
+The stories above are `@alchemy.run/domain/Story` specifications, and a deployment writes one the
+same way — given events, when a command, then the events it committed:
+
+```ts
+import { Story } from "@alchemy.run/domain/Story";
+
+const story = Story.make(Paykit.Model, { layer: PaykitHandlers });
+
+it.effect("a failed payment enters grace", () =>
+  story(
+    Story.clock(start),
+    Story.when(new RecordPaymentFailure({ account, reason: "card_declined", graceUntil })),
+    Story.then(PaymentFailed, (event) => expect(event.statusAfter).toBe("grace")),
+  ),
+);
+```
+
 Run the gates from the repo root: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`.
 
 ## Credits
