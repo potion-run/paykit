@@ -1,3 +1,32 @@
+## v0.4.0
+
+### &nbsp;&nbsp;&nbsp;🚨 Breaking Changes
+
+- **paykit**: Split the deploy half into its own entry, and host on a client the app already opened &nbsp;-&nbsp; by **nafees nazik** [<samp>(3e215)</samp>](https://github.com/potion-run/paykit/commit/3e215af)
+
+### &nbsp;&nbsp;&nbsp;🚀 Features
+
+- **paykit**:
+  - Explain a definition error in a sentence &nbsp;-&nbsp; by **nafees nazik** [<samp>(db8fa)</samp>](https://github.com/potion-run/paykit/commit/db8faac)
+  - A test world, and every catalog problem at once &nbsp;-&nbsp; by **nafees nazik** [<samp>(d515b)</samp>](https://github.com/potion-run/paykit/commit/d515b31)
+  - Ship a `paykit` binary for migrate and doctor &nbsp;-&nbsp; by **nafees nazik** [<samp>(40075)</samp>](https://github.com/potion-run/paykit/commit/400756d)
+  - A React entry for the Atom client &nbsp;-&nbsp; by **nafees nazik** [<samp>(879ab)</samp>](https://github.com/potion-run/paykit/commit/879aba4)
+  - The operator surface as atoms, and both Apis as effect/ui &nbsp;-&nbsp; by **nafees nazik** [<samp>(cf587)</samp>](https://github.com/potion-run/paykit/commit/cf58787)
+  - A command's refresh reads its own write &nbsp;-&nbsp; by **nafees nazik** [<samp>(8b435)</samp>](https://github.com/potion-run/paykit/commit/8b4356b)
+  - One binary, a typed migration env, and machine-readable output &nbsp;-&nbsp; by **nafees nazik** [<samp>(82654)</samp>](https://github.com/potion-run/paykit/commit/8265417)
+
+### &nbsp;&nbsp;&nbsp;🐞 Bug Fixes
+
+- **paykit**:
+  - Refuse `migrate: true` when the host applies the schema &nbsp;-&nbsp; by **nafees nazik** [<samp>(4b3a2)</samp>](https://github.com/potion-run/paykit/commit/4b3a236)
+  - Give the derived CLI its calls, and keep its help reachable &nbsp;-&nbsp; by **nafees nazik** [<samp>(6eee4)</samp>](https://github.com/potion-run/paykit/commit/6eee4d2)
+  - One erasure for the Api transport, and schemas in the manifest &nbsp;-&nbsp; by **nafees nazik** [<samp>(b62e7)</samp>](https://github.com/potion-run/paykit/commit/b62e7a7)
+  - Keep a SQL alias's case on Postgres &nbsp;-&nbsp; by **nafees nazik** [<samp>(8e9c6)</samp>](https://github.com/potion-run/paykit/commit/8e9c602)
+
+##### &nbsp;&nbsp;&nbsp;&nbsp;[View changes on GitHub](https://github.com/potion-run/paykit/compare/v0.3.0...v0.4.0)
+
+---
+
 ## v0.3.0
 
 ### &nbsp;&nbsp;&nbsp;🚨 Breaking Changes
