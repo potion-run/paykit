@@ -142,6 +142,7 @@ const CheckoutPayload = Schema.Struct({
 /** The fields of `Polar.Order` this translation reads. */
 const OrderPayload = Schema.Struct({
   id: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  checkout_id: Schema.optionalKey(Schema.NullOr(Schema.String)),
   product_id: Schema.NullOr(Schema.String),
   total_amount: Schema.Int,
   currency: Schema.String,
@@ -316,12 +317,19 @@ export const polarWebhook = (
 
         if (account === null || account === undefined) return yield* invalid("account");
 
+        // The checkout is the purchase and the order is the charge it became.
+        // Polar alerts on both, under different event ids, so an order keyed by
+        // its own id is a second reference for one purchase: a second quote
+        // match and a second command (ADR 0044 §4). An order that names no
+        // checkout has its own id as the best identity it has.
+        const reference = order.checkout_id ?? order.id;
+
         return Option.some({
           id,
           provider: "polar",
           kind: "payment_succeeded",
           account,
-          ...(order.id === null || order.id === undefined ? {} : { reference: order.id }),
+          ...(reference === null || reference === undefined ? {} : { reference }),
           ...(yield* planOf(order.product_id)),
           amount: order.total_amount,
           currency: order.currency,

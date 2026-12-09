@@ -32,9 +32,11 @@ module windows {
   type WindowFeature = Messages | Requests
   type Phase = Open | Ended
 
-  // One allowance window. `periodOwned` is true for a monthly allowance, whose
-  // boundary is the standing's period; false for a daily or quarterly one,
-  // whose boundary is its own. `blocking` says whether the count may go below
+  // One allowance window. `periodOwned` is true for an allowance whose cadence
+  // is the standing's own (a monthly one on a monthly plan, an annual one on
+  // an annual plan), so its boundary is the period; false for a daily or
+  // quarterly one, and for a monthly one beside an annual price, whose
+  // boundaries are its own. `blocking` says whether the count may go below
   // zero (a `block` allowance only).
   type Window = {
     remaining: int,

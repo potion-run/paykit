@@ -127,6 +127,12 @@ export interface ActivationInput<S extends SubscriptionStatus = SubscriptionStat
   /** The period the activation opens. */
   readonly period: Period;
   /**
+   * The cadence the plan is bought with. A monthly or annual allowance is the
+   * period only when its cadence is this one; the others open a window of
+   * their own. Absent reads the price's interval, then `month`.
+   */
+  readonly interval?: Interval;
+  /**
    * The currency the standing already had. A tier with no price and no unit
    * prices inherits it rather than dropping it.
    */
@@ -136,16 +142,18 @@ export interface ActivationInput<S extends SubscriptionStatus = SubscriptionStat
 
 /**
  * The first boundary of every allowance that runs on its own schedule, keyed by
- * feature. A monthly or annual allowance is the standing's period and gets no
- * entry; a daily or quarterly one starts a window at `from`.
+ * feature. An allowance whose cadence is the standing's interval is the
+ * period's and gets no entry; anything else — a daily allowance, or a monthly
+ * one beside an annual price — starts a window at `from`.
  */
 export const resetWindowsOf = (
   allowances: Allowances,
   from: DateTime.Utc,
+  interval: Interval,
 ): Record<string, DateTime.Utc> =>
   Object.fromEntries(
     Object.entries(allowances).flatMap(([feature, allowance]) => {
-      if (allowance.resets === "never" || periodTiedReset(allowance)) return [];
+      if (allowance.resets === "never" || periodTiedReset(allowance, interval)) return [];
       const at = nextResetAt(from, allowance);
 
       return at === null ? [] : [[feature, at]];
@@ -218,7 +226,11 @@ export const activationOf = <S extends SubscriptionStatus>(
   const currency =
     input.price?.currency ?? unitPriceCurrencyOf(input.allowances) ?? input.previousCurrency;
 
-  const resetAt = resetWindowsOf(input.allowances, input.period.start);
+  const resetAt = resetWindowsOf(
+    input.allowances,
+    input.period.start,
+    input.interval ?? input.price?.interval ?? "month",
+  );
 
   const version = input.version ?? INITIAL_PLAN_VERSION;
 

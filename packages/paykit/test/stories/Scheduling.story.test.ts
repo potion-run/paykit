@@ -345,12 +345,34 @@ it.effect("a trial of an annual tier opens an annual period", () =>
         trialEndsAt: at("2030-01-15T00:00:00Z"),
         price: annualPrice,
         currency: "usd",
+        // The price is annual; the allowance's cadence is not, so its window
+        // opens a month in.
+        resetAt: { messages: at("2030-02-01T00:00:00Z") },
         statusAfter: "trialing",
       }),
     ),
     Story.clock(at("2030-01-15T00:00:00Z")),
-    // The conversion keeps the cadence the tier was sold on.
-    Story.then(account, ...closed(start, at("2030-01-15T00:00:00Z"), at("2031-01-15T00:00:00Z"))),
+    // The conversion keeps the cadence the tier was sold on, so the annual
+    // period opens here. The monthly allowance's window is still ahead: the
+    // close keeps its counter, and its own boundary resets it.
+    Story.then(
+      account,
+      new PeriodClosed({
+        periodStart: start,
+        periodEnd: at("2030-01-15T00:00:00Z"),
+        nextPeriodStart: at("2030-01-15T00:00:00Z"),
+        nextPeriodEnd: at("2031-01-15T00:00:00Z"),
+        statusAfter: "active",
+        standingAfter: "good",
+        cancelAtPeriodEndAfter: false,
+      }),
+      new UsageReset({
+        remaining: { messages: 2000 },
+        carried: { messages: 0 },
+        kept: { messages: true },
+      }),
+      new CreditsExpired({ amount: 0, balanceAfter: 0 }),
+    ),
     Story.view(Entitlements, account, { status: "active", standing: "good" }),
   ),
 );

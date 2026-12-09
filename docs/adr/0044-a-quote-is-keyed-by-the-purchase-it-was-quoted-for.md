@@ -1,5 +1,10 @@
 # 0044 — A quote is keyed by the purchase it was quoted for
 
+> **Amended 2026-12-09.** §4's Polar `order.paid` row reads `order.checkout_id ?? order.id`. Polar
+> alerts on the checkout and on the order it became under different webhook ids, so keying the order
+> by its own id made one purchase two references — two quote matches and two commands. A purchase is
+> the checkout; the order is the charge it produced.
+
 - **Status:** Accepted
 - **Date:** 2026-11-13
 - **Follows:** [0041](./0041-a-custom-plan-is-a-catalog-opt-in.md), [0042](./0042-quoted-terms-bespoke-add-ons-and-a-negotiated-price.md)
@@ -26,8 +31,8 @@ and the state does not remember which object each quote belonged to.
 **1. The quote record is a map keyed by the provider reference.**
 `UnsubscribedState` and `SubscribedState` replace `pendingActivation?: PendingActivation` with
 `pendingActivations?: Schema.Record(Schema.String, PendingActivation)`. The key is the vendor's own id
-for the purchase — a Stripe checkout session id or invoice id, a Polar checkout id or order id — never
-a URL. `PendingQuote` is the new struct that carries the pair:
+for the purchase — a Stripe checkout session id or invoice id, a Polar checkout id, or the checkout
+an order came from — never a URL. `PendingQuote` is the new struct that carries the pair:
 `{ reference: string, terms: PendingActivation }` ([`PendingActivation.ts`](../../packages/paykit/src/Subscription/PendingActivation.ts)).
 
 **2. `AttachProviderRef` carries the reference with the terms.** The command and
@@ -55,8 +60,14 @@ each decoder sets it:
 | Stripe `invoice.paid` / `invoice.payment_failed` | `invoice.id` |
 | Stripe `customer.subscription.deleted` | `subscription.id` |
 | Polar `checkout.updated` (succeeded) | `checkout.id` |
-| Polar `order.paid` | `order.id` |
+| Polar `order.paid` | `order.checkout_id ?? order.id` |
 | Polar `subscription.*` | `subscription.id` |
+
+The reference is also the command id. The edge keys a purchase as
+`${provider}:purchase:${reference}` and a tier change as `${provider}:change:${reference}`, and
+falls back to the provider event id when the event names no reference. A checkout and the order it
+became are therefore one decision applied once, even when both are in flight: the id a command is
+deduplicated by is the purchase, not the delivery.
 
 The edge matches in this order:
 

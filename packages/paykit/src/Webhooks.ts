@@ -6,6 +6,7 @@ import * as Schema from "effect/Schema";
 import { asSystem } from "./Auth/Actor.ts";
 import { planOf } from "./Catalog.ts";
 import { CatalogService } from "./CatalogService.ts";
+import { ChangeTier } from "./Subscription/ChangeTier.command.ts";
 import {
   PendingActivationAmbiguous,
   PendingActivationMissing,
@@ -20,8 +21,8 @@ import { ScheduleCancellation } from "./Subscription/ScheduleCancellation.comman
 import { standingPhaseTagOfStatus, type StandingPhaseTag } from "./Subscription/StandingPhase.ts";
 import { Subscribe as SubscribeCommand } from "./Subscription/Subscribe.command.ts";
 import { Subscription } from "./Subscription/Subscription.aggregate.ts";
-import type { SubscriptionState } from "./Subscription/Subscription.state.ts";
-import { purchaseCreditsInputOf, subscribeInputOf } from "./TierCommand.ts";
+import { primaryPlanOf, type SubscriptionState } from "./Subscription/Subscription.state.ts";
+import { planChangeTier, purchaseCreditsInputOf, subscribeInputOf } from "./TierCommand.ts";
 
 /** The provider events paykit translates into its own commands. */
 export const WebhookKind = Schema.Literals([
@@ -38,7 +39,10 @@ export type WebhookKind = typeof WebhookKind.Type;
  * keeping vendor HTTP and signatures outside the model.
  */
 export const WebhookEvent = Schema.Struct({
-  /** The provider's event id. Used as the command id, so a redelivery is a replay. */
+  /**
+   * The provider's event id. The command id when the event names no reference,
+   * so a redelivery is a replay.
+   */
   id: Schema.String,
   provider: Schema.String,
   kind: WebhookKind,
@@ -50,8 +54,9 @@ export const WebhookEvent = Schema.Struct({
   chargeId: Schema.optionalKey(Schema.String),
   /**
    * The vendor's id for the purchase this event completes — a checkout session
-   * or invoice id, a Polar checkout or order id. It is what matches the event
-   * to the quote it was quoted for (ADR 0044 §1).
+   * or invoice id, or for an order the checkout it came from. It matches the
+   * event to the quote it was quoted for, and keys the command, so two
+   * deliveries naming one purchase are one command (ADR 0044 §1).
    */
   reference: Schema.optionalKey(Schema.String),
   reason: Schema.optionalKey(Schema.String),
@@ -128,8 +133,13 @@ export const WEBHOOK_PHASES: ReadonlyArray<StandingPhaseTag> = [
  * not a missing branch. The rows are the provider's four kinds; the columns
  * are the same phases `STANDING_PHASE_TRANSITIONS` uses.
  *
- * A one-off pack is handled before the table: it buys credits whether or not a
- * standing exists, so it is `purchased` in every phase and never an activation.
+ * Two things are decided before the table, because the table sees a kind and a
+ * phase and not what the delivery names. A one-off pack is a purchase: it buys
+ * credits whether or not a standing exists, so it is `purchased` in every phase
+ * and never an activation. A completed checkout or successful payment naming
+ * another tier than an active standing holds is a `ChangeTier` (ADR 0055 §5),
+ * so the two `Active` cells are the delivery that repeats the tier the account
+ * already has.
  *
  * @primitive
  */
@@ -193,21 +203,25 @@ export const webhookActionOf = (kind: WebhookKind, state: SubscriptionState): We
  * applied per delivery. A Worker route builds this beside its other bindings, so
  * a delivery does not re-resolve the model on every call.
  *
- * The edge is idempotent, not a reorderer. A redelivery applies once by the
- * provider event id; a checkout for a standing that already exists is a replay,
- * never a second activation. A fact that arrives before the standing it
- * describes — a failed payment before checkout — is ignored rather than
- * buffered: the provider's retry is the recovery, and the edge never invents an
- * order across facts.
+ * The edge is idempotent, not a reorderer. A delivery applies once by the
+ * purchase it names: the command id is the provider's event id, or the provider
+ * and reference together when the event carries one, so a checkout and the
+ * order it became are one command rather than two. A checkout for the tier a
+ * standing already holds is a replay, and one for another tier on an active
+ * standing is a `ChangeTier` — never a second activation. A fact that arrives
+ * before the standing it describes — a failed payment before checkout — is
+ * ignored rather than buffered: the provider's retry is the recovery, and the
+ * edge never invents an order across facts.
  */
 export const webhookOperation = Effect.fn("Paykit.Webhook")(function* () {
   const subscription = yield* Subscription;
   const catalog = yield* CatalogService;
 
   /**
-   * Translate one provider event into a command and apply it. The provider
-   * event id is the command id; a redelivery therefore replays rather than
-   * recording twice.
+   * Translate one provider event into a command and apply it. The command id is
+   * the provider's event id, or the provider and the purchase reference when
+   * the event names one, so a redelivery — and the second half of a checkout
+   * and the order it became — replays rather than recording twice.
    */
   const apply = (event: WebhookEvent) =>
     Effect.gen(function* () {
@@ -230,9 +244,14 @@ export const webhookOperation = Effect.fn("Paykit.Webhook")(function* () {
           return yield* new PlanNotInCatalog({ tier: sold.id });
         }
 
+        const purchaseCommandId =
+          event.reference !== undefined
+            ? `${event.provider}:purchase:${event.reference}`
+            : event.id;
+
         yield* asSystem(
           subscription.send(new PurchaseCredits({ ...purchase, account: ref.id }), {
-            commandId: event.id,
+            commandId: purchaseCommandId,
           }),
         );
 
@@ -320,6 +339,34 @@ export const webhookOperation = Effect.fn("Paykit.Webhook")(function* () {
       // A pack is a purchase in every phase; everything else is the table.
       if (oneOff && (event.kind === "checkout_completed" || event.kind === "payment_succeeded")) {
         return yield* purchase;
+      }
+
+      // An active account completing a checkout for a different tier transitions
+      // its standing (e.g. upgrading from a default free plan to a paid tier).
+      if (
+        (event.kind === "checkout_completed" || event.kind === "payment_succeeded") &&
+        state._tag === "Subscribed" &&
+        state.status === "active" &&
+        event.tier !== undefined &&
+        event.tier !== primaryPlanOf(state)?.planId
+      ) {
+        const now = DateTime.makeUnsafe(yield* Clock.currentTimeMillis);
+        const plan = planChangeTier(catalog, event.tier, state, now);
+
+        if (plan === null) {
+          return yield* new PlanNotInCatalog({ tier: event.tier });
+        }
+
+        const changeCommandId =
+          event.reference !== undefined ? `${event.provider}:change:${event.reference}` : event.id;
+
+        yield* asSystem(
+          subscription.send(new ChangeTier({ ...plan.input, account: ref.id }), {
+            commandId: changeCommandId,
+          }),
+        );
+
+        return "activated" as const satisfies WebhookAction;
       }
 
       // The amount and currency are evidence a payment path needs before the

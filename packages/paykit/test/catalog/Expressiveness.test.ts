@@ -697,10 +697,14 @@ describe("a rollover can be capped, and a reset can run on its own schedule", ()
   });
 
   it("knows which schedules the period owns", () => {
-    expect(periodTiedReset({ resets: "month" })).toBe(true);
-    expect(periodTiedReset({ resets: "annual" })).toBe(true);
-    expect(periodTiedReset({ resets: "day" })).toBe(false);
-    expect(periodTiedReset({ resets: "month", resetEvery: 2 })).toBe(false);
+    // The period owns a boundary only when the allowance's cadence is the
+    // standing's own: a monthly allowance on an annual plan is a window.
+    expect(periodTiedReset({ resets: "month" }, "month")).toBe(true);
+    expect(periodTiedReset({ resets: "annual" }, "annual")).toBe(true);
+    expect(periodTiedReset({ resets: "annual" }, "month")).toBe(false);
+    expect(periodTiedReset({ resets: "month" }, "annual")).toBe(false);
+    expect(periodTiedReset({ resets: "day" }, "month")).toBe(false);
+    expect(periodTiedReset({ resets: "month", resetEvery: 2 }, "month")).toBe(false);
   });
 
   it("moves a daily boundary by a day and a quarterly one by three months", () => {

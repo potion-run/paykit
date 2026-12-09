@@ -1,5 +1,9 @@
 # 0022 — The catalog states the price, the schedule and the rate card
 
+> **Amended by [0055](./0055-the-period-owns-only-its-own-cadence.md).** §4's "a monthly or annual
+> allowance with `resetEvery: 1` is the standing's period" reads "the allowance whose cadence is
+> the standing's own": a monthly allowance beside an annual price is a window of its own.
+
 - **Status:** Accepted
 - **Date:** 2026-11-06
 - **Follows:** [0001](./0001-catalog-states-the-pricing-model.md), [0005](./0005-a-spend-cap-is-a-ceiling-in-units.md), [0006](./0006-postpaid-usage-is-a-unit-price-in-the-catalog.md), [0008](./0008-a-report-names-the-price-each-unit-was-recorded-at.md)
@@ -54,8 +58,10 @@ so a catalog change mid-flight does not reprice work already priced.
 
 **4. A reset has a schedule, and the period owns only some of them.** `resets`
 gains `hour`, `day`, `week`, `quarter`, `semi_annual` and `annual`, and
-`resetEvery` counts intervals. A monthly or annual allowance with `resetEvery: 1`
-is the standing's period; everything else runs on its own boundary. The standing
+`resetEvery` counts intervals. An allowance whose cadence is the standing's own
+interval, with `resetEvery: 1`, is the period; everything else — a monthly
+allowance beside an annual price included — runs on its own boundary
+([ADR 0055](./0055-the-period-owns-only-its-own-cadence.md)). The standing
 carries `resetAt` per feature, `ResetAllowance` closes one window, `PlanItemReset`
 records the outcome, and `AllowanceRollover` schedules the next boundary. A
 period close resets only the allowances whose boundary it is; an independent

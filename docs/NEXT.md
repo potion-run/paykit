@@ -185,7 +185,9 @@ ladder — every reset interval from `hour` to `annual` with a `resetEvery` mult
 top-up line (`topUp`), a `kind: "one_off"` credit pack, additional currencies on a tier price, and a
 `variantOf` / `customize` tier variant, and a `kind: "non_consumable"` quantity (seats) with a
 free grant, a cap, a per-seat price and `SetQuantity` / `ChargeQuantityProration`. A reset the
-period does not own is its own command (`ResetAllowance`), and a banded price records one
+period does not own is its own command (`ResetAllowance`), and the plan's cadence decides which
+those are: a monthly allowance beside an annual price opens a window of its own ([ADR
+0055](./adr/0055-the-period-owns-only-its-own-cadence.md)). A banded price records one
 `PricedLine` per price an event crossed. What the runtime can do, as
 command-named bindings: `Check` from local state, `TrackUsage`, `SetQuantity` for a seat change
 (the vendor's subscription-item quantity when the provider declares `quantity`, otherwise

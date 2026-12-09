@@ -425,8 +425,10 @@ no second log, and no read model that can disagree with the stream.
   `ProviderCapabilityMissing` rather than a free pack.
 - Checkout is not a saga. `Subscribe` opens the provider's purchase path, stores its opaque
   reference with `AttachProviderRef`, and the provider's `payment_succeeded` or
-  `checkout_completed` webhook activates the account. The provider event id is the command id,
-  so a redelivery is a replay.
+  `checkout_completed` webhook activates the account. The command id is the provider event id, or
+  the provider and the purchase reference together when the event names one, so a redelivery is a
+  replay and a checkout plus the order it became are one command. A completion naming another tier
+  than an active standing holds is a `ChangeTier`, not a second activation (ADR 0055 §5).
 
 ### External systems
 
@@ -641,12 +643,14 @@ Every one of these fails on purpose before it passes.
    largest bug class in every system that accepts provider webhooks, and the idempotent command
    id, not reordering facts, is what closes it.
 
-   Provider webhooks are facts, not deliveries. The edge applies a fact once by the provider
-   event id; a checkout for a standing that already exists is a replay, never a second
-   activation. A fact that arrives before the standing it describes — a failed payment before
-   checkout — is ignored rather than buffered: the provider's retry is the recovery, and the edge
-   never invents an order across facts. A cancellation and a failure commute once a standing
-   exists, so grace plus a scheduled cancellation is the same state whichever arrives first.
+   Provider webhooks are facts, not deliveries. The edge applies a fact once by the purchase it
+   names: the command id is the provider event id, or the provider and the reference together when
+   the event carries one. A checkout for the tier a standing already holds is a replay; one for
+   another tier on an active standing is a single `ChangeTier`, never a second activation. A fact
+   that arrives before the standing it describes — a failed payment before checkout — is ignored
+   rather than buffered: the provider's retry is the recovery, and the edge never invents an order
+   across facts. A cancellation and a failure commute once a standing exists, so grace plus a
+   scheduled cancellation is the same state whichever arrives first.
 2. Replay determinism: folding an account's events reproduces its stored state for any
    generated command sequence.
 3. Allowance: `used + reserved ≤ included` for `block`, never negative, and `remaining` is

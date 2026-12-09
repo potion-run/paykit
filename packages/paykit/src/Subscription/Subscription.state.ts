@@ -589,16 +589,22 @@ export const canEnterGrace = (status: SubscriptionStatus): boolean =>
   status === "trialing" || status === "active";
 
 /**
- * Whether an allowance's boundary is the standing's period. Only a monthly or
- * annual allowance with no multiplier is: every other schedule owns a window
- * the period close must not reset.
+ * Whether an allowance's boundary is the standing's period. Only an allowance
+ * whose cadence and multiplier are the period's are: a monthly allowance on a
+ * monthly plan, an annual one on an annual plan. Every other schedule — a
+ * monthly allowance beside an annual price included — owns a window the period
+ * close must not reset (ADR 0022 §4).
  */
-export const periodTiedReset = (allowance: {
-  readonly resets: Resets;
-  readonly resetEvery?: number;
-}): boolean =>
-  (allowance.resets === "month" || allowance.resets === "annual") &&
-  (allowance.resetEvery ?? 1) === 1;
+export const periodTiedReset = (
+  allowance: {
+    readonly resets: Resets;
+    readonly resetEvery?: number;
+  },
+  interval: Interval,
+): boolean =>
+  (allowance.resetEvery ?? 1) === 1 &&
+  ((interval === "month" && allowance.resets === "month") ||
+    (interval === "annual" && allowance.resets === "annual"));
 
 /** The boundary after `from` for an allowance's schedule, or `null` for never. */
 export const nextResetAt = (
@@ -1397,7 +1403,11 @@ export const resetOf = (
 
   if (start === null) return { remaining: null, carried: 0, kept: false };
 
-  if (isQuantityGrant(allowance) || allowance.resets === "never" || !periodTiedReset(allowance)) {
+  if (
+    isQuantityGrant(allowance) ||
+    allowance.resets === "never" ||
+    !periodTiedReset(allowance, intervalOf(state))
+  ) {
     return { remaining: remainingOf(state, feature), carried: 0, kept: true };
   }
 

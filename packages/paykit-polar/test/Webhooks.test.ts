@@ -96,6 +96,7 @@ describe("Polar webhooks", () => {
   it.effect("turns order.paid into a payment the model can record", () =>
     Effect.gen(function* () {
       const event = Option.getOrThrow(yield* translate({ body: orderPaid }));
+      // No `checkout_id`: the order's own id is the best identity there is.
       expect(event).toEqual({
         id: "msg_1",
         provider: "polar",
@@ -107,6 +108,36 @@ describe("Polar webhooks", () => {
         currency: "usd",
         chargeId: "ord_1",
       });
+    }),
+  );
+
+  it.effect("names the checkout an order was paid for, so one purchase has one reference", () =>
+    Effect.gen(function* () {
+      // Polar alerts on both with different `webhook-id`s. They name one
+      // purchase, so the reference an adapter stores and the reference a
+      // payment reports have to be the same: the checkout, not the order it
+      // became.
+      const event = Option.getOrThrow(
+        yield* translate({
+          body: { ...orderPaid, data: { ...orderPaid.data, checkout_id: "ch_1" } },
+        }),
+      );
+
+      expect(event.reference).toBe("ch_1");
+      // The charge is still the order's own id, whatever the purchase is keyed by.
+      expect(event.chargeId).toBe("ord_1");
+    }),
+  );
+
+  it.effect("falls back to the order's own id when Polar names no checkout", () =>
+    Effect.gen(function* () {
+      const absent = Option.getOrThrow(
+        yield* translate({
+          body: { ...orderPaid, data: { ...orderPaid.data, checkout_id: null } },
+        }),
+      );
+
+      expect(absent.reference).toBe("ord_1");
     }),
   );
 

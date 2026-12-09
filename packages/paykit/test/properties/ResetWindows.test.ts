@@ -15,6 +15,7 @@ import {
   includedRemainingOf,
   nextResetAt,
   periodTiedReset,
+  intervalOf,
   resetOf,
   resetOfFeature,
   type SubscribedState,
@@ -154,8 +155,10 @@ describe("a reset runs on its own schedule", () => {
   /**
    * The boundary belongs to the allowance's own cadence and multiplier: it is
    * always after the instant it is computed from, `resetEvery` multiplies the
-   * interval, and only a monthly or annual allowance with no multiplier is the
-   * standing's period. Everything else owns a window the close must not touch.
+   * interval, and only an allowance whose cadence is the standing's own — a
+   * monthly one on a monthly plan, an annual one on an annual plan, with no
+   * multiplier — is the period. Everything else owns a window the close must
+   * not touch, a monthly allowance on an annual plan included.
    */
   it.effect("a boundary follows its interval, moves forward, and only some are the period", () =>
     assertProperty(
@@ -164,9 +167,10 @@ describe("a reset runs on its own schedule", () => {
           resets: AllResets,
           every: Schema.Int.pipe(Schema.check(Schema.isBetween({ minimum: 1, maximum: 12 }))),
           fromDays: Schema.Int.pipe(Schema.check(Schema.isBetween({ minimum: 0, maximum: 400 }))),
+          interval: Schema.Literals(["month", "annual"]),
         }),
       ),
-      ({ resets, every, fromDays }) => {
+      ({ resets, every, fromDays, interval }) => {
         const from = DateTime.add(start, { days: fromDays });
         const schedule = scheduleOf(resets, every);
         const boundary = nextResetAt(from, schedule);
@@ -174,6 +178,7 @@ describe("a reset runs on its own schedule", () => {
         const windows = resetWindowsOf(
           { messages: allowance(messages, { included: 10, resets, resetEvery: every }) },
           from,
+          interval,
         );
 
         if (resets === "never") return boundary === null && windows.messages === undefined;
@@ -182,18 +187,18 @@ describe("a reset runs on its own schedule", () => {
 
         if (DateTime.toEpochMillis(boundary) <= DateTime.toEpochMillis(from)) return false;
 
-        const interval = everyIntervalOf(schedule)!;
+        const step = everyIntervalOf(schedule)!;
 
-        if (!same(boundary, DateTime.add(from, interval))) return false;
+        if (!same(boundary, DateTime.add(from, step))) return false;
 
         // A multiplier can only move the boundary later, never earlier.
         const single = nextResetAt(from, scheduleOf(resets, 1))!;
 
         if (DateTime.toEpochMillis(boundary) < DateTime.toEpochMillis(single)) return false;
 
-        const tied = periodTiedReset(schedule);
+        const tied = periodTiedReset(schedule, interval);
 
-        if (tied !== ((resets === "month" || resets === "annual") && every === 1)) return false;
+        if (tied !== (resets === interval && every === 1)) return false;
 
         if (tied !== (windows.messages === undefined)) return false;
 
@@ -247,7 +252,7 @@ describe("a reset runs on its own schedule", () => {
         if (includedRemainingOf(built) !== included) return false;
         // A quantity is never a counter, so it survives a close; the same is
         // true of `never` and of a window the period does not own.
-        const kept = built.resets === "never" || !periodTiedReset(built);
+        const kept = built.resets === "never" || !periodTiedReset(built, intervalOf(state));
 
         if (kept) {
           if (reset.kept !== true || reset.carried !== 0) return false;
@@ -470,7 +475,7 @@ describe("a reset runs on its own schedule", () => {
 
         if (after._tag !== "Subscribed") return false;
 
-        const tied = periodTiedReset(allowance);
+        const tied = periodTiedReset(allowance, intervalOf(state));
 
         if (after.usage.messages !== undefined && tied && after.usage.messages !== 0) return false;
 
@@ -504,11 +509,26 @@ describe("a reset runs on its own schedule", () => {
   it("a daily allowance records its boundary at activation", () => {
     const state = subscribedIn(schedules, "daily");
     expect(state.resetAt?.messages).toEqual(DateTime.add(start, { days: 1 }));
-    expect(periodTiedReset(allowancesOf(state).messages!)).toBe(false);
+    expect(periodTiedReset(allowancesOf(state).messages!, intervalOf(state))).toBe(false);
   });
 
   it("an hourly multiplier is the window it says it is", () => {
     const state = subscribedIn(schedules, "four-hourly");
     expect(state.resetAt?.messages).toEqual(DateTime.add(start, { hours: 4 }));
+  });
+
+  it("an annual plan owns its annual allowance, so a monthly one gets a window", () => {
+    const monthly = allowance(messages, { included: 10, resets: "month" });
+    const annually = allowance(messages, { included: 10, resets: "annual" });
+
+    // The price's cadence decides which allowance the period owns; a monthly
+    // one beside an annual price is the window, not the period (ADR 0022 §4).
+    expect(periodTiedReset(monthly, "annual")).toBe(false);
+    expect(periodTiedReset(annually, "annual")).toBe(true);
+
+    expect(resetWindowsOf({ messages: monthly }, start, "annual")).toEqual({
+      messages: DateTime.add(start, { months: 1 }),
+    });
+    expect(resetWindowsOf({ messages: annually }, start, "annual")).toEqual({});
   });
 });

@@ -29,7 +29,7 @@ documented billing surface, not a second implementation.
 | Plan items | `PlanItem` / `Allowance`, `planItem()` | shipped |
 | Subscriptions | the standing, `StandingPhase`, plan operations | shipped |
 | Balances | `Balance` + `BalanceSource`, `balances.qnt` | shipped |
-| Recurring plans | `included`, `resets`, every interval | shipped |
+| Recurring plans | `included`, `resets`, every interval, and a window of its own when the cadence is not the plan's (ADR 0055) | shipped |
 | Plan variants | `variantOf` / `customize` | shipped |
 | One-off purchases | `kind: "one_off"` packs, `PurchaseCredits`, `balances.create` grants | shipped |
 | Free plans | a plan with no price | shipped |
@@ -126,6 +126,11 @@ documented billing surface, not a second implementation.
    `BillingCommandsRpcs` takes a plan id and the deployment expands it with `CatalogService` before
    the model `send`; `BillingApiLayer` resolves `BillingCommands`, `Paykit.handler` mounts the surface
    at `${tenant}/commands`, and `Atom.make({ url })` reads no catalog.
+8. **A monthly credit grant on an annual plan** — missing ([ADR
+   0055](./adr/0055-the-period-owns-only-its-own-cadence.md)): an allowance resets on its own cadence
+   whatever the plan's, but `Tier.credits` is still replaced at the **period** close, so a plan
+   billed yearly grants its included credits once a year. A monthly grant needs its own window on
+   the tier, a scheduled reset, and a rule for unspent plan credits at each boundary.
 
 Nothing on the deployment plane is "missing": a library that grew an edge cache, a chat formatter or
 a marketplace adapter would be a second product.

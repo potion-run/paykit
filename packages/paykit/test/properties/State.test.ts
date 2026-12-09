@@ -49,9 +49,13 @@ const buildAllowance = (spec: AllowanceSpec): Allowance => {
  * fields directly keeps the property about the rollover algebra rather than
  * about the command that produced the count.
  */
-const stateAt = (allowance: Allowance, remaining: number | null | undefined): SubscribedState =>
+const stateAt = (
+  allowance: Allowance,
+  remaining: number | null | undefined,
+  interval: "month" | "annual" = "month",
+): SubscribedState =>
   ({
-    plans: { sold: planRow("sold", { allowances: { messages: allowance } }) },
+    plans: { sold: planRow("sold", { interval, allowances: { messages: allowance } }) },
     schedule: [],
     remaining: remaining === undefined ? {} : { messages: remaining },
   }) as unknown as SubscribedState;
@@ -66,11 +70,12 @@ describe("allowance algebra", () => {
             Schema.Int.pipe(Schema.check(Schema.isBetween({ minimum: -200, maximum: 300 }))),
             Schema.Literal("fallback"),
           ]),
+          interval: Schema.Literals(["month", "annual"]),
         }),
       ),
-      ({ allowance: spec, current: script }) => {
+      ({ allowance: spec, current: script, interval }) => {
         const built = buildAllowance(spec);
-        const state = stateAt(built, script === "fallback" ? undefined : script);
+        const state = stateAt(built, script === "fallback" ? undefined : script, interval);
         const reset = resetOf(state, "messages", built);
         const included = includedRemainingOf(built);
 
@@ -80,8 +85,10 @@ describe("allowance algebra", () => {
         }
 
         // A `resets: "never"` feature keeps its usage and remainder across
-        // the boundary; the close is a no-op for it.
-        if (built.resets === "never") {
+        // the boundary; the close is a no-op for it. So does a window the
+        // period does not own — an annual one on a monthly plan, or a monthly
+        // one beside an annual price.
+        if (built.resets === "never" || built.resets !== interval) {
           const current = script === "fallback" ? included : script;
 
           return reset.kept === true && reset.carried === 0 && reset.remaining === current;

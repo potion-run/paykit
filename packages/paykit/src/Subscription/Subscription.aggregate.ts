@@ -476,7 +476,10 @@ const closePeriodEvents = (state: SubscribedState, periodEnd: DateTime.Utc) => {
         ...(row.interval === undefined ? {} : { interval: row.interval }),
         ...(row.price === undefined ? {} : { priceAfter: row.price }),
         ...(() => {
-          const resetAt = { ...state.resetAt, ...resetWindowsOf(row.allowances, periodEnd) };
+          const resetAt = {
+            ...state.resetAt,
+            ...resetWindowsOf(row.allowances, periodEnd, row.interval ?? intervalOf(state)),
+          };
 
           return Object.keys(resetAt).length === 0 ? {} : { resetAt };
         })(),
@@ -543,7 +546,11 @@ const closePeriodEvents = (state: SubscribedState, periodEnd: DateTime.Utc) => {
         ...(() => {
           const resetAt = {
             ...state.resetAt,
-            ...resetWindowsOf(phase.allowances, nextPeriodStart),
+            ...resetWindowsOf(
+              phase.allowances,
+              nextPeriodStart,
+              phase.interval ?? primaryPlan(workingPlans)?.interval ?? "month",
+            ),
           };
 
           return Object.keys(resetAt).length === 0 ? {} : { resetAt };
@@ -682,7 +689,7 @@ const closePeriodEvents = (state: SubscribedState, periodEnd: DateTime.Utc) => {
           remaining:
             reset.remaining === null ? null : reset.remaining + grantTotalOf(scoped, feature),
           carried: reset.carried,
-          resetAt: periodTiedReset(allowance)
+          resetAt: periodTiedReset(allowance, intervalOf(scoped))
             ? nextPeriodEnd
             : nextResetAt(nextPeriodStart, allowance),
         }),
@@ -1167,6 +1174,7 @@ export class Subscription extends Domain.Aggregate("Subscription", {
               end: command.trialEndsAt,
               anchorTz: command.anchorTz ?? "UTC",
             },
+            interval: command.price?.interval ?? "month",
             previousCurrency: currentCurrency,
             statusAfter: "trialing",
           }),
@@ -1222,6 +1230,7 @@ export class Subscription extends Domain.Aggregate("Subscription", {
             ...(command.price === undefined ? {} : { price: command.price }),
             ...(command.chargeId === undefined ? {} : { chargeId: command.chargeId }),
             period,
+            interval,
             previousCurrency: currentCurrency,
             statusAfter: "active",
           }),
@@ -1403,7 +1412,11 @@ export class Subscription extends Domain.Aggregate("Subscription", {
           ...(command.price === undefined ? {} : { priceAfter: command.price }),
           ...(command.proration === undefined ? {} : { proration: command.proration }),
           ...(() => {
-            const resetAt = resetWindowsOf(command.allowances, now);
+            const resetAt = resetWindowsOf(
+              command.allowances,
+              now,
+              command.price?.interval ?? intervalOf(scoped),
+            );
 
             return Object.keys(resetAt).length === 0 ? {} : { resetAt };
           })(),
@@ -1619,7 +1632,10 @@ export class Subscription extends Domain.Aggregate("Subscription", {
           ...(priceOf(current) === undefined ? {} : { priceBefore: priceOf(current) }),
           ...(move.price === undefined ? {} : { priceAfter: move.price }),
           ...(() => {
-            const resetAt = { ...current.resetAt, ...resetWindowsOf(move.allowances, now) };
+            const resetAt = {
+              ...current.resetAt,
+              ...resetWindowsOf(move.allowances, now, intervalOf(current)),
+            };
 
             return Object.keys(resetAt).length === 0 ? {} : { resetAt };
           })(),
@@ -1694,7 +1710,10 @@ export class Subscription extends Domain.Aggregate("Subscription", {
           ...(phase.price === undefined ? {} : { priceAfter: phase.price }),
           appliedPhaseAt: phase.at,
           ...(() => {
-            const resetAt = { ...state.resetAt, ...resetWindowsOf(phase.allowances, now) };
+            const resetAt = {
+              ...state.resetAt,
+              ...resetWindowsOf(phase.allowances, now, intervalOf(state)),
+            };
 
             return Object.keys(resetAt).length === 0 ? {} : { resetAt };
           })(),
