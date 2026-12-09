@@ -1,0 +1,186 @@
+name: Publish
+
+# Publishing starts from a tag. `pnpm release <patch|minor|major|x.y.z>` bumps the
+# shared version, writes the notes, commits and tags `vX.Y.Z` locally; pushing
+# that tag is the only way anything reaches npm.
+#
+# The jobs are split so the job that talks to npm shares nothing with a
+# dependency install. `verify` runs the gates, `build` produces and packs the
+# tarballs, and `publish` downloads them and runs `npm stage publish` — no
+# install, no cache, no third-party action beyond checkout/setup-node that could
+# run a `postinstall` and take the OIDC token with it.
+#
+# Staging is deliberate. CI does not release: it hands npm a staged tarball, and
+# a maintainer approves it with 2FA at
+# https://www.npmjs.com/settings/~/staged-packages. A hijacked workflow can put
+# a version into the staging area; it cannot publish it.
+#
+# There is no npm token. The package settings on npmjs.com allow only stage
+# publishing from this file, so even a token that appeared in CI could not
+# publish.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm, Node.js, Bun and install dependencies
+        uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
+        with:
+          # No cache: this workflow triggers on a tag, and a cache a pull request
+          # could have written would be restored into the run that packs the
+          # release. The install is a minute; the alternative is a poisoned store.
+          cache: false
+          install: true
+          require-lockfile: true
+
+      # A tag is a claim about what shipped. The bump in `pnpm release` is the
+      # only thing that changes the version, so a tag that disagrees with the
+      # manifests is a release cut by hand and must not publish anything.
+      - name: Check the tag matches the manifests
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./packages/paykit/package.json').version")
+          if [ "v${version}" != "$TAG" ]; then
+            echo "::error::tag $TAG does not match the package version $version"
+            exit 1
+          fi
+
+      - name: Check the manifests
+        run: pnpm exports:check && pnpm validate:publish-packages
+
+      - name: Check formatting
+        run: pnpm format:check
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Check the paykit model
+        run: pnpm spec && pnpm spec:coverage && pnpm spec:mutants && pnpm spec:test
+
+      - name: Test
+        run: pnpm test
+
+  # Separate job: the artifact a consumer installs is produced here, and this
+  # job never sees the OIDC token, so a dependency that runs a script during the
+  # build cannot publish. The install still passes `--ignore-scripts` — the
+  # workspace's `allowBuilds` already blocks every script but workerd's and
+  # esbuild's, and this build needs neither.
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm and the declared runtimes
+        uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
+        with:
+          install: false
+          require-lockfile: true
+
+      - name: Install dependencies without lifecycle scripts
+        run: pnpm install --frozen-lockfile --ignore-scripts --no-runtime
+
+      - name: Build packages
+        run: pnpm build
+
+      - name: Verify the artifacts load
+        run: |
+          set -euo pipefail
+          node scripts/smoke-artifact.mjs packages/paykit/lib/index.js Paykit ChargeProration
+          node scripts/smoke-artifact.mjs packages/paykit-polar/lib/index.js Polar distilledPolarClient
+          node scripts/smoke-artifact.mjs packages/paykit-stripe/lib/index.js Stripe distilledStripeClient
+
+      # `pnpm pack` is what rewrites the `workspace:*` ranges to the version
+      # being released, so the tarball is what gets published — npm never sees a
+      # workspace protocol it would have to interpret.
+      - name: Pack every published package
+        run: |
+          set -euo pipefail
+          mkdir -p release-packages
+          for package in paykit paykit-polar paykit-stripe; do
+            pnpm --filter "@potion.run/$package" pack --pack-destination "$GITHUB_WORKSPACE/release-packages"
+          done
+
+      - name: Upload the tarballs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-packages
+          path: release-packages/*.tgz
+          if-no-files-found: error
+          retention-days: 1
+
+  # The critical job. It installs nothing, restores no cache, and runs only
+  # GitHub's own actions, so there is no dependency tree here for a `postinstall`
+  # to reach the token through. Everything it publishes was packed above.
+  publish:
+    name: Publish
+    needs:
+      - verify
+      - build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the tarballs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-packages
+          path: release-packages/
+
+      # Node 26 ships npm 11.21, which has `npm stage`. The cache is off: a
+      # poisoned store is a poisoned publish, and there is nothing to install.
+      - name: Install Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      # No `NODE_AUTH_TOKEN`: npm reads the OIDC token because nothing else
+      # authenticates the request, generates provenance from it, and stages the
+      # release for a human. Staging is the step a stolen token cannot repeat.
+      - name: Stage the release
+        run: |
+          set -euo pipefail
+          # `./` makes npm read the argument as a tarball path; without it,
+          # `release-packages/foo.tgz` is a `github:owner/repo` shorthand and npm
+          # reaches for git instead of the file built above.
+          for tarball in ./release-packages/*.tgz; do
+            echo "staging $tarball"
+            npm stage publish "$tarball" --ignore-scripts --access public
+          done

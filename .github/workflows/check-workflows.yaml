@@ -1,0 +1,37 @@
+name: Check workflows
+
+# zizmor reads `.github/workflows` the way an attacker would: an action pinned to
+# a tag that moved, `${{ }}` interpolated into a shell, checkout leaving the
+# token in `.git/config`, a cache a pull request can poison before a release
+# restores it. A workflow change is the one change no test covers, so the finding
+# is attached to the pull request that introduces it.
+#
+# `publish.yaml` and `live.yml` hold the credentials; this is the gate that reads
+# them for a way out.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: ["**"]
+
+permissions:
+  contents: read
+
+jobs:
+  zizmor:
+    name: zizmor
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run zizmor
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          advanced-security: false
