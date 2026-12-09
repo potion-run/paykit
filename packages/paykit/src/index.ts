@@ -696,6 +696,7 @@ export {
   SubscriptionStatus,
   initialSubscriptionState,
   periodFrom,
+  primaryPlanOf,
   standingOf,
   statusOf,
   topUpFailureOf,
