@@ -372,9 +372,12 @@ type Flag<F extends Feature> = "flag" extends F["kind"] ? F : F["kind"] extends 
 export function allowance<F extends Feature>(
   feature: Quantity<F>,
   input: QuantityAllowanceInput,
-): Allowance;
+): Allowance & { readonly feature: F["id"] };
 /** Quote a declared metered feature in a tier. */
-export function allowance<F extends Feature>(feature: Metered<F>, input: AllowanceInput): Allowance;
+export function allowance<F extends Feature>(
+  feature: Metered<F>,
+  input: AllowanceInput,
+): Allowance & { readonly feature: F["id"] };
 export function allowance(
   feature: Feature,
   input: AllowanceInput | QuantityAllowanceInput,
@@ -417,7 +420,9 @@ export function allowance(
  * // { feature: "sso", kind: "flag", included: 1, overage: "allow", resets: "never" }
  * ```
  */
-export const grant = <F extends Feature>(feature: Flag<F>): Allowance => ({
+export const grant = <F extends Feature>(
+  feature: Flag<F>,
+): Allowance & { readonly feature: F["id"] } => ({
   feature: feature.id,
   kind: "flag",
   included: 1,

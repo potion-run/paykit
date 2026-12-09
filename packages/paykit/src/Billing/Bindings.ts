@@ -25,6 +25,12 @@ export class BindingFailed extends Schema.TaggedError<BindingFailed>()("BindingF
   binding: Schema.String,
   /** What the transport or the decoder said, for an operator to read. */
   message: Schema.String,
+  /**
+   * What was raised, when it was raised rather than returned. It is evidence
+   * for an operator's log; the `message` is what a caller may show, because a
+   * cause is not serializable over a transport.
+   */
+  cause: Schema.optional(Schema.Defect()),
 }) {}
 
 /**
@@ -97,7 +103,7 @@ export const toBindingError =
   (error: unknown): BindingError<E> =>
     Schema.is(Domain.ConsistencyTimeout)(error) || known(error)
       ? error
-      : new BindingFailed({ binding, message: transportMessage(error) });
+      : new BindingFailed({ binding, message: transportMessage(error), cause: error });
 
 /**
  * The per-call options an outbound Api call carries: the deployment's headers,

@@ -12,10 +12,12 @@ export default defineMeta({
     "polar-billing",
     "polar-prices",
     "polar-providers",
+    "polar-sign-webhook",
     "polar-webhook",
     "product",
     "resolve-polar-product-id",
     "retired-products",
+    "tiers-of",
     "webhook-endpoint",
   ],
 });

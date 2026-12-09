@@ -125,6 +125,10 @@ it.effect("a pack can be spent before a plan exists", () =>
     Story.view(BillingState, account, {
       account: "acct_prepaid_only",
       credits: 900,
+      // The pack bought every credit in the pool, so the close may expire none
+      // of it and the plan's share is zero.
+      prepaidCredits: 900,
+      includedCredits: 0,
     }),
     Story.when(
       new TrackUsage({ account: account.id, feature: "ai", amount: 10, dimension: "gpt-large" }),

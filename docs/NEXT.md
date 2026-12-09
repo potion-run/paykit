@@ -41,9 +41,10 @@ balance reads, the four commands and `Paykit.TransferBalance` are the surface. C
 a bespoke allowance set travels on the plan command and into the event.
 
 `@potion.run/paykit` is at `0.1.1`. Three packages publish together (`paykit`, `paykit-polar`,
-`paykit-stripe`) on one version line: `release.yml` is a manual run off `main` that
-defaults to a dry run, so nothing publishes on a push and the `chore(release)` commit, its
-`CHANGELOG.md` entry and the `v<version>` tag are the record of what shipped. The gates are green: `format:check`, `exports:check`, `validate:publish-packages`, `lint`,
+`paykit-stripe`) on one version line: `pnpm release <version>` commits the bump and its
+`CHANGELOG.md` entry and tags `v<version>`, and pushing the tag runs `publish.yaml`, which stages
+the three tarballs for a 2FA approval. Nothing publishes on a push; the `chore(release)` commit, the
+`CHANGELOG.md` entry and the tag are the record of what shipped. The gates are green: `format:check`, `exports:check`, `validate:publish-packages`, `lint`,
 `typecheck`, `test` (every project; the vendor live cases skip without a key), `spec`, `build`.
 
 Every provider is now built by `defineMoneyProvider` in `packages/paykit/src/Payments.ts`, the

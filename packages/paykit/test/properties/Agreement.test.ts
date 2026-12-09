@@ -31,6 +31,8 @@ import {
   ratesOf,
   initialSubscriptionState,
   billedOf,
+  includedCreditsOf,
+  prepaidCreditsOf,
   remainingOf,
   reservedCreditsOf,
   reservedOf,
@@ -103,6 +105,12 @@ const billingMatchesState = (state: SubscriptionState, view: BillingStateView): 
   if (view.status !== state.status) return false;
 
   if (view.credits !== state.credits) return false;
+
+  // The page's split is derived from the same pool the standing folds, so a
+  // purchase or a spend that moved one and not the other is a read model bug.
+  if (view.prepaidCredits !== prepaidCreditsOf(state)) return false;
+
+  if (view.includedCredits !== includedCreditsOf(state)) return false;
 
   if (view.cancelAtPeriodEnd !== state.cancelAtPeriodEnd) return false;
 

@@ -1,20 +1,24 @@
 import { describe, expect, it } from "@alchemy.run/test";
 import { PaymentDeclined, Payments, Provider, ProviderCapabilityMissing } from "@potion.run/paykit";
 import * as Clock from "effect/Clock";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import {
   STRIPE_API_BASE_URL,
   STRIPE_CAPABILITIES,
   Stripe,
+  stripeEnvFromConfig,
   stripeLayer,
   distilledStripeClient,
   stripeBaseUrl,
   stripeClientBindings,
   stripePriceOf,
+  stripeTiersFromEnv,
   type StripeClient,
 } from "../src/index.ts";
 
@@ -533,5 +537,83 @@ describe("Stripe as a paykit provider", () => {
     expect(typeof bindings.createCustomerSession).toBe("function");
     expect(typeof bindings.createSetupSession).toBe("function");
     expect(typeof bindings.createInvoice).toBe("function");
+  });
+});
+
+describe("Stripe.envFromConfig", () => {
+  const runtime = (env: Record<string, string>) =>
+    Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnvRecord(env));
+
+  const messagePrice = { amount: 2, currency: "usd" };
+  const seatPrice = { amount: 500, currency: "usd" };
+  const packPrice = { amount: 1_000, currency: "usd", interval: "month" as const };
+
+  const declared = {
+    pro: { price: proPrice, usage: { messages: messagePrice }, seats: { seats: seatPrice } },
+    pack: { price: packPrice, kind: "one_off" as const },
+  };
+
+  it.effect("is none without a secret key, so a deployment can run a local world", () =>
+    Effect.gen(function* () {
+      const env = yield* stripeEnvFromConfig(declared);
+
+      expect(Option.isNone(env)).toBe(true);
+    }).pipe(runtime({})),
+  );
+
+  it.effect("reads every key the deploy writes, through the provided Config", () =>
+    Effect.gen(function* () {
+      const env = yield* stripeEnvFromConfig(declared);
+
+      expect(Option.getOrNull(env)).toEqual({
+        STRIPE_SECRET_KEY: "sk_test_1",
+        STRIPE_ORIGIN: "https://app.example.com",
+        STRIPE_WEBHOOK_SECRET: "whsec_x",
+        STRIPE_PRICE_PRO: "paykit:prod:pro",
+        STRIPE_USAGE_PRO_MESSAGES: "paykit:prod:pro:usage:messages",
+        STRIPE_SEAT_PRO_SEATS: "paykit:prod:pro:seat:seats",
+        STRIPE_METER_MESSAGES: "paykit_prod_messages",
+        STRIPE_PRICE_PACK: "paykit:prod:pack",
+      });
+    }).pipe(
+      runtime({
+        STRIPE_SECRET_KEY: "sk_test_1",
+        STRIPE_ORIGIN: "https://app.example.com",
+        STRIPE_WEBHOOK_SECRET: "whsec_x",
+        STRIPE_PRICE_PRO: "paykit:prod:pro",
+        STRIPE_USAGE_PRO_MESSAGES: "paykit:prod:pro:usage:messages",
+        STRIPE_SEAT_PRO_SEATS: "paykit:prod:pro:seat:seats",
+        STRIPE_METER_MESSAGES: "paykit_prod_messages",
+        STRIPE_PRICE_PACK: "paykit:prod:pack",
+        // A one-time price carries neither, so this stale key is left behind.
+        STRIPE_USAGE_PACK_MESSAGES: "paykit:prod:pack:usage:messages",
+      }),
+    ),
+  );
+
+  it("fills the runtime tier map from the environment", () => {
+    const env = {
+      STRIPE_PRICE_PRO: "paykit:prod:pro",
+      STRIPE_USAGE_PRO_MESSAGES: "paykit:prod:pro:usage:messages",
+      STRIPE_SEAT_PRO_SEATS: "paykit:prod:pro:seat:seats",
+      STRIPE_PRICE_PACK: "paykit:prod:pack",
+    };
+
+    expect(stripeTiersFromEnv(declared, env)).toEqual({
+      pro: {
+        price: proPrice,
+        lookupKey: "paykit:prod:pro",
+        usage: {
+          messages: {
+            pricing: { _tag: "unit", unitPrice: messagePrice },
+            lookupKey: "paykit:prod:pro:usage:messages",
+          },
+        },
+        seats: {
+          seats: { unitPrice: seatPrice, lookupKey: "paykit:prod:pro:seat:seats" },
+        },
+      },
+      pack: { price: packPrice, lookupKey: "paykit:prod:pack" },
+    });
   });
 });

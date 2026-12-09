@@ -14,9 +14,11 @@ import {
   unitPriceKey,
 } from "@potion.run/paykit";
 import * as Output from "alchemy/Output";
+import * as Config from "effect/Config";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import {
   PaymentsStripe,
@@ -26,6 +28,8 @@ import {
 } from "./Payments.ts";
 import type { SoldPrices } from "./Prices.ts";
 import { distilledStripeClient } from "./StripeClient.ts";
+import { stripeSignWebhook } from "./StripeSign.ts";
+import { tiersOf } from "./StripeTiers.ts";
 import { stripeWebhook } from "./Webhooks.ts";
 
 /** Where a tier lives in Stripe, and the price the catalog states. */
@@ -474,8 +478,34 @@ export const stripeBindings = (
   return Object.fromEntries(bindings);
 };
 
-/** The runtime tier map the declaration states, filled with the deploy's handles. */
-const stripeRuntimeTiers = (
+/**
+ * The runtime tier map the declaration states, filled with the deploy's handles.
+ *
+ * `Stripe.live` reads the environment through this, so a Worker never restates
+ * the lookup keys `StripeBilling` installed: a tier's base price is
+ * `STRIPE_PRICE_<TIER>`, its metered price for a feature is
+ * `STRIPE_USAGE_<TIER>_<FEATURE>`, and its seat price is
+ * `STRIPE_SEAT_<TIER>_<FEATURE>`. A handle the environment does not carry is
+ * left off, so the provider answers for it rather than being handed `undefined`.
+ *
+ * The values are Stripe's own `StripeTier`: the price the catalog states beside
+ * the lookup key, never a price id, because a replaced price keeps its key and
+ * loses its id. A one-off tier keeps only its price, matching the deploy: a
+ * one-time Stripe price carries neither a meter nor a seat.
+ *
+ * `tiers` is the map `StripeBilling` was declared with, and `env` is the flat
+ * environment that call installed.
+ *
+ * ### Resolving a deployment's handles
+ * **Example:** The tier map a Worker builds from its environment
+ * ```typescript
+ * const tiers = Stripe.tiersFromEnv(Tag.tiers, env);
+ * ```
+ *
+ * @primitive
+ * @product Stripe
+ */
+export const stripeTiersFromEnv = (
   tiers: Readonly<Record<string, TierPrice>> | undefined,
   env: StripeEnv,
 ): Readonly<Record<string, StripeTier>> =>
@@ -511,26 +541,112 @@ const stripeRuntimeTiers = (
         {
           price: mapped.price,
           ...(priceKey === undefined ? {} : { lookupKey: priceKey }),
-          ...(Object.keys(usage).length === 0 ? {} : { usage }),
-          ...(Object.keys(seats).length === 0 ? {} : { seats }),
+          ...(mapped.kind === "one_off" || Object.keys(usage).length === 0 ? {} : { usage }),
+          ...(mapped.kind === "one_off" || Object.keys(seats).length === 0 ? {} : { seats }),
         } satisfies StripeTier,
       ];
     }),
+  );
+
+/** The features a tier map meters, in declaration order. */
+const usageFeaturesOf = (
+  tiers: Readonly<Record<string, TierPrice>> | undefined,
+): ReadonlySet<string> =>
+  new Set(
+    Object.values(tiers ?? {}).flatMap((value) => Object.keys(normalizeTierPrice(value).usage)),
   );
 
 /** The meters the declaration's usage features name, filled from the environment. */
 const stripeRuntimeMeters = (
   tiers: Readonly<Record<string, TierPrice>> | undefined,
   env: StripeEnv,
-): Readonly<Record<string, string>> => {
-  const features = new Set(
-    Object.values(tiers ?? {}).flatMap((value) => Object.keys(normalizeTierPrice(value).usage)),
+): Readonly<Record<string, string>> =>
+  Object.fromEntries(
+    [...usageFeaturesOf(tiers)].map((feature) => [feature, env[stripeEnvKey.meter(feature)] ?? ""]),
   );
 
-  return Object.fromEntries(
-    [...features].map((feature) => [feature, env[stripeEnvKey.meter(feature)] ?? ""]),
+/**
+ * The flat environment `Stripe.live` reads, resolved through `Config` so a
+ * provided `ConfigProvider` is honored.
+ *
+ * A deployment that runs without a Stripe secret key gets `none` rather than a
+ * provider with an empty key, so the same Worker can build a local world in
+ * development and a Stripe one where `STRIPE_SECRET_KEY` is set. Every key is
+ * the one `stripeBindings` writes: the origin is `STRIPE_ORIGIN`, the endpoint's
+ * secret is `STRIPE_WEBHOOK_SECRET`, and a tier's handles are
+ * `STRIPE_PRICE_<TIER>`, `STRIPE_USAGE_<TIER>_<FEATURE>`, `STRIPE_SEAT_<TIER>_<FEATURE>`
+ * and `STRIPE_METER_<FEATURE>`.
+ *
+ * ### A Worker that sells through Stripe when it has a key
+ * **Example:** One environment, two worlds
+ * ```typescript
+ * const env = yield* Stripe.envFromConfig(Tag.tiers);
+ *
+ * const world = Option.match(env, {
+ *   onNone: () => manualWorld,
+ *   onSome: (env) => stripeWorld.pipe(Layer.provide(Stripe.live(Tag, env))),
+ * });
+ * ```
+ *
+ * @primitive
+ * @product Stripe
+ */
+export const stripeEnvFromConfig = (
+  tiers: Readonly<Record<string, TierPrice>> | undefined,
+): Effect.Effect<Option.Option<StripeEnv>> =>
+  Effect.gen(function* () {
+    const read = (key: string) => Config.String(key).pipe(Config.withDefault(""));
+    const secretKey = (yield* read(stripeEnvKey.secret)).trim();
+
+    if (secretKey === "") return Option.none();
+
+    const env = new Map<string, string>([
+      [stripeEnvKey.secret, secretKey],
+      [stripeEnvKey.origin, (yield* read(stripeEnvKey.origin)).trim() || "http://localhost"],
+    ]);
+
+    const webhookSecret = (yield* read(stripeEnvKey.webhookSecret)).trim();
+
+    if (webhookSecret !== "") env.set(stripeEnvKey.webhookSecret, webhookSecret);
+
+    for (const [tier, value] of Object.entries(tiers ?? {})) {
+      const price = (yield* read(stripeEnvKey.price(tier))).trim();
+
+      if (price !== "") env.set(stripeEnvKey.price(tier), price);
+
+      const mapped = normalizeTierPrice(value);
+
+      // A one-time price carries no meter and no seat, so the deploy writes no
+      // key for one and reading a stale one would claim a price that is not
+      // sold.
+      if (mapped.kind === "one_off") continue;
+
+      for (const feature of Object.keys(mapped.usage)) {
+        const lookupKey = (yield* read(stripeEnvKey.usage(tier, feature))).trim();
+
+        if (lookupKey !== "") env.set(stripeEnvKey.usage(tier, feature), lookupKey);
+      }
+
+      for (const feature of Object.keys(mapped.seats)) {
+        const lookupKey = (yield* read(stripeEnvKey.seat(tier, feature))).trim();
+
+        if (lookupKey !== "") env.set(stripeEnvKey.seat(tier, feature), lookupKey);
+      }
+    }
+
+    for (const feature of usageFeaturesOf(tiers)) {
+      const meter = (yield* read(stripeEnvKey.meter(feature))).trim();
+
+      if (meter !== "") env.set(stripeEnvKey.meter(feature), meter);
+    }
+
+    return Option.some(Object.fromEntries(env));
+  }).pipe(
+    // A string key cannot fail validation, so the only `ConfigError` left is a
+    // broken provider — a deployment defect, not a reason to fall back to a
+    // local world with the money plane switched off.
+    Effect.orDie,
   );
-};
 
 /**
  * The runtime value behind a declaration, from the Worker's environment. A test
@@ -544,7 +660,7 @@ export const stripeValue = <Self>(
   stripeProvider({
     secretKey: Redacted.make(env[stripeEnvKey.secret] ?? ""),
     origin: env[stripeEnvKey.origin] ?? "http://localhost",
-    tiers: stripeRuntimeTiers(tag.tiers, env),
+    tiers: stripeTiersFromEnv(tag.tiers, env),
     meters: stripeRuntimeMeters(tag.tiers, env),
     ...(env[stripeEnvKey.webhookSecret] === undefined
       ? {}
@@ -636,6 +752,10 @@ export const Stripe = Object.assign(stripeProvider, {
   value: stripeValue,
   live: stripeLive,
   envKey: stripeEnvKey,
+  envFromConfig: stripeEnvFromConfig,
+  tiersOf,
+  tiersFromEnv: stripeTiersFromEnv,
+  signWebhook: stripeSignWebhook,
   capabilities: STRIPE_CAPABILITIES,
   declaration: stripeDeclaration,
 });

@@ -330,6 +330,10 @@ and bounded `Effect.repeat` + `Schedule` polling.
   `package.json` through Effect's `FileSystem`/`Path`: the export map matches `src/`, packages share
   one version, an internal dependency is `workspace:*`.
 - **husky** owns the git hooks; the pre-commit hook formats staged files.
+- **A three-day cooldown** (`minimumReleaseAge: 4320` in `pnpm-workspace.yaml`) keeps a version out
+  of the tree until the registry has had three days to take down a compromised release. pnpm records
+  a package added inside that window in `minimumReleaseAgeExclude`; that list is pnpm's, not yours.
+  pnpm 10+ also runs no dependency lifecycle script except the ones `allowBuilds` names.
 
 ## Source-first
 
@@ -377,6 +381,24 @@ are fixed in the code.
 `.github/workflows/live.yml` is the one gate that needs a vendor account: its cases skip without
 `STRIPE_API_KEY` / `POLAR_API_KEY` and mutate a real test account, so a secret stays out of the path
 of a pull request from a fork.
+
+## Releasing
+
+A release is a tag, and the tag is the only second key. `pnpm release <patch|minor|major|x.y.z>`
+runs `scripts/release/prepare.ts`: it bumps the three manifests, writes the notes into
+`CHANGELOG.md`, commits `chore(release): <version>` and tags `v<version>` locally, then prints the
+push command. Nothing is pushed for you — read the diff, then `git push origin main --follow-tags`.
+
+`.github/workflows/publish.yaml` runs on the tag. `verify` re-runs the gates, `build` installs with
+`--ignore-scripts`, builds, smoke-loads and `pnpm pack`s the three tarballs, and `publish` downloads
+them and runs `npm stage publish` in a job that installs no dependency, restores no cache and holds
+the only `id-token: write`. A maintainer approves the staged release with 2FA at
+<https://www.npmjs.com/settings/~/staged-packages>; that approval is the publish.
+
+There is no npm token anywhere. Each package's npm settings allow only staged publishing from
+`publish.yaml`, and the tag ruleset lets only an admin create a tag, so a compromised workflow can
+at most fill the staging area. `check-workflows.yaml` runs zizmor over `.github/workflows` on every
+pull request.
 
 ## Commits and PRs
 

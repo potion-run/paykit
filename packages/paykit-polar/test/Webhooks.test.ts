@@ -9,6 +9,7 @@ import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
+import { polarSignWebhook } from "../src/PolarSign.ts";
 import { polarWebhook } from "../src/Webhooks.ts";
 import { assertProperty } from "./support/Property.ts";
 import { proPrice, request, secret, sign, tiers } from "./support/Webhook.ts";
@@ -359,6 +360,48 @@ describe("Polar webhooks", () => {
       expect(error).toBeInstanceOf(WebhookInvalid);
 
       if (error._tag === "WebhookInvalid") expect(error.field).toBe("account");
+    }),
+  );
+});
+
+describe("Polar.signWebhook", () => {
+  it.effect("signs a delivery the decoder accepts", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(at);
+
+      const signed = yield* polarSignWebhook({
+        secret,
+        id: "msg_signed",
+        body: JSON.stringify(orderPaid),
+        timestamp: at / 1_000,
+      });
+
+      const event = yield* webhook(signed);
+
+      expect(Option.isSome(event)).toBe(true);
+
+      if (Option.isSome(event)) expect(event.value.id).toBe("msg_signed");
+    }),
+  );
+
+  it.effect("signs the legacy derivation, for a secret created before the cut", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(at);
+
+      // A secret with no `whsec_` prefix is signed with its UTF-8 bytes, which
+      // is the second derivation the decoder keeps for old endpoints.
+      const legacy = polarWebhook({ secret: Redacted.make("legacy-secret"), tiers });
+
+      const signed = yield* polarSignWebhook({
+        secret: "legacy-secret",
+        id: "msg_legacy",
+        body: JSON.stringify(orderPaid),
+        timestamp: at / 1_000,
+      });
+
+      const event = yield* legacy(signed);
+
+      expect(Option.isSome(event)).toBe(true);
     }),
   );
 });

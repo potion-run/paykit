@@ -24,6 +24,7 @@ export default defineMeta({
     "create-customer",
     "customers",
     "customers-layer",
+    "ensure-subscribed",
     "entities",
     "entities-layer",
     "grant-balance",

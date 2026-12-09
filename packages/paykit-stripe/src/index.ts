@@ -5,12 +5,17 @@ export {
   Stripe,
   stripeClientBindings,
   stripeDeclaration,
+  stripeEnvFromConfig,
   stripeEnvKey,
   stripeLayer,
   stripeLive,
   stripePriceOf,
+  stripeTiersFromEnv,
   stripeValue,
 } from "./Stripe.ts";
+
+// The catalog's prices and the tier map a declaration takes.
+export { tiersOf } from "./StripeTiers.ts";
 
 // The port mapping `Stripe` wraps, for a caller that brings its own bindings.
 export { PaymentsStripe } from "./Payments.ts";
@@ -70,6 +75,8 @@ export {
 } from "./WebhookEndpoint.ts";
 
 // The other half of a deployment: the webhook that activates a standing.
+export { stripeSignWebhook } from "./StripeSign.ts";
+
 export { stripeWebhook } from "./Webhooks.ts";
 
 export type { StripeWebhookError, StripeWebhookProps, StripeWebhookRequest } from "./Webhooks.ts";

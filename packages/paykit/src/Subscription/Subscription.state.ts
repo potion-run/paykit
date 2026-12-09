@@ -1250,6 +1250,29 @@ export const grantTotalOf = (state: SubscribedState, feature: string): number =>
   grantsOf(state, feature).reduce((sum, grant) => sum + grant.remaining, 0);
 
 /**
+ * What a feature has left once its plan count resets: that count plus the
+ * grants that survive the boundary, or the grants alone when the plan
+ * contributes no count (an unlimited allowance). A flag has no count, so it
+ * stays `null`; a kept counter already includes what it holds, so it is
+ * returned unchanged.
+ */
+export const withSurvivingGrants = (
+  state: SubscribedState,
+  feature: string,
+  allowance: Allowance,
+  remaining: number | null,
+  kept = false,
+): number | null => {
+  if (kept || isFlagGrant(allowance)) return remaining;
+
+  const grants = grantTotalOf(state, feature);
+
+  if (remaining !== null) return remaining + grants;
+
+  return allowance.included === "unlimited" && grants > 0 ? grants : null;
+};
+
+/**
  * The plan-and-rollover part of a safeguard: the total spendable count less
  * the grants. It is what a spend must exhaust before it takes a grant unit, so
  * a lifetime grant is the last money a customer can spend.
@@ -1453,6 +1476,33 @@ export const creditsOf = (state: SubscriptionState): number =>
 
 /** The part of the pool a one-off pack bought, on either kind of state. */
 export const prepaidCreditsOf = (state: SubscriptionState): number => state.prepaidCredits ?? 0;
+
+/**
+ * The part of the pool the standing's own plan granted: `credits` minus what a
+ * one-off pack bought. It is what a period close may expire, and what a page
+ * reports as the plan's allowance rather than the wallet's balance.
+ */
+export const includedCreditsOf = (state: SubscriptionState): number =>
+  Math.max(0, creditsOf(state) - prepaidCreditsOf(state));
+
+/**
+ * The highest count an allowance grants in one window, or `null` when it has no
+ * ceiling. Only `overage: "block"` and a capped `overage: "bill"` refuse a
+ * unit; `"allow"` keeps granting and an uncapped `"bill"` keeps billing, so a
+ * page that rendered `included` as the limit for either would be wrong
+ * (`Allowance.verdict.ts` is the one judgement both read).
+ */
+export const ceilingOf = (allowance: {
+  readonly included: Included;
+  readonly overage: Overage;
+  readonly cap?: number;
+}): number | null => {
+  if (allowance.included === "unlimited" || allowance.overage === "allow") return null;
+
+  if (allowance.overage === "block") return allowance.included;
+
+  return allowance.cap === undefined ? null : allowance.included + allowance.cap;
+};
 
 /**
  * The credits a period close may expire: the plan's own credits, never the part

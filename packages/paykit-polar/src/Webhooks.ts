@@ -41,7 +41,7 @@ export interface PolarWebhookProps {
  * The WebCrypto HMAC a Worker runs. `verify` is the only op used, so the layer
  * is built once here and provided at the one signature check.
  */
-const HMAC = Mac.layerWebCrypto.pipe(Layer.provide(SecureRandom.layerWebCrypto));
+export const HMAC = Mac.layerWebCrypto.pipe(Layer.provide(SecureRandom.layerWebCrypto));
 
 /** `v1,<signature>` entries, space separated, as Standard Webhooks sends them. */
 const signaturesOf = (header: string): ReadonlyArray<string> =>
@@ -56,7 +56,7 @@ const signaturesOf = (header: string): ReadonlyArray<string> =>
  * after `whsec_`) and the legacy one (the UTF-8 bytes of the whole secret). A
  * secret created before 2026-09-08 only verifies with the second.
  */
-const keysOf = (secret: string): ReadonlyArray<Uint8Array> => {
+export const keysOf = (secret: string): ReadonlyArray<Uint8Array> => {
   const body = secret.startsWith("whsec_") ? secret.slice("whsec_".length) : secret;
   const standard = Result.getOrNull(Base64.decode(body));
   const legacy = new TextEncoder().encode(secret);

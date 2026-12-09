@@ -10,7 +10,9 @@ export default defineMeta({
     "stripe",
     "stripe-billing",
     "stripe-prices",
+    "stripe-sign-webhook",
     "stripe-webhook",
     "stripe-webhook-endpoint",
+    "tiers-of",
   ],
 });

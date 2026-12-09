@@ -77,7 +77,9 @@ export {
   TopUpPackId,
   TopUpTerms,
   TopUpThreshold,
+  monthlyEquivalentOf,
   priceFor,
+  priceLabel,
   samePrice,
 } from "./Tier.ts";
 
@@ -188,7 +190,7 @@ export {
   featureOf,
 } from "./Catalog.ts";
 
-export type { CatalogInput } from "./Catalog.ts";
+export type { CatalogInput, CatalogOf, FeatureIdOf, PlanIdOf } from "./Catalog.ts";
 
 export {
   CatalogPriceMismatch,
@@ -401,6 +403,7 @@ export {
   CheckReadModel,
   CheckOverTransport,
   ConsumeCredits,
+  ensureSubscribed,
   Hold,
   List,
   Portal,
@@ -694,8 +697,16 @@ export {
   Period,
   Standing,
   SubscriptionStatus,
+  allowancesOf,
+  ceilingOf,
+  creditsOf,
+  currencyOf,
+  includedCreditsOf,
   initialSubscriptionState,
+  openHoldsOf,
   periodFrom,
+  planIdOf,
+  prepaidCreditsOf,
   primaryPlanOf,
   standingOf,
   statusOf,
@@ -1248,4 +1259,4 @@ export { UsageLine } from "./Payments.ts";
 
 export type { PricedUnits } from "./Subscription/Entitlements.view.ts";
 
-export { planItemsOf, planOf, planTermsOf } from "./Catalog.ts";
+export { defaultPlanOf, planItemsOf, planOf, planTermsOf } from "./Catalog.ts";

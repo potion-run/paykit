@@ -88,6 +88,13 @@ catalog:
   typescript: "^7.0.2"
   vite: "8.4.1"
 
+# A version must be public for three days before an install may adopt it. pnpm
+# defaults to one; most compromised releases are unpublished within hours, and
+# three days blocks roughly 94% of them, which is the window between a dependency
+# being poisoned and the registry taking it down. Nothing in a release ships a
+# package the window has not cleared.
+minimumReleaseAge: 4320
+
 # Packages published inside pnpm's release-age window, recorded by pnpm.
 # Managed by pnpm — do not hand-edit.
 minimumReleaseAgeExclude:

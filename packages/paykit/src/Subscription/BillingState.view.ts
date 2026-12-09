@@ -136,6 +136,13 @@ export const BillingStateView = Schema.Struct({
   anchorTz: Schema.String,
   cancelAtPeriodEnd: Schema.Boolean,
   credits: Schema.Int,
+  /**
+   * The part of `credits` a one-off pack bought. It never expires at a period
+   * close, so a page reporting only the pool cannot say what will survive one.
+   */
+  prepaidCredits: Schema.Int,
+  /** `credits - prepaidCredits`: the part the standing's own plan granted. */
+  includedCredits: Schema.Int,
   /** Credits at or below which a spend buys the deployment's auto top-up pack. */
   topUp: Schema.optionalKey(TopUpTerms),
   /**
@@ -245,6 +252,8 @@ export const initialBillingState: BillingStateView = {
   anchorTz: "UTC",
   cancelAtPeriodEnd: false,
   credits: 0,
+  prepaidCredits: 0,
+  includedCredits: 0,
   plans: {},
   schedule: [],
   entities: [],
@@ -278,6 +287,9 @@ const withAccount = (view: BillingStateView, context: ViewContext): BillingState
   return {
     ...rest,
     account: context.key.id,
+    // The plan's share of the pool is derived, so no evolve handler can leave
+    // the two numbers disagreeing after a close, a purchase or a consumption.
+    includedCredits: Math.max(0, view.credits - view.prepaidCredits),
     ...(sold === undefined
       ? {
           tier: view.status === "canceled" || view.status === "expired" ? "" : view.tier,
@@ -308,6 +320,10 @@ export class BillingState extends Domain.View("BillingState", {
   key: Subscription,
   state: BillingStateView,
   initial: initialBillingState,
+  // The pool's prepaid split is part of the state a page reads; a state
+  // written before the split is rebuilt from the log rather than served with
+  // zeroes that are not true.
+  version: 1,
   middleware: [Session],
   rejects: [Forbidden],
   evolve: {
@@ -402,6 +418,7 @@ export class BillingState extends Domain.View("BillingState", {
           cancelAtPeriodEnd: false,
           trialEndsAt: event.trialEndsAt,
           credits: event.credits,
+          prepaidCredits: event.prepaidCredits ?? 0,
           dunningAttempts: 0,
           ...(event.topUp === undefined ? {} : { topUp: event.topUp }),
           ...(event.price === undefined ? {} : { price: event.price }),
@@ -455,6 +472,7 @@ export class BillingState extends Domain.View("BillingState", {
           anchorTz: event.anchorTz,
           cancelAtPeriodEnd: false,
           credits: event.credits,
+          prepaidCredits: event.prepaidCredits ?? 0,
           dunningAttempts: 0,
           ...(event.topUp === undefined ? {} : { topUp: event.topUp }),
           ...(event.currency === undefined ? {} : { currency: event.currency }),
@@ -525,9 +543,10 @@ export class BillingState extends Domain.View("BillingState", {
           schedule,
           ...(pendingTier === undefined ? {} : { pendingTier }),
           // A change at the boundary grants the new period's pool, so the page
-          // takes the credits the event records. A mid-period change carries the
-          // balance it already had.
+          // takes the credits and the prepaid split the event records. A
+          // mid-period change carries the balance it already had.
           credits: event.credits,
+          prepaidCredits: event.prepaidCredits ?? Math.min(view.prepaidCredits, event.credits),
           ...(event.topUp === undefined ? {} : { topUp: event.topUp }),
           ...(event.currency === undefined ? {} : { currency: event.currency }),
           ...(event.priceAfter === undefined ? {} : { price: event.priceAfter }),
@@ -631,6 +650,7 @@ export class BillingState extends Domain.View("BillingState", {
           ...rest,
           topUpAttempts: 0,
           credits: event.balanceAfter,
+          prepaidCredits: event.prepaidAfter,
           ...(event.price === undefined
             ? {}
             : { charged: chargedWith(view, event.price.currency, event.price.amount) }),
@@ -663,9 +683,25 @@ export class BillingState extends Domain.View("BillingState", {
       return withAccount(rest, context);
     },
     CreditsConsumed: (view, event, context): BillingStateView =>
-      withAccount({ ...view, credits: event.balanceAfter }, context),
+      withAccount(
+        {
+          ...view,
+          credits: event.balanceAfter,
+          // Expiring credits are spent first, so the protected part only moves
+          // when the balance falls below it.
+          prepaidCredits: Math.min(view.prepaidCredits, event.balanceAfter),
+        },
+        context,
+      ),
     CreditsExpired: (view, event, context): BillingStateView =>
-      withAccount({ ...view, credits: event.balanceAfter }, context),
+      withAccount(
+        {
+          ...view,
+          credits: event.balanceAfter,
+          prepaidCredits: Math.min(view.prepaidCredits, event.balanceAfter),
+        },
+        context,
+      ),
     CancellationScheduled: (view, _event, context): BillingStateView =>
       withAccount({ ...view, cancelAtPeriodEnd: true }, context),
     CancellationWithdrawn: (view, _event, context): BillingStateView =>
@@ -774,7 +810,8 @@ export class BillingState extends Domain.View("BillingState", {
           periodStart: event.nextPeriodStart,
           periodEnd: event.nextPeriodEnd,
           ...(event.credits === undefined ? {} : { credits: event.credits }),
-          ...(event.prepaidCredits === undefined ? {} : { prepaidCredits: event.prepaidCredits }),
+          prepaidCredits:
+            event.prepaidCredits ?? Math.min(view.prepaidCredits, event.credits ?? view.credits),
           cancelAtPeriodEnd: event.cancelAtPeriodEndAfter,
           // An alert is once per standing period, so a close re-arms every
           // threshold; an allowance's own reset window does not (ADR 0038).
@@ -806,8 +843,17 @@ export class BillingState extends Domain.View("BillingState", {
       withAccount({ ...view, trialEndsAt: event.trialEndsAt, periodEnd: event.periodEnd }, context),
     // A credit-priced feature spends the shared pool, so the billing page
     // moves with it. A counted feature records the same balance it already had.
+    // Expiring credits are spent first, so the protected part only moves when
+    // the pool falls below it.
     UsageRecorded: (view, event, context): BillingStateView =>
-      withAccount({ ...view, credits: event.creditsAfter }, context),
+      withAccount(
+        {
+          ...view,
+          credits: event.creditsAfter,
+          prepaidCredits: Math.min(view.prepaidCredits, event.creditsAfter),
+        },
+        context,
+      ),
     UsageReserved: (view, _event, context): BillingStateView => withAccount(view, context),
     UsageSettled: (view, _event, context): BillingStateView => withAccount(view, context),
     UsageReleased: (view, _event, context): BillingStateView => withAccount(view, context),

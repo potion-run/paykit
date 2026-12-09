@@ -5,7 +5,7 @@ import { AdminFrom, GuardsFrom, SessionFrom, authenticate } from "./Auth/FromRes
 import * as Billing from "./Billing/index.ts";
 import { BillingAdminApi } from "./BillingAdminApi.api.ts";
 import { BillingApi } from "./BillingApi.api.ts";
-import { planItemsOf, planOf } from "./Catalog.ts";
+import { defaultPlanOf, planItemsOf, planOf } from "./Catalog.ts";
 import { catalog, catalogProblems, defineCatalog } from "./Catalog.ts";
 import { CatalogGuardLive } from "./CatalogGuard.ts";
 import { evaluateCheck } from "./Check.ts";
@@ -51,7 +51,7 @@ import { layerSqlPlatform, SqlPlatform } from "./Store/SqlPlatform.ts";
 import { autoTopUp } from "./Subscription/AutoTopUp.policy.ts";
 import { Dunning, dunning } from "./Subscription/Dunning.policy.ts";
 import { PeriodCloseUsage } from "./Subscription/PeriodCloseUsage.policy.ts";
-import { PlanTrial } from "./Tier.ts";
+import { PlanTrial, monthlyEquivalentOf, priceLabel } from "./Tier.ts";
 import { appendTimeline, initialTimeline, timelineOf } from "./Timeline.ts";
 import { Verify, verifyState } from "./Verify.ts";
 import { world } from "./World.ts";
@@ -103,6 +103,9 @@ export const Paykit = {
   rolloverOf,
   planOf,
   planItemsOf,
+  defaultPlanOf,
+  priceLabel,
+  monthlyEquivalentOf,
   PlanTrial,
   catalog,
   catalogProblems,
@@ -138,6 +141,7 @@ export const Paykit = {
   Check: Billing.Check,
   CheckReadModel: Billing.CheckReadModel,
   CheckOverTransport: Billing.CheckOverTransport,
+  ensureSubscribed: Billing.ensureSubscribed,
   TrackUsage: Billing.TrackUsage,
   Balances: Billing.Balances,
   Customers: Billing.Customers,

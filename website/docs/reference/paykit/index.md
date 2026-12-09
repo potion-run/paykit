@@ -40,7 +40,7 @@ Billing and entitlement for Alchemy.
 - [AtomReact](/reference/paykit/atom-react): Exports `viewOf`, `useQuery`, `useCommand`.
 - [BillingStack](/reference/paykit/billing-stack): The deploy-time billing stack, in one call.
 - [BillingStack.resource](/reference/paykit/billing-stack-resource): The deploy-time billing stack: it records the validated catalog, the provider descriptors and the store kind, retains on removal, and versions that state shape with BILLING_STACK_VERSION.
-- [Catalog](/reference/paykit/catalog): Exports `defineCatalog`, `catalogProblems`, `planVersionOf`.
+- [Catalog](/reference/paykit/catalog): Exports `CatalogOf`, `PlanIdOf`, `FeatureIdOf`, `defineCatalog`, `catalogProblems`, `defaultPlanOf`, `planVersionOf`.
 - [CatalogGuard](/reference/paykit/catalog-guard): Exports `CatalogGuard`, `CatalogGuardLive`.
 - [CatalogRpc](/reference/paykit/catalog-rpc): Exports `PaykitCatalogRpcs`, `PaykitCatalogClient`.
 - [Cli](/reference/paykit/cli): Exports `main`, `apiMain`, `connectPostgres`.
@@ -56,9 +56,11 @@ Billing and entitlement for Alchemy.
 - [Paykit](/reference/paykit/paykit): The four export groups as one namespace, so the docs' Paykit.feature(...) and the flat named exports are the same functions.
 - [Payments](/reference/paykit/payments): Exports `normalizeTierPrice`, `defineMoneyProvider`, `Provider`, `providerSet`, `resolveProvider`.
 - [paymentsConformance](/reference/paykit/payments-conformance): The Payments port's contract, as cases any runner can run against one provider.
+- [plan](/reference/paykit/plan): Declare a plan.
 - [providers](/reference/paykit/providers): Every Alchemy provider this package owns, as one Layer, so a stack declares Deploy.providers() beside Cloudflare.providers().
 - [Surfaces](/reference/paykit/surfaces): Exports `BillingMcp`, `BillingManifest`.
 - [Test](/reference/paykit/test): The world a test runs: Paykit.world with the two choices a test should not have to make — the development guards and both binding surfaces — and no database, so every test starts with a fresh Domain.InMemory model and a MemoryBillingReadStore.
+- [Tier](/reference/paykit/tier): Exports `priceLabel`, `monthlyEquivalentOf`.
 - [TierCommand](/reference/paykit/tier-command): Exports `TierGrantInput`, `withGrants`, `subscribeInputOf`, `scheduleTierChangeInputOf`, `purchaseCreditsInputOf`, `planChangeTier`.
 - [timelineOf](/reference/paykit/timeline-of): Fold a log into a timeline.
 - [Verify](/reference/paykit/verify): Check one account's standing against the catalog and the configured provider.
@@ -101,6 +103,7 @@ Billing and entitlement for Alchemy.
 - [CreateCustomer](/reference/paykit/billing/create-customer): Record the identity a billing page shows for this account: its name and its email address.
 - [Customers](/reference/paykit/billing/customers): A customer's record: the identity it recorded, the plans it holds and the controls it states over them.
 - [Customers.layer](/reference/paykit/billing/customers-layer): Exports `CustomersRead`, `CustomersLive`.
+- [ensureSubscribed](/reference/paykit/billing/ensure-subscribed): The standing an account owns, creating the catalog's default when it has none.
 - [Entities](/reference/paykit/billing/entities): A customer's child scopes: a team, a project, a workspace.
 - [Entities.layer](/reference/paykit/billing/entities-layer): Exports `EntitiesRead`, `EntityWrites`, `EntitiesLive`.
 - [GrantBalance](/reference/paykit/billing/grant-balance): Create a standalone grant of a counted feature: the API behind Paykit.Balances(account).create.

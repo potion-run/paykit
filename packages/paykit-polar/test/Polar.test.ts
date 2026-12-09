@@ -1,17 +1,21 @@
 import { describe, expect, it } from "@alchemy.run/test";
 import { PaymentDeclined, Payments, Provider, ProviderCapabilityMissing } from "@potion.run/paykit";
 import * as Clock from "effect/Clock";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import {
   POLAR_CAPABILITIES,
   Polar,
   polarBindings,
+  polarEnvFromConfig,
   polarLayer,
   polarPriceOf,
+  polarTiersFromEnv,
   type PolarClient,
 } from "../src/Polar.ts";
 import { distilledPolarClient, POLAR_BASE_URL, polarBaseUrl } from "../src/PolarClient.ts";
@@ -448,5 +452,72 @@ describe("Polar as a paykit provider", () => {
     expect(provider.capabilities.has("invoice")).toBe(false);
     expect(ProviderCapabilityMissing).toBeDefined();
     expect(Layer.empty).toBeDefined();
+  });
+});
+
+describe("Polar.envFromConfig", () => {
+  const runtime = (env: Record<string, string>) =>
+    Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnvRecord(env));
+
+  const declared = {
+    pro: { price: proPrice },
+    pack: {
+      price: { amount: 1_000, currency: "usd", interval: "month" as const },
+      kind: "one_off" as const,
+    },
+  };
+
+  it.effect("is none without a token, so a deployment can run a local world", () =>
+    Effect.gen(function* () {
+      const env = yield* polarEnvFromConfig(declared);
+
+      expect(Option.isNone(env)).toBe(true);
+    }).pipe(runtime({})),
+  );
+
+  it.effect("reads every key the deploy writes, through the provided Config", () =>
+    Effect.gen(function* () {
+      const env = yield* polarEnvFromConfig({
+        ...declared,
+        pro: {
+          price: proPrice,
+          usage: { messages: { amount: 2, currency: "usd" } },
+        },
+      });
+
+      expect(Option.getOrNull(env)).toEqual({
+        POLAR_API_KEY: "polar_tok",
+        POLAR_SERVER: "sandbox",
+        POLAR_ORIGIN: "https://app.example.com",
+        POLAR_WEBHOOK_SECRET: "whsec_x",
+        POLAR_INVOICE_PRODUCT_ID: "prod_proration",
+        POLAR_PRODUCT_PRO: "prod_123",
+        POLAR_PRODUCT_PACK: "prod_pack",
+        POLAR_METER_MESSAGES: "paykit_prod_messages",
+      });
+    }).pipe(
+      runtime({
+        POLAR_API_KEY: "polar_tok",
+        POLAR_SERVER: "sandbox",
+        POLAR_ORIGIN: "https://app.example.com",
+        POLAR_WEBHOOK_SECRET: "whsec_x",
+        POLAR_INVOICE_PRODUCT_ID: "prod_proration",
+        POLAR_PRODUCT_PRO: "prod_123",
+        POLAR_PRODUCT_PACK: "prod_pack",
+        POLAR_METER_MESSAGES: "paykit_prod_messages",
+      }),
+    ),
+  );
+
+  it("fills the runtime tier map from the environment", () => {
+    const env = {
+      POLAR_PRODUCT_PRO: "prod_123",
+      POLAR_PRODUCT_PACK: "prod_pack",
+    };
+
+    expect(polarTiersFromEnv(declared, env)).toEqual({
+      pro: { price: proPrice, productId: "prod_123" },
+      pack: { price: declared.pack.price, productId: "prod_pack" },
+    });
   });
 });

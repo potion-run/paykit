@@ -85,6 +85,61 @@ export const priceFor = (price: Price, currency: string): Price | null => {
     : { amount: additional.amount, currency: additional.currency, interval: price.interval };
 };
 
+const PRICE_LABEL_LOCALE = "en-US";
+
+/**
+ * A price as a display label: integer minor units in their currency, formatted
+ * by `Intl.NumberFormat`. The cadence is not part of the label, so a caller
+ * that shows one adds it ("$19.00 / month"). A currency the catalog states
+ * but `Intl` does not know falls back to the code and the minor units, rather
+ * than throwing on a page a validated catalog produced.
+ *
+ * ### Formatting a price
+ * **Example:** A monthly price and a zero-decimal currency
+ * ```typescript
+ * priceLabel({ amount: 1_900, currency: "usd", interval: "month" }); // "$19.00"
+ * priceLabel({ amount: 1_900, currency: "jpy", interval: "month" }); // "¥1,900"
+ * ```
+ *
+ * @primitive
+ */
+export const priceLabel = (price: Price): string => {
+  const currency = price.currency.toUpperCase();
+
+  try {
+    const formatter = new Intl.NumberFormat(PRICE_LABEL_LOCALE, {
+      style: "currency",
+      currency,
+    });
+
+    const digits = formatter.resolvedOptions().maximumFractionDigits ?? 2;
+
+    return formatter.format(price.amount / 10 ** digits);
+  } catch {
+    // A currency is only validated as a non-empty string, so a catalog may name
+    // one `Intl` refuses; a label still renders it instead of throwing.
+    return `${currency} ${price.amount}`;
+  }
+};
+
+/**
+ * A price's monthly equivalent in minor units: a monthly price unchanged, an
+ * annual one divided by twelve and rounded to the nearest minor unit. It is
+ * the number a pricing page compares when a plan is sold on both cadences,
+ * and the same rounding `AdminReads` uses for monthly revenue.
+ *
+ * ### Comparing two cadences
+ * **Example:** A monthly price and the monthly equivalent of an annual one
+ * ```typescript
+ * monthlyEquivalentOf({ amount: 1_900, currency: "usd", interval: "month" }); // 1_900
+ * monthlyEquivalentOf({ amount: 24_000, currency: "usd", interval: "annual" }); // 2_000
+ * ```
+ *
+ * @primitive
+ */
+export const monthlyEquivalentOf = (price: Price): number =>
+  price.interval === "annual" ? Math.round(price.amount / 12) : price.amount;
+
 /** When the credits a tier grants run out. `"period"` zeroes them at a close. */
 export const CreditsExpire = Schema.Literals(["period", "never"]);
 
@@ -286,8 +341,8 @@ export const Tier = Schema.Struct({
 export type Tier = typeof Tier.Type;
 
 /** A subscription tier as an author writes it: at least one grant. */
-export interface SubscriptionTierInput {
-  readonly id: string;
+export interface SubscriptionTierInput<Id extends string = string> {
+  readonly id: Id;
   /**
    * The generation of this plan's terms. Omit for the first generation; bump it
    * in the same deploy that changes what the plan grants, credits or costs
@@ -340,8 +395,8 @@ export interface SubscriptionTierInput {
 }
 
 /** A one-off credit pack as an author writes it: a price, credits, no grants. */
-export interface OneOffTierInput {
-  readonly id: string;
+export interface OneOffTierInput<Id extends string = string> {
+  readonly id: Id;
   /** The generation of this pack's terms; a pack is bought, never moved onto. */
   readonly version?: number;
   /** Human-facing label for pricing pages and the console. */
@@ -372,8 +427,8 @@ export interface OneOffTierInput {
  * A variant as an author writes it: the fields it changes, over a base tier.
  * `grants` may be omitted, because the base's grants are inherited.
  */
-export interface VariantTierInput {
-  readonly id: string;
+export interface VariantTierInput<Id extends string = string> {
+  readonly id: Id;
   readonly name?: string;
   readonly group?: string;
   readonly addOn?: boolean;
@@ -403,7 +458,10 @@ export interface VariantTierInput {
 }
 
 /** A tier as an author writes it. */
-export type TierInput = SubscriptionTierInput | VariantTierInput | OneOffTierInput;
+export type TierInput<Id extends string = string> =
+  | SubscriptionTierInput<Id>
+  | VariantTierInput<Id>
+  | OneOffTierInput<Id>;
 
 const topUpTermsOf = (input: TopUpTermsInput): TopUpTerms => ({
   threshold: input.threshold,

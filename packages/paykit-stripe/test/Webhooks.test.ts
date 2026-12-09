@@ -6,6 +6,8 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as TestClock from "effect/testing/TestClock";
+import { stripeSignWebhook } from "../src/StripeSign.ts";
 import { stripeWebhook } from "../src/Webhooks.ts";
 import { assertProperty } from "./support/Property.ts";
 
@@ -14,7 +16,12 @@ const tiers = { pro: { price: proPrice, priceId: "price_123" } };
 const secret = "whsec_stripe_test_secret";
 const webhook = stripeWebhook({ secret: Redacted.make(secret), tiers });
 
-const nowSeconds = (): number => Math.floor(performance.timeOrigin + performance.now()) / 1000;
+/**
+ * The vendor's verifier reads the wall clock, not the test clock, so a fixture
+ * it is meant to accept signs at the real second. Only the tolerance window is
+ * ever this loose; nothing asserts on the exact value.
+ */
+const realSeconds = (): number => Math.floor((performance.timeOrigin + performance.now()) / 1000);
 
 /**
  * An independent HMAC over Stripe's signed string, `"<timestamp>.<body>"`, in
@@ -35,7 +42,7 @@ const request = (input: {
   readonly signature?: string;
 }) => {
   const body = typeof input.body === "string" ? input.body : JSON.stringify(input.body);
-  const timestamp = input.timestamp ?? String(Math.floor(nowSeconds()));
+  const timestamp = input.timestamp ?? String(realSeconds());
 
   return {
     headers: {
@@ -190,7 +197,7 @@ describe("Stripe webhooks", () => {
         webhook(
           request({
             body,
-            signature: `t=${Math.floor(nowSeconds())},v1=${"0".repeat(64)}`,
+            signature: `t=${realSeconds()},v1=${"0".repeat(64)}`,
           }),
         ),
       );
@@ -201,7 +208,7 @@ describe("Stripe webhooks", () => {
 
   it.effect("refuses a request older than the tolerance", () =>
     Effect.gen(function* () {
-      const stale = String(Math.floor(nowSeconds()) - 3_600);
+      const stale = String(realSeconds() - 3_600);
       const error = yield* Effect.flip(webhook(request({ body: session(), timestamp: stale })));
       expect(error).toBeInstanceOf(WebhookSignatureInvalid);
     }),
@@ -225,7 +232,7 @@ describe("Stripe webhooks", () => {
       ({ suffix, flip }) =>
         Effect.gen(function* () {
           const body = JSON.stringify(session());
-          const timestamp = String(Math.floor(nowSeconds()));
+          const timestamp = String(realSeconds());
           const signature = sign(body, timestamp);
 
           // The untampered request is the control: the generated fault must be
@@ -262,5 +269,74 @@ describe("Stripe webhooks", () => {
         }),
       { runs: 40, size: 10 },
     ),
+  );
+});
+
+describe("Stripe.signWebhook", () => {
+  /** The instant a pinned-clock test signs at, in the seconds the header carries. */
+  const at = 1_700_000_000;
+
+  it.effect("signs the t=/v1= header the verifier reads, with the raw secret as the key", () =>
+    Effect.gen(function* () {
+      const body = JSON.stringify(session());
+      const signed = yield* stripeSignWebhook({ secret, body, timestamp: at });
+
+      expect(signed.body).toBe(body);
+      // The same string an independent HMAC builds: Stripe keys the tag with the
+      // secret's UTF-8 bytes and hex-encodes it, with no `whsec_` derivation.
+      expect(signed.headers["stripe-signature"]).toBe(sign(body, String(at)));
+    }),
+  );
+
+  it.effect("stamps a delivery with the clock's second when no timestamp is given", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(at * 1_000);
+
+      const signed = yield* stripeSignWebhook({ secret, body: "{}" });
+
+      expect(signed.headers["stripe-signature"]).toBe(sign("{}", String(at)));
+    }),
+  );
+
+  it.effect("signs a delivery the decoder accepts", () =>
+    Effect.gen(function* () {
+      const signed = yield* stripeSignWebhook({
+        secret: Redacted.make(secret),
+        body: JSON.stringify(session()),
+        timestamp: realSeconds(),
+      });
+
+      const event = Option.getOrThrow(yield* webhook(signed));
+
+      expect(event.kind).toBe("checkout_completed");
+      expect(event.account).toBe("acct_1");
+    }),
+  );
+
+  it.effect("refuses a body changed after signing", () =>
+    Effect.gen(function* () {
+      const body = JSON.stringify(session());
+      const signed = yield* stripeSignWebhook({ secret, body, timestamp: realSeconds() });
+
+      const error = yield* Effect.flip(webhook({ ...signed, body: `${body} ` }));
+
+      expect(error).toBeInstanceOf(WebhookSignatureInvalid);
+    }),
+  );
+
+  it.effect("refuses a delivery signed outside the verifier's five minutes", () =>
+    Effect.gen(function* () {
+      // A valid tag for a stale timestamp: the only thing that can refuse this
+      // is the tolerance window the decoder defaults to.
+      const signed = yield* stripeSignWebhook({
+        secret,
+        body: JSON.stringify(session()),
+        timestamp: realSeconds() - 3_600,
+      });
+
+      const error = yield* Effect.flip(webhook(signed));
+
+      expect(error).toBeInstanceOf(WebhookSignatureInvalid);
+    }),
   );
 });

@@ -9,7 +9,14 @@ import {
   pricingOf,
   type Allowance,
 } from "./Allowance.ts";
-import { CreditRateCards, Feature, type FeatureKind, RateCard, cardFromRates } from "./Feature.ts";
+import {
+  CreditRateCards,
+  Feature,
+  type FeatureId,
+  type FeatureKind,
+  RateCard,
+  cardFromRates,
+} from "./Feature.ts";
 import type { Plan } from "./Plan.ts";
 import { currencyOfPricing, unitsOf, type Pricing } from "./Pricing.ts";
 import {
@@ -19,6 +26,7 @@ import {
   Tier,
   priceFor,
   type PlanVersion,
+  type TierId,
   type TierKind,
   type TopUpTerms,
 } from "./Tier.ts";
@@ -45,6 +53,103 @@ export interface CatalogInput {
   /** The public plan list. One of `plans` or `tiers` is required. */
   readonly plans?: ReadonlyArray<Plan>;
 }
+
+/** The plans a declaration states, under either the public or internal key. */
+type DeclaredPlans<C> =
+  | (C extends { readonly plans: readonly (infer P)[] } ? P : never)
+  | (C extends { readonly tiers: readonly (infer P)[] } ? P : never);
+
+/** The features a declaration states. */
+type DeclaredFeatures<C> = C extends { readonly features: readonly (infer F)[] } ? F : never;
+
+/** The ids in a union of declarations that carry an `id`. */
+type PlanIdIn<D> = D extends { readonly id: infer Id extends string }
+  ? Id extends TierId & (infer Literal extends string)
+    ? Literal
+    : Id
+  : never;
+
+/** A feature id with its brand stripped back to the literal a catalog states. */
+type FeatureIdIn<D> = D extends { readonly id: infer Id extends string }
+  ? Id extends FeatureId & (infer Literal extends string)
+    ? Literal
+    : Id
+  : never;
+
+/** A plan declaration whose id is the literal the catalog states. */
+type PlanDeclaration<D> = D extends unknown ? Omit<D, "id"> & { readonly id: PlanIdIn<D> } : never;
+
+/** A feature declaration whose id is the literal the catalog states. */
+type FeatureDeclaration<D> = D extends unknown
+  ? Omit<D, "id"> & { readonly id: FeatureIdIn<D> }
+  : never;
+
+/**
+ * A catalog declaration with its literal ids kept. It is a type view of the
+ * value an author writes, not the decoded `Catalog`: an `as const` catalog
+ * keeps `"pro"` and `"messages"` here where a decoded one has branded
+ * strings.
+ *
+ * ### Reading a catalog's literals
+ * **Example:** The plans and features an `as const` catalog declares
+ * ```typescript
+ * const catalog = {
+ *   features: [messages],
+ *   plans: [free, pro],
+ * } as const satisfies CatalogInput;
+ *
+ * type Plans = CatalogOf<typeof catalog>["tiers"];
+ * type Features = CatalogOf<typeof catalog>["features"];
+ * ```
+ *
+ * @primitive
+ */
+export type CatalogOf<C> = {
+  readonly features: ReadonlyArray<FeatureDeclaration<DeclaredFeatures<C>>>;
+  readonly tiers: ReadonlyArray<PlanDeclaration<DeclaredPlans<C>>>;
+};
+
+/**
+ * Every plan id a catalog declaration states, as a union: `"free" | "pro"` for
+ * an `as const` catalog whose plans carry those ids. It is the type a plan
+ * selector, a CLI flag or a checkout endpoint can take instead of a hand-kept
+ * string list.
+ *
+ * ### Typing a plan selector
+ * **Example:** A parameter that only accepts a declared plan
+ * ```typescript
+ * const catalog = {
+ *   features: [messages],
+ *   plans: [free, pro],
+ * } as const satisfies CatalogInput;
+ *
+ * type PlanId = PlanIdOf<typeof catalog>; // "free" | "pro"
+ * const current = (id: PlanId) => planOf(catalog, id);
+ * ```
+ *
+ * @primitive
+ */
+export type PlanIdOf<C> = PlanIdIn<CatalogOf<C>["tiers"][number]>;
+
+/**
+ * Every feature id a catalog declaration states, as a union: `"messages" |
+ * "ai"` for an `as const` catalog that declares both. It is the same literal
+ * view {@link PlanIdOf} gives plans, for the other half of the catalog.
+ *
+ * ### Typing a feature selector
+ * **Example:** A parameter that only accepts a declared feature
+ * ```typescript
+ * const catalog = {
+ *   features: [messages, ai],
+ *   plans: [free, pro],
+ * } as const satisfies CatalogInput;
+ *
+ * type FeatureId = FeatureIdOf<typeof catalog>; // "messages" | "ai"
+ * ```
+ *
+ * @primitive
+ */
+export type FeatureIdOf<C> = FeatureIdIn<CatalogOf<C>["features"][number]>;
 
 /** The same feature id was declared twice. */
 export class CatalogDuplicateFeature extends Schema.TaggedError<CatalogDuplicateFeature>()(
@@ -1467,6 +1572,26 @@ export const planOf = (catalog: Catalog, planId: string): Tier | null =>
   catalog.tiers.find((plan) => plan.id === planId) ?? null;
 
 /**
+ * The plan an account gets when it has none: the first plan marked
+ * `isDefault`. A catalog may state one default per group; the first one in the
+ * catalog's order is the enrolment plan, because an account joins one group.
+ *
+ * `null` is a deployment where every plan is explicit: a new account stays
+ * unsubscribed until a caller names the plan it buys.
+ *
+ * ### Finding the plan a sign-up lands on
+ * **Example:** Enrol a new account
+ * ```typescript
+ * const plan = Paykit.defaultPlanOf(catalog);
+ * if (plan !== null) yield* (yield* Paykit.Subscribe(account))({ tier: plan.id });
+ * ```
+ *
+ * @primitive
+ */
+export const defaultPlanOf = (catalog: CatalogInput): Tier | null =>
+  (catalog.tiers ?? catalog.plans ?? []).find((plan) => plan.isDefault === true) ?? null;
+
+/**
  * The generation of a plan's terms the catalog currently sells, or `null` when
  * the catalog has no such plan. A standing keeps the generation it was sold at,
  * so this is the version the next move buys, not the one already in force
@@ -1512,7 +1637,7 @@ export const pricedInCatalog = (catalog: Catalog, featureId: string): boolean | 
  * Every credit-priced feature's rate card, keyed by feature id. A command
  * carries this because `decide` is pure and never sees the catalog.
  */
-export const creditRatesOf = (catalog: Catalog): CreditRateCards => {
+export const creditRatesOf = (catalog: CatalogInput): CreditRateCards => {
   const rates: Record<string, RateCard> = {};
 
   for (const feature of catalog.features) {

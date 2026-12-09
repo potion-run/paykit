@@ -187,6 +187,7 @@ import { StandingEnded } from "./StandingEnded.rejection.ts";
 import { StartTrial, TrialStarted } from "./StartTrial.command.ts";
 import { Subscribe, SubscriptionActivated } from "./Subscribe.command.ts";
 import { AccountId } from "./Subscription.id.ts";
+import { withSurvivingGrants } from "./Subscription.state.ts";
 import {
   addInterval,
   alertThresholdsOf,
@@ -328,15 +329,10 @@ const remainingAfterPlanMove = (
 
       const spendable = includedRemainingOf(allowance);
 
-      return [
-        feature,
-        spendable === null
-          ? null
-          : spendable -
-            usedOf(state, feature) -
-            reservedOf(state, feature) +
-            grantTotalOf(state, feature),
-      ];
+      const remaining =
+        spendable === null ? null : spendable - usedOf(state, feature) - reservedOf(state, feature);
+
+      return [feature, withSurvivingGrants(state, feature, allowance, remaining)];
     }),
   );
 };
@@ -515,10 +511,22 @@ const closePeriodEvents = (state: SubscribedState, periodEnd: DateTime.Utc) => {
   const remainingOfPhase = (phase: PlanPhase | PlanRow) =>
     Object.fromEntries(
       Object.entries(startingRemaining(phase.allowances, state.quantities, state.occupied)).map(
-        ([feature, remaining]) => [
-          feature,
-          remaining === null ? null : remaining + grantTotalOf(state, feature),
-        ],
+        ([feature, remaining]) => {
+          const allowance = phase.allowances[feature];
+
+          return [
+            feature,
+            allowance === undefined
+              ? remaining
+              : withSurvivingGrants(
+                  state,
+                  feature,
+                  allowance,
+                  remaining,
+                  isQuantityGrant(allowance),
+                ),
+          ];
+        },
       ),
     );
 
@@ -596,13 +604,9 @@ const closePeriodEvents = (state: SubscribedState, periodEnd: DateTime.Utc) => {
           // without one adds them here. A kept counter already includes them,
           // because `resetOf` read it from the standing.
           remaining:
-            reset.remaining === null
-              ? null
-              : reset.kept === true
-                ? reset.remaining
-                : landing === undefined
-                  ? reset.remaining + grantTotalOf(state, feature)
-                  : reset.remaining,
+            landing === undefined
+              ? withSurvivingGrants(state, feature, allowance, reset.remaining, reset.kept)
+              : reset.remaining,
         },
       ] as const;
     }),
@@ -686,8 +690,7 @@ const closePeriodEvents = (state: SubscribedState, periodEnd: DateTime.Utc) => {
         new PlanItemReset({
           entity: record.id,
           feature,
-          remaining:
-            reset.remaining === null ? null : reset.remaining + grantTotalOf(scoped, feature),
+          remaining: withSurvivingGrants(scoped, feature, allowance, reset.remaining),
           carried: reset.carried,
           resetAt: periodTiedReset(allowance, intervalOf(scoped))
             ? nextPeriodEnd
@@ -3457,10 +3460,7 @@ export class Subscription extends Domain.Aggregate("Subscription", {
         ...releases,
         new PlanItemReset({
           feature: command.feature,
-          remaining:
-            reset.remaining === null
-              ? null
-              : reset.remaining + grantTotalOf(scoped, command.feature),
+          remaining: withSurvivingGrants(scoped, command.feature, allowance, reset.remaining),
           carried: reset.carried,
           resetAt: nextResetAt(now, allowance),
           ...(command.entity === undefined ? {} : { entity: command.entity }),

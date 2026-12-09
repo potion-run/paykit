@@ -187,6 +187,8 @@ export {
   type TrackUsageVerb,
 } from "./TrackUsage.binding.ts";
 
+export { ensureSubscribed } from "./EnsureSubscribed.operation.ts";
+
 export {
   Hold,
   type HoldError,

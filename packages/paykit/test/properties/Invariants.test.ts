@@ -1,6 +1,7 @@
-import { describe, it } from "@alchemy.run/test";
+import { describe, expect, it } from "@alchemy.run/test";
 import * as Arbitrary from "effect/Arbitrary";
 import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { isFlagGrant, type Allowance } from "../../src/Allowance.ts";
 import {
@@ -18,7 +19,16 @@ import {
   type SubscriptionState,
 } from "../../src/Subscription/Subscription.state.ts";
 import { assertProperty } from "../support/Property.ts";
-import { Amount, commandOf, decideAt, evolveAt, isAccepted, Script, start } from "./Arbitraries.ts";
+import {
+  Amount,
+  commandOf,
+  decideAt,
+  evolveAt,
+  isAccepted,
+  Script,
+  start,
+  type CommandPlan,
+} from "./Arbitraries.ts";
 
 type Event = Readonly<{ readonly _tag: string }>;
 
@@ -330,5 +340,57 @@ describe("cross-family invariants on the money plane", () => {
       },
       { runs: 120, size: 40 },
     ),
+  );
+});
+
+/** One event's view of a decision, for a regression that names the event it reads. */
+type EventOf = Readonly<{ readonly _tag: string }>;
+
+describe("a grant that survives into an unlimited plan", () => {
+  it.effect("keeps its units when a plan move and a close reset the plan's count", () =>
+    Effect.sync(() => {
+      let state: SubscriptionState = initialSubscriptionState;
+      let now = start;
+
+      const apply = (plan: CommandPlan, commandId: string): ReadonlyArray<EventOf> => {
+        const decision = decideAt(state, commandOf(plan, state, now), now, commandId);
+
+        expect(isAccepted(decision)).toBe(true);
+
+        if (!isAccepted(decision)) {
+          return [];
+        }
+
+        state = evolveAt(state, decision, now, commandId);
+
+        return decision;
+      };
+
+      apply({ _tag: "Subscribe", tier: "pro" }, "grant-unlimited-subscribe");
+      apply({ _tag: "GrantBalance", amount: 9 }, "grant-unlimited-grant");
+
+      const moved = apply({ _tag: "ChangeTier", tier: "unlimited" }, "grant-unlimited-move");
+
+      const planChanged = moved.find((event) => event._tag === "PlanChanged") as
+        | { readonly remaining?: Readonly<Record<string, number | null>> }
+        | undefined;
+
+      expect(planChanged?.remaining?.messages).toBe(9);
+
+      now = DateTime.add(now, { days: 34 });
+
+      const closed = apply({ _tag: "ClosePeriod" }, "grant-unlimited-close");
+
+      const reset = closed.find((event) => event._tag === "UsageReset") as
+        | { readonly remaining?: Readonly<Record<string, number | null>> }
+        | undefined;
+
+      expect(reset?.remaining?.messages).toBe(9);
+      expect(state._tag).toBe("Subscribed");
+
+      if (state._tag === "Subscribed") {
+        expect(remainingOf(state, "messages")).toBe(9);
+      }
+    }),
   );
 });

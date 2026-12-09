@@ -57,7 +57,7 @@ commands through the RPC client. Nothing in this repo needs to know which.
   framework in it. `AGENTS.md`'s console section is now the operator-surface rule, and
   `docs/NEXT.md`'s "the library owes the read model" has no exception.
 - The reference has three package pages instead of four, and `scripts/generate-reference.ts` orders
-  three. `release.yml` packs and smoke-loads three artifacts.
+  three. `publish.yaml` packs and smoke-loads three artifacts.
 - `AdminReads` is now the only place a console-shaped read can be added, so the reads a screen needs
   are testable without a browser and cannot drift from the model. `test/Api.test.ts` and
   `test/bindings/AdminBindings.test.ts` cover them in process and over the Api.

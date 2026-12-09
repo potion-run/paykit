@@ -1,5 +1,8 @@
 import { describe, expect, it } from "@alchemy.run/test";
+import { catalog, feature, plan, planItem } from "@potion.run/paykit";
 import * as Output from "alchemy/Output";
+import * as Effect from "effect/Effect";
+import { tiersOf } from "../src/PolarTiers.ts";
 import {
   priceDeclarations,
   productNameOf,
@@ -285,5 +288,71 @@ describe("the archive sweep", () => {
     // it out of the sweep.
     expect(productNamePrefixOf(stage)).toBe("paykit:prod:");
     expect(productNamePrefixOf("preview 1")).toBe("paykit:preview_20_1:");
+  });
+});
+
+describe("tiersOf", () => {
+  const messages = feature({ id: "messages", name: "Messages" });
+  const seats = feature({ id: "seats", name: "Seats", kind: "non_consumable" });
+  const ai = feature({ id: "ai", name: "AI", creditRates: { default: 5 } });
+
+  const packPrice = { amount: 1_000, currency: "usd", interval: "month" as const };
+
+  const free = plan({
+    id: "free",
+    isDefault: true,
+    grants: [planItem(messages, { included: 10 })],
+  });
+
+  const proTier = plan({
+    id: "pro",
+    price: pro,
+    grants: [
+      planItem(messages, {
+        included: 100,
+        overage: "bill",
+        unitPrice: { amount: 2, currency: "usd" },
+      }),
+      planItem(seats, {
+        included: 2,
+        overage: "bill",
+        resets: "never",
+        unitPrice: { amount: 500, currency: "usd" },
+      }),
+    ],
+  });
+
+  const pack = plan({
+    id: "pack",
+    kind: "one_off",
+    price: packPrice,
+    credits: 10_000,
+    grants: [],
+  });
+
+  const testCatalog = Effect.runSync(
+    catalog({ features: [messages, seats, ai], tiers: [free, proTier, pack] }),
+  );
+
+  it("leaves out a plan with no price, because Polar cannot sell one", () => {
+    expect(Object.keys(tiersOf(testCatalog))).toEqual(["pro", "pack"]);
+  });
+
+  it("derives a meter per billed feature and a seat price per quantity", () => {
+    expect(tiersOf(testCatalog).pro).toEqual({
+      price: pro,
+      usage: { messages: { _tag: "unit", unitPrice: { amount: 2, currency: "usd" } } },
+      seats: { seats: { amount: 500, currency: "usd" } },
+    });
+  });
+
+  it("sells a credited pack as a one-time product with no meters", () => {
+    expect(tiersOf(testCatalog).pack).toEqual({ price: packPrice, kind: "one_off" });
+  });
+
+  it("never meters a credit-priced feature, which spends the local pool", () => {
+    const pro = tiersOf(testCatalog).pro;
+
+    expect(pro !== undefined && "usage" in pro ? pro.usage : {}).not.toHaveProperty("ai");
   });
 });

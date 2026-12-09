@@ -7,10 +7,12 @@ export {
   polarBindings,
   polarDeclaration,
   polarEnvBindings,
+  polarEnvFromConfig,
   polarEnvKey,
   polarLayer,
   polarLive,
   polarPriceOf,
+  polarTiersFromEnv,
   polarValue,
 } from "./Polar.ts";
 
@@ -22,6 +24,9 @@ export type {
   PolarServer,
   PolarTier,
 } from "./Polar.ts";
+
+// The catalog's prices and the vendor map a declaration takes.
+export { tiersOf } from "./PolarTiers.ts";
 
 // The port mapping `Polar` wraps, for a caller that brings its own bindings.
 export { PaymentsPolar, resolvePolarProductId } from "./Payments.ts";
@@ -119,6 +124,8 @@ export {
 export type { WebhookEndpointFormat, WebhookEndpointProps } from "./WebhookEndpoint.ts";
 
 // The other half: the webhook that activates a standing.
+export { polarSignWebhook } from "./PolarSign.ts";
+
 export { polarWebhook } from "./Webhooks.ts";
 
 export type { PolarWebhookError, PolarWebhookProps, PolarWebhookRequest } from "./Webhooks.ts";

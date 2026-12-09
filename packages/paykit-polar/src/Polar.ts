@@ -13,12 +13,16 @@ import {
   unitPriceKey,
 } from "@potion.run/paykit";
 import type * as Output from "alchemy/Output";
+import * as Config from "effect/Config";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import { PaymentsPolar, type PolarBindings, type PolarTier } from "./Payments.ts";
 import { distilledPolarClient } from "./PolarClient.ts";
+import { polarSignWebhook } from "./PolarSign.ts";
+import { tiersOf } from "./PolarTiers.ts";
 import { polarWebhook } from "./Webhooks.ts";
 
 /** Where a tier lives in Polar, and the price the catalog states. */
@@ -375,6 +379,8 @@ export const polarEnvKey = {
   server: "POLAR_SERVER",
   origin: "POLAR_ORIGIN",
   webhookSecret: "POLAR_WEBHOOK_SECRET",
+  /** The one-time product a proration is billed as; absent means no invoice capability. */
+  invoiceProductId: "POLAR_INVOICE_PRODUCT_ID",
   product: (tier: string) => `POLAR_PRODUCT_${envPart(tier)}`,
   meter: (feature: string) => `POLAR_METER_${envPart(feature)}`,
 } as const;
@@ -401,7 +407,7 @@ type PolarBindingValue =
 
 /** The flat env a deploy installs for the Worker, derived from the sold products. */
 export const polarEnvBindings = (
-  props: Pick<PolarProps, "server" | "origin">,
+  props: Pick<PolarProps, "server" | "origin" | "invoiceProductId">,
   sold: {
     readonly products: Readonly<Record<string, Output.Output<string>>>;
     readonly meters: Readonly<Record<string, string>>;
@@ -416,6 +422,10 @@ export const polarEnvBindings = (
     [polarEnvKey.webhookSecret, webhookSecret],
   ]);
 
+  if (props.invoiceProductId !== undefined) {
+    bindings.set(polarEnvKey.invoiceProductId, props.invoiceProductId);
+  }
+
   for (const [tier, product] of Object.entries(sold.products)) {
     // SAFETY: a sold product is an Output from a resource with no error channel.
     bindings.set(polarEnvKey.product(tier), product as Output.Output<string, never>);
@@ -429,7 +439,7 @@ export const polarEnvBindings = (
 };
 
 /** The runtime tier map the declaration states, filled with the deploy's products. */
-const polarRuntimeTiers = (
+export const polarTiersFromEnv = (
   tiers: Readonly<Record<string, TierPrice>> | undefined,
   env: PolarEnv,
 ): Readonly<Record<string, PolarTier>> =>
@@ -453,19 +463,89 @@ const polarRuntimeTiers = (
     }),
   );
 
+/** The usage features a tier map meters, in declaration order. */
+const usageFeaturesOf = (
+  tiers: Readonly<Record<string, TierPrice>> | undefined,
+): ReadonlySet<string> =>
+  new Set(
+    Object.values(tiers ?? {}).flatMap((value) => Object.keys(normalizeTierPrice(value).usage)),
+  );
+
 /** The meters the declaration's usage features name, filled from the environment. */
 const polarRuntimeMeters = (
   tiers: Readonly<Record<string, TierPrice>> | undefined,
   env: PolarEnv,
-): Readonly<Record<string, string>> => {
-  const features = new Set(
-    Object.values(tiers ?? {}).flatMap((value) => Object.keys(normalizeTierPrice(value).usage)),
+): Readonly<Record<string, string>> =>
+  Object.fromEntries(
+    [...usageFeaturesOf(tiers)].map((feature) => [feature, env[polarEnvKey.meter(feature)] ?? ""]),
   );
 
-  return Object.fromEntries(
-    [...features].map((feature) => [feature, env[polarEnvKey.meter(feature)] ?? ""]),
+/**
+ * The flat environment `Polar.live` reads, resolved through `Config` so a
+ * provided `ConfigProvider` is honored.
+ *
+ * A deployment that runs without a Polar token gets `none` rather than a
+ * provider with an empty token, so the same Worker can build a local world in
+ * development and a Polar one where `POLAR_API_KEY` is set. Every key is the
+ * one `polarEnvBindings` writes; the origin is `POLAR_ORIGIN`, and a tier's
+ * product id is `POLAR_PRODUCT_<TIER>`.
+ *
+ * ### A Worker that sells through Polar when it has a token
+ * **Example:** One environment, two worlds
+ * ```typescript
+ * const env = yield* Polar.envFromConfig(Tag.tiers);
+ *
+ * const world = Option.match(env, {
+ *   onNone: () => manualWorld,
+ *   onSome: (env) => polarWorld.pipe(Layer.provide(Polar.live(Tag, env))),
+ * });
+ * ```
+ *
+ * @primitive
+ * @product Polar
+ */
+export const polarEnvFromConfig = (
+  tiers: Readonly<Record<string, TierPrice>> | undefined,
+): Effect.Effect<Option.Option<PolarEnv>> =>
+  Effect.gen(function* () {
+    const read = (key: string) => Config.String(key).pipe(Config.withDefault(""));
+    const apiKey = (yield* read(polarEnvKey.apiKey)).trim();
+
+    if (apiKey === "") return Option.none();
+
+    const env = new Map<string, string>([
+      [polarEnvKey.apiKey, apiKey],
+      [polarEnvKey.server, (yield* read(polarEnvKey.server)).trim() || "production"],
+      [polarEnvKey.origin, (yield* read(polarEnvKey.origin)).trim() || "http://localhost"],
+    ]);
+
+    const secret = (yield* read(polarEnvKey.webhookSecret)).trim();
+
+    if (secret !== "") env.set(polarEnvKey.webhookSecret, secret);
+
+    const invoiceProductId = (yield* read(polarEnvKey.invoiceProductId)).trim();
+
+    if (invoiceProductId !== "") env.set(polarEnvKey.invoiceProductId, invoiceProductId);
+
+    for (const tier of Object.keys(tiers ?? {})) {
+      const productId = (yield* read(polarEnvKey.product(tier))).trim();
+
+      if (productId !== "") env.set(polarEnvKey.product(tier), productId);
+    }
+
+    for (const feature of usageFeaturesOf(tiers)) {
+      const meter = (yield* read(polarEnvKey.meter(feature))).trim();
+
+      if (meter !== "") env.set(polarEnvKey.meter(feature), meter);
+    }
+
+    return Option.some(Object.fromEntries(env));
+  }).pipe(
+    // A string key cannot fail validation, so the only `ConfigError` left is a
+    // broken provider — a deployment defect, not a reason to fall back to a
+    // local world with the money plane switched off.
+    Effect.orDie,
   );
-};
 
 /**
  * The runtime value behind a declaration, from the Worker's environment. A test
@@ -480,8 +560,11 @@ export const polarValue = <Self>(
     accessToken: env[polarEnvKey.apiKey] ?? "",
     server: env[polarEnvKey.server] === "production" ? "production" : "sandbox",
     origin: env[polarEnvKey.origin] ?? "http://localhost",
-    tiers: polarRuntimeTiers(tag.tiers, env),
+    tiers: polarTiersFromEnv(tag.tiers, env),
     meters: polarRuntimeMeters(tag.tiers, env),
+    ...(env[polarEnvKey.invoiceProductId] === undefined
+      ? {}
+      : { invoiceProductId: env[polarEnvKey.invoiceProductId] }),
     ...(env[polarEnvKey.webhookSecret] === undefined
       ? {}
       : { webhookSecret: Redacted.make(env[polarEnvKey.webhookSecret]) }),
@@ -524,7 +607,7 @@ export const polarDeclaration = (tiers: Readonly<Record<string, TierPrice>>): Pr
  * **Example:** A merchant of record behind the catalog
  * ```typescript
  * const polar = Polar({
- *   accessToken: yield* Config.string("POLAR_API_KEY"),
+ *   accessToken: yield* Config.String("POLAR_API_KEY"),
  *   origin: "https://app.example.com",
  *   tiers: { pro: { price: proPrice, productId: "prod_123" } },
  * });
@@ -539,6 +622,10 @@ export const Polar = Object.assign(polarProvider, {
   value: polarValue,
   live: polarLive,
   envKey: polarEnvKey,
+  envFromConfig: polarEnvFromConfig,
+  tiersOf,
+  tiersFromEnv: polarTiersFromEnv,
+  signWebhook: polarSignWebhook,
   capabilities: POLAR_CAPABILITIES,
   declaration: polarDeclaration,
 });

@@ -282,13 +282,13 @@ export type FeatureInput = MeteredFeatureInput | FlagFeatureInput | NonConsumabl
  * const seats = feature({ id: "seats", name: "Seats", kind: "non_consumable" });
  * ```
  */
-export function feature<const K extends FeatureKind = "metered">(input: {
-  readonly id: string;
+export function feature<const Id extends string, const K extends FeatureKind = "metered">(input: {
+  readonly id: Id;
   readonly name?: string;
   readonly kind?: K;
   readonly creditRates?: K extends "metered" ? CreditRates & { readonly default: number } : never;
   readonly rateCard?: K extends "metered" ? RateCardInput : never;
-}): Feature & { readonly kind: K };
+}): Feature & { readonly id: Id; readonly kind: K };
 export function feature(input: FeatureInput): Feature;
 export function feature(input: {
   readonly id: string;
